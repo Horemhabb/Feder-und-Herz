@@ -4080,8 +4080,34 @@
    "t09_sand"
   ],
   "hinweis_von_hand": "texturen_von_hand: diese Dateien im Spiel sind von Hand nachgearbeitet; einbauen.bat ohne Namen lässt sie aus (sonst würde es sie überschreiben). Bauen nur ausdrücklich: einbauen.bat texturen t09_sand.",
-  "szenen": {},
-  "zier": {},
+  "szenen": {
+   "sz_auftakt_4": "bildwerk/szenen/sz_auftakt_4_szene_c",
+   "sz_h02_feldtor": "bildwerk/szenen/sz_h02_feldtor_szene_b",
+   "sz_h03_krug": "bildwerk/szenen/sz_h03_krug_szene_b",
+   "sz_akt1_liste": "bildwerk/szenen/sz_akt1_liste_szene_a",
+   "sz_akt1_fieberhaus": "bildwerk/szenen/sz_akt1_fieberhaus_szene_a",
+   "sz_akt1_hoehle": "bildwerk/szenen/sz_akt1_hoehle_szene_c",
+   "sz_h05_angebot": "bildwerk/szenen/sz_h05_angebot_szene_a",
+   "sz_mitte_isis": "bildwerk/szenen/sz_mitte_isis_szene_b",
+   "sz_mitte_ba": "bildwerk/szenen/sz_mitte_ba_szene_d",
+   "sz_h06_mitternacht": "bildwerk/szenen/sz_h06_mitternacht_szene_a",
+   "sz_h07_bug": "bildwerk/szenen/sz_h07_bug_szene_c",
+   "sz_akt2_gruft": "bildwerk/szenen/sz_akt2_gruft_szene_c",
+   "sz_akt2_osten": "bildwerk/szenen/sz_akt2_osten_szene_d",
+   "sz_h12_schatten": "bildwerk/szenen/sz_h12_schatten_szene_d",
+   "sz_finale_waage": "bildwerk/szenen/sz_finale_waage_szene_c",
+   "sz_finale_dunkel": "bildwerk/szenen/sz_finale_dunkel_szene_b",
+   "sz_finale_leicht": "bildwerk/szenen/sz_finale_leicht_szene_b",
+   "sz_finale_schwebe": "bildwerk/szenen/sz_finale_schwebe_szene_a",
+   "sz_finale_schwer": "bildwerk/szenen/sz_finale_schwer_szene_a",
+   "sz_finale_schatten": "bildwerk/szenen/sz_finale_schatten_szene_d"
+  },
+  "zier": {
+   "grund_dunkel": "bildwerk/zier_flaechen/u_grund_leder_zierflaeche_b",
+   "karte_grund": "bildwerk/zier_karte/u_karte_grund_zierflaeche_c",
+   "sterne": "bildwerk/zier_sterne/u_sterne_zierflaeche_a",
+   "papyrus": "bildwerk/zier_flaechen/u_papyrus_zierflaeche_b"
+  },
   "lebewesen": {},
   "szenen_add": [
    "sz_auftakt_4_lichter"
