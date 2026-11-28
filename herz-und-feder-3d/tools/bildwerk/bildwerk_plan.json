@@ -4105,8 +4105,7 @@
   "zier": {
    "grund_dunkel": "bildwerk/zier_flaechen/u_grund_leder_zierflaeche_b",
    "karte_grund": "bildwerk/zier_karte/u_karte_grund_zierflaeche_c",
-   "sterne": "bildwerk/zier_sterne/u_sterne_zierflaeche_a",
-   "papyrus": "bildwerk/zier_flaechen/u_papyrus_zierflaeche_b"
+   "sterne": "bildwerk/zier_sterne/u_sterne_zierflaeche_a"
   },
   "lebewesen": {},
   "szenen_add": [
