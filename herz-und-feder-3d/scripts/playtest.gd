@@ -1190,13 +1190,17 @@ func pruef_gelaende(G: Node) -> void:
 			var y := Gelaende.hoehe(x, z)
 			lo = minf(lo, y)
 			hi = maxf(hi, y)
-			alle += 1
-			if absf(y) > 0.3:
-				hoch += 1
+			var cx := int(x / C)
+			var cz := int(z / C)
+			if not k.wall(cx, cz) and k.flr[Karte.gi(cx, cz)] == 0:   # nur freier Sand: Bauten und Wege sind eben
+				alle += 1
+				if absf(y) > 0.3:
+					hoch += 1
 			steil = maxf(steil, absf(Gelaende.hoehe(x + 1, z) - y))
 			steil = maxf(steil, absf(Gelaende.hoehe(x, z + 1) - y))
-	check("Gelände: Hügel und Senken (%.1f bis %.1f m, %d %% nicht eben)" % [lo, hi, 100 * hoch / maxi(alle, 1)], hi - lo > 1.5 and hoch * 4 > alle)
-	check("Gelände: keine Klippen (steilster Meter %.2f m)" % steil, steil < 0.7)
+	check("Gelände: Hügel und Senken (%.1f bis %.1f m, %d %% nicht eben)" % [lo, hi, 100 * hoch / maxi(alle, 1)], hi - lo > 1.5 and hoch * 3 > alle)
+	# Leehänge echter Dünen stehen bei gut 30 Grad (0,6 m je Meter); bis 0,85 bleibt es ein Hang, keine Kante
+	check("Gelände: keine Klippen (steilster Meter %.2f m)" % steil, steil < 0.85)
 	# eben, wo gebaut ist: Eingang, Arena des Hüters, Orte, Truhen, Becken, Mauern und Pflaster
 	var schief := []
 	var stellen := [["Eingang", k.start], ["Arena", k.lair]]

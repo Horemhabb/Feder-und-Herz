@@ -23,7 +23,7 @@ const RAND := 32.0          # Meter Gelände jenseits der Karte
 const STUECK := 32          # Stützpunkte je Netzstück
 const WIND := Vector2(0.83, 0.56)
 const FLACH_VON := 0.4      # bis hierher (m) ganz eben um Flaches ...
-const FLACH_BIS := 9.0      # ... ab hier volle Höhe
+const FLACH_BIS := 10.0     # ... ab hier volle Höhe
 
 static var an := false
 static var hf := PackedFloat32Array()
@@ -206,7 +206,7 @@ static func bauen(g: Node, k: Karte) -> void:
 			var duene := smoothstep(0.0, 0.68, s) if s < 0.68 else 1.0 - smoothstep(0.68, 1.0, s)
 			var feld := clampf(0.25 + nf.get_noise_2d(x, z) * 1.1, 0.0, 1.0)
 			var r := 1.0 - absf(nr.get_noise_2d(x, z))
-			var roh := duene * 1.7 * feld + nb.get_noise_2d(x, z) * 1.2 + pow(r, 5.0) * 1.5 - 0.45
+			var roh := duene * 1.9 * feld + nb.get_noise_2d(x, z) * 1.2 + pow(r, 5.0) * 1.5 - 0.45
 			# jenseits der Karte höhere Dünen, die ansteigen
 			roh *= 1.0 + 1.3 * smoothstep(0.0, 24.0, sd)
 			roh += 6.5 * smoothstep(-12.0, 30.0, sd)
