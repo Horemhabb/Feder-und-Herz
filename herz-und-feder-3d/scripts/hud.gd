@@ -1464,27 +1464,14 @@ func _hintergrund(c: Control, pfad: String, oben: float, unten: float, im_contai
 	_bewegt(c, pfad, im_container)
 	c.add_child(schleier)
 
-# Bewegtes Bild (4.3.3): liegt unter ui/videos/ ein Video gleichen Namens (Ogg Theora, z. B. titel.ogv zu titel.webp),
-# läuft es als Schleife über dem stehenden Bild. Das Bild bleibt darunter: Es zeigt sich, bis das erste Videobild da ist,
-# und überall, wo das Video fehlt. Gemacht mit MAGI-2 aus dem stehenden Bild als Anfang und Ende (darum ohne Ruck).
+# Bewegtes Bild (4.3.3): gibt es zum Hintergrund ein Video (Zier.video), läuft es als Schleife über dem stehenden Bild.
+# Das Bild bleibt darunter: Es zeigt sich, bis das erste Videobild da ist. Nicht bei niedriger Grafik.
 func _bewegt(c: Control, pfad: String, im_container: bool) -> void:
-	var video := "res://ui/videos/%s.ogv" % pfad.get_file().get_basename()
-	if im_container or not ResourceLoader.exists(video) or (game != null and game.low_gfx):
+	if im_container or (game != null and game.low_gfx):
 		return
-	var rahmen := AspectRatioContainer.new()   # füllt die Fläche wie das Bild (STRETCH_KEEP_ASPECT_COVERED)
-	rahmen.ratio = 16.0 / 9.0
-	rahmen.stretch_mode = AspectRatioContainer.STRETCH_COVER
-	rahmen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rahmen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vp := VideoStreamPlayer.new()
-	vp.stream = load(video)
-	vp.expand = true
-	vp.loop = true
-	vp.autoplay = true
-	vp.volume_db = -80.0
-	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rahmen.add_child(vp)
-	c.add_child(rahmen)
+	var v := Zier.video(pfad, true)
+	if v:
+		c.add_child(v)
 
 # hinter: Pfad eines Bildes, das die ganze Fläche hinter dem Blatt füllt (Akttafeln); titel: das Titelbild mit Fassung
 # art: "papyrus" (Schriftstück) oder "dunkel" (Leder mit Goldfassung); krone: Bekrönung über dem Blatt

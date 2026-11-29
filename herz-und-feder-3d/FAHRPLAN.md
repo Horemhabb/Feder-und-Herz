@@ -20,7 +20,7 @@ Fassung 2 (23.11.) beruhte auf Berichten von Spieldirektor, Technikdirektor und 
 | Fehler „Ruder erscheint, obwohl verbrannt“ behoben | 4.3 |
 | 20 von 26 Szenenbildern, gemalte Oberfläche, Bodenzeichen, Effektbilder, Friese | 4.3.1, 4.3.2 |
 | **Namen von Gegnern, Beute, Truhen und Leuten stehen immer vorn** (verschwanden hinter Säulen, Mauern und der Pforte) | 4.3.3 |
-| **Bewegtes Titelbild** (MAGI-2, zehn Sekunden als Schleife, `ui/videos/titel.ogv`); das bewegte Tor für den Auftakt liegt bereit, Einbau folgt | 4.3.3 |
+| **Bewegtes Titelbild** (MAGI-2, zehn Sekunden als Schleife, `ui/videos/titel.ogv`); und das bewegte Tor im Auftakt | 4.3.3, 4.3.4 |
 
 ## 3. Etappe B: Akt 1 rund (etwa 6 Wochen, Auftraggeber etwa 20 Stunden)
 
