@@ -220,7 +220,7 @@ func _einstellungen() -> void:
 	_regler("Geräusche", "gera")
 	_regler("Stimmen", "stimme")
 	_abschnitt("Bild")
-	_schalter("Grafik", game.GUETE_NAME[game.guete], func(): game.guete_von_hand((game.guete + 1) % 4))
+	_schalter("Grafik", game.guete_text(), func(): game.guete_weiter())
 	if not game.touch:
 		_schalter("Leiste unten", "%d %%" % round(float(Spiel.einst.get("leiste", 0.75)) * 100.0), func():
 			var stufen := [0.6, 0.75, 0.9, 1.0]
@@ -234,7 +234,7 @@ func _einstellungen() -> void:
 	if game.can_fullscreen or not OS.has_feature("web"):
 		_schalter("Vollbild", "An" if game.is_fullscreen() else "Aus", func(): game.toggle_fullscreen())
 	_schalter("Bildrate anzeigen", "An" if hud.l_fps.visible else "Aus", func(): hud.toggle_fps())
-	add_child(hud._para("Vier Stufen: „Niedrig“ schaltet Schatten, Glühen und Dunst ab und rechnet das Bild kleiner; „Sparsam“ und „Minimal“ rechnen noch kleiner und mit weniger Lichtern. Ruckelt es, stellt das Spiel die Stufe von selbst herunter.", 13, Hud.DIM))
+	add_child(hud._para("Vier Stufen: „Niedrig“ schaltet Schatten, Glühen und Dunst ab und rechnet das Bild kleiner; „Sparsam“ und „Minimal“ rechnen noch kleiner und mit weniger Lichtern. „Automatisch“: Ruckelt es, stellt das Spiel die Stufe von selbst herunter und, wenn es wieder flüssig läuft, zurück. Von Hand Gewähltes bleibt und gilt auch beim nächsten Start.", 13, Hud.DIM))
 	_abschnitt("Hilfe")
 	_schalter("Hinweise für Neulinge", "An" if Einfuehrung.an() else "Aus", func(): game.einf.umschalten())
 	add_child(hud._para("Kurze Hinweise am Rand, wenn etwas zum ersten Mal vorkommt: Laufen, Angreifen, Beute, Feuerschalen und mehr. Jede Figur sieht sie einmal.", 13, Hud.DIM))

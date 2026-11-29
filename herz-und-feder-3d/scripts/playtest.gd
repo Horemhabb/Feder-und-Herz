@@ -497,12 +497,13 @@ func run() -> void:
 	await key(KEY_SPACE)
 	await wait(0.35)
 	check("Leertaste: Ausweichschritt (%.1f m), kurz unverwundbar" % p0.distance_to(h.global_position), p0.distance_to(h.global_position) > 1.5 and h.dodge_cd > 0.0)
-	check("Fenster liegen auf Papyrus, die Schrift ist Tinte", G.hud.papier.size() >= 1 and G.hud.f_text != null)
+	# seit 4.3.5 liegt die Aufgabenliste auf einem dunklen Schleier statt auf Papyrus: im Spiel steht dann kein Blatt
+	check("Schriften geladen, Aufgabenliste steht", G.hud.f_text != null and G.hud.aufgaben != null and G.hud.aufgaben.is_visible_in_tree())
 	# Gestaltungssystem (4.3): Zierwerk ist da, Leiste und Kugeln tragen es, Fenster und Knöpfe nutzen es
 	var zier_fehlt: Array = ["tafel_dunkel", "tafel_klein", "knoepfe", "kartusche", "trenner_linie", "fluegelsonne", "faehnchen", "kugel_fassung", "platz", "platz_rahmen",
 		"leiste_platte", "bildrahmen", "bedienteile", "schriftzug", "medaillon", "raute", "sterne", "windrose", "udjat", "lotos", "skarabaeus"].filter(func(n): return Zier.tex(n) == null)
 	check("Zierwerk vollständig (fehlt: %s)" % ", ".join(zier_fehlt), zier_fehlt.is_empty())
-	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(1).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
+	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(2).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
 	var probe := Zier.knopf("Probe", "haupt")
 	check("Knöpfe aus getriebenem Gold mit vier Zuständen", probe.get_theme_stylebox("normal") is StyleBoxTexture and probe.get_theme_stylebox("disabled") is StyleBoxTexture and probe.get_theme_stylebox("hover") != probe.get_theme_stylebox("normal"))
 	probe.free()
@@ -516,7 +517,7 @@ func run() -> void:
 		if Spiel.xp_gain(Daten.xp_need(Spiel.lvl)):
 			G._level_up()
 	await wait(0.3)
-	check("Aufstieg: Ankündigung in der Bildmitte, weitere stehen an (%d)" % G.hud.ann_queue.size(), G.hud.ann_box != null and G.hud.ann_queue.size() >= 3)
+	check("Aufstieg: Schriftzug statt Fenster, weitere stehen an (%d)" % G.hud.schrift_queue.size(), G.hud.schrift_jetzt != null and G.hud.ann_box == null and G.hud.schrift_queue.size() >= 3)
 	check("freie Punkte: goldener Knopf über der Leiste", G.hud.punkt_btn.visible and ("%d Fähigkeitenpunkt" % Spiel.tree_points()) in G.hud.punkt_btn.text and Spiel.tree_points() >= 4)
 	check("auf Stufe 5: Eid neben dem Strahl ist lernbar, zum Blick des Udjat fehlt noch der Weg", G.hud.skill_ui["oath"].lock.text == "LERNEN" and G.hud.skill_ui["udjat"].lock.text == "WEG FEHLT" and Klassen.unlock_lvl("ermittler", "udjat") == 5)
 	Spiel.auto_lernen()
@@ -1174,6 +1175,7 @@ func run() -> void:
 		check("Bitte: das verlorene Stück wird gefunden und gemeldet", bp.auftrag.stand == "gefunden")
 	await pruef_natur(G3)
 	await pruef_baukunst(G3)
+	await pruef_oberflaeche_a()
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
@@ -1462,3 +1464,104 @@ func pruef_baukunst(G: Node) -> void:
 				pfeiler += 1
 	var gs := kd.obst.filter(func(o): return o.kind == "d" and o.v == 9 and o.p.distance_to(kd.lair) < 3.0)
 	check("Baukunst: im Raum des Hüters der Gruft keine Pfeiler in der Arena (%d Mauerzellen, %d Säulen zu nah)" % [pfeiler, gs.size()], pfeiler == 0 and gs.is_empty())
+# Gruppe A (4.3.5): Grafik-Automatik, Aufgabenliste, Erfahrungsbalken, Herzwaage, Lohn der Feuerschalen
+func pruef_oberflaeche_a() -> void:
+	var G := g()
+	if get_tree().paused and G.hud.overlay != null:
+		G.hud._close()
+		get_tree().paused = false
+	var H: Hud = G.hud
+	var O: Orte = G.orte
+	# Grafik-Automatik: senkt bei Ruckeln, stellt nach langer Ruhe wieder hoch, wartet nach einem Fehlschlag länger
+	var q := Guete.new()
+	q.basis = 0
+	q.setze(0)
+	for i in 60:
+		q.schritt(20.0, 0.1)
+	var gesenkt := q.stufe
+	for i in 100:
+		q.schritt(60.0, 0.1)
+	var noch := q.stufe
+	for i in 300:
+		q.schritt(60.0, 0.1)
+	var zurueck := q.stufe
+	for i in 60:
+		q.schritt(20.0, 0.1)
+	check("Grafik-Automatik: senkt bei Ruckeln (%d), wartet (%d), stellt wieder hoch (%d), danach längere Ruhe (%.0f s)" % [gesenkt, noch, zurueck, q.ruhe],
+		gesenkt == 1 and noch == 1 and zurueck == 0 and q.stufe == 1 and q.ruhe > Guete.RUHE_START)
+	var von_hand: bool = Protokoll.guete_von_hand
+	G.guete_von_hand(-1)
+	G.guete_setzen(2, "Prüfung", true)
+	var t_selbst: String = G.guete_text()
+	G.guete_von_hand(1)
+	var t_hand: String = G.guete_text()
+	check("Grafik: im Menü steht, ob von selbst oder von Hand (%s / %s); Prüfläufe speichern nichts" % [t_selbst, t_hand],
+		"von selbst" in t_selbst and "von Hand" in t_hand and G.low_gfx and Guete.hand_laden() == -1)
+	G.guete_von_hand(0)
+	Protokoll.guete_von_hand = von_hand
+	G.auto_low_done = true
+	# Aufgabenliste: tritt zurück und meldet sich, wenn sich etwas ändert
+	H.aufgaben.wach_t = 0.0
+	await wait(0.8)
+	var ruhe_a: float = H.aufgaben.modulate.a
+	var kq: Dictionary = O.quest("krug")
+	if kq.is_empty():
+		kq = O.quest("hueter")
+	var kurz0: String = kq.get("kurz", "")
+	kq["kurz"] = "9/9"
+	H.aufgaben.aktualisieren(O.quests)
+	await wait(0.15)
+	var z: Dictionary = H.aufgaben.zeilen[kq.id]
+	check("Aufgaben: in Ruhe halb durchsichtig (%.2f), bei einer Änderung deckend mit leuchtender Zeile und Satz" % ruhe_a,
+		ruhe_a < 0.75 and H.aufgaben.wach_t > 0.0 and z.glanz.color.a > 0.2 and z.satz.visible and H.aufgaben.modulate.a > ruhe_a)
+	kq["kurz"] = kurz0
+	var fq: Dictionary = O.quest("feuer")
+	if not fq.is_empty() and not fq.done:
+		check("Aufgaben: der Lohn der Feuerschalen steht vorher da (%s)" % fq.get("lohn", ""), "Lohn" in str(fq.get("lohn", "")) and "Schaden" in str(fq.get("lohn", "")))
+	# Erfahrungsbalken: Gewinn blitzt, Zahlen beim Überfahren
+	Spiel.xp = 0.0
+	H.erfahrung.pruefen(0)
+	Spiel.xp = Daten.xp_need(Spiel.lvl) * 0.3
+	H.erfahrung.pruefen(0)
+	check("Erfahrungsbalken: ein Gewinn blitzt auf und die Füllung läuft nach", H.erfahrung.blitz > 0.5 and absf(H.erfahrung.ziel - 0.3) < 0.02)
+	# Herzwaage: Wort, Ausschlag mit Satz, Erklärung
+	var hz := Spiel.herz
+	Spiel.herz = 0.0
+	await wait(0.1)
+	Spiel.wiegen(-10.0)
+	await wait(0.35)
+	check("Herzwaage: Ausschlag mit Satz („%s“) und Wort (%s)" % [H.herzwaage.l_satz.text, Herzwaage.wort(Spiel.herz)],
+		H.herzwaage.leuchten > 0.3 and "Isfet" in H.herzwaage.l_satz.text and H.herzwaage.l_satz.modulate.a > 0.3 and absf(H.herzwaage.schwung) + absf(H.herzwaage.winkel) > 0.05)
+	H.herzwaage.tipp_t = 3.0
+	await wait(0.1)
+	check("Herzwaage: antippen zeigt die Erklärung mit der jetzigen Wirkung", H.herzwaage.tafel != null and H.herzwaage.erklaert and G.einf._def("waage").erfuellt)
+	H.herzwaage.tipp_t = 0.0
+	Spiel.herz = 0.0
+	Spiel.calc()
+	# Lohn der Feuerschalen: alle brennen, der Hüter verliert ein Stück, Glut des Re
+	var feuer: Array = O.sites.filter(func(s): return s.kind == "feuer" and not s.done)
+	if feuer.is_empty() or G.boss == null:
+		check("Feuerschalen: diese Stunde hat offene Schalen und einen Hüter", false)
+	else:
+		var weak0: int = O.boss_weak
+		for s in feuer:
+			O._light(s)
+		await wait(0.3)
+		Spiel.segen.erase("re")
+		Spiel.calc()
+		var d0: float = Spiel.S.dmg
+		Spiel.segen["re"] = true
+		Spiel.calc()
+		var d1: float = Spiel.S.dmg
+		G.hero.apply_stats()
+		var abzug: float = O.hueter_abzug()
+		check("Feuerschalen: alle brennen, Hüter −%d %%, Glut des Re (Schaden ×%.2f), Schriftzug, Lohn erledigt" % [int(abzug * 100.0), d1 / d0],
+			O.quest("feuer").done and O.boss_weak == weak0 + 1 and abzug > 0.0 and G.boss.hp <= G.boss.max_hp * (1.0 - abzug) + 0.01
+			and absf(d1 / d0 - 1.0 - Feuerlohn.SCHADEN) < 0.01 and (H.schrift_jetzt != null) and str(O.quest("feuer").get("lohn", "x")) == ""
+			and "Glut des Re" in H.l_buff.text)
+		H.boss_show(G.boss)
+		await wait(0.2)
+		check("Hüter-Leiste zeigt das genommene Stück", H.boss_box.visible and O.hueter_abzug() > 0.0)
+		H.boss_hide()
+	Spiel.herz = hz
+	Spiel.calc()

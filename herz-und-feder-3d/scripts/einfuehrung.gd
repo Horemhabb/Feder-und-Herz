@@ -26,7 +26,7 @@ var ausblenden := false    # der Hinweis blendet gerade aus
 var champion: Node         # der Champion, auf den der Hinweis zeigt
 
 const MAX_ZEIT := 45.0     # länger als so lange steht ein Hinweis nie; danach gilt er als gesagt
-const REIHE := ["laufen", "angreifen", "baum", "faehigkeit", "trank", "beute", "tasche", "feuer", "krug", "schrein",
+const REIHE := ["laufen", "angreifen", "baum", "faehigkeit", "trank", "beute", "tasche", "feuer", "waage", "krug", "schrein",
 	"thot", "champion", "hueter", "pforte"]
 const PAD_FAEHIGKEIT := ["X", "Y", "LB", "RB", "RT"]
 
@@ -187,6 +187,14 @@ func _def(id: String) -> Dictionary:
 				"text": "Geh nah heran, dann entzündet sie sich. Das heilt etwas, und nach einer Niederlage erwachst du an der letzten brennenden Schale.",
 				"wenn": _ort_nah("feuer", 12.0) and not _kampf(),
 				"erfuellt": game.orte.count("feuer", true) > 0}
+		"waage":
+			# seit 4.3.5: sobald sich die Waage zum ersten Mal bewegt hat; erfüllt, wenn ihre Erklärung einmal offen war
+			return {"titel": "HERZWAAGE", "bild": "",
+				"text": _tasten("Die Waage über der Leiste wiegt dein Herz: leicht durch Maat, schwer durch Isfet. Fahr mit der Maus darüber, dann steht dort, was sie bewirkt.",
+					"Die Waage über der Leiste wiegt dein Herz: leicht durch Maat, schwer durch Isfet. Das wirkt auf deine Werte und auf das Ende der Nacht.",
+					"Die Waage über der Leiste wiegt dein Herz: leicht durch Maat, schwer durch Isfet. Tipp sie an, dann steht dort, was sie bewirkt."),
+				"wenn": Spiel.herz != 0.0 and not _kampf(),
+				"erfuellt": game.hud.herzwaage != null and game.hud.herzwaage.erklaert}
 		"krug":
 			return {"titel": "SEELENKRUG", "bild": "seelenkrug",
 				"text": "Geh nah heran. Du kannst das Herz freilassen oder den Krug aufbrechen und plündern. Beides bleibt nicht ohne Folgen.",
