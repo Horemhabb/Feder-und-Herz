@@ -46,6 +46,7 @@ func bauen() -> void:
 	_ground()
 	_floors()
 	_walls()
+	_baukunst()
 	_friese()
 	_edges()
 	_rugs()
@@ -118,13 +119,19 @@ func _ground() -> void:
 
 func _floors() -> void:
 	var parts := {}
+	# Türzellen (4.5): Dort liegt das Pflaster ganz, als Schwelle zum Vorplatz
+	var tuer := {}
+	for td in k.tueren:
+		var q := Vector2i(int(td.p.x), int(td.p.y))
+		tuer[q] = true
+		tuer[q - (Vector2i(1, 0) if td.achse == 0 else Vector2i(0, 1))] = true
 	for y in Karte.GH:
 		for x in Karte.GW:
-			if k.wall(x, y):
-				continue
 			var f := k.flr[Karte.gi(x, y)]
 			var name: String
 			if k.indoor:
+				if k.wall(x, y):
+					continue
 				name = look.room if f == 0 else look.path
 			elif f == 2:
 				name = "pflaster"
@@ -135,18 +142,38 @@ func _floors() -> void:
 			var key := "%s|%d|%d" % [name, x / FELD, y / FELD]
 			if not parts.has(key):
 				parts[key] = [name, []]
-			parts[key][1].append(Vector2i(x, y))
+			# Freiland (4.5): Die Mauer steht in der Mitte ihrer Zelle; auf den Randzellen eines Hauses liegt der Boden
+			# nur innen: ein Viertel der Zelle, dessen Mitte zwischen den Mauerlinien liegt.
+			var b: Variant = null
+			if not k.indoor and f == 2:
+				b = _bau_bei(x, y)
+			if b == null:
+				if not k.wall(x, y):
+					parts[key][1].append(Rect2(x, y, 1, 1))
+				continue
+			var rand: bool = x == b.x or y == b.y or x == b.x + b.w - 1 or y == b.y + b.h - 1
+			if tuer.has(Vector2i(x, y)) or not rand:
+				parts[key][1].append(Rect2(x, y, 1, 1))   # Tür, Innenraum, Zwischenwand
+				continue
+			for qy in 2:
+				for qx in 2:
+					var mx := x + qx * 0.5 + 0.25
+					var my := y + qy * 0.5 + 0.25
+					if mx > b.x + 0.5 and mx < b.x + b.w - 0.5 and my > b.y + 0.5 and my < b.y + b.h - 0.5:
+						parts[key][1].append(Rect2(x + qx * 0.5, y + qy * 0.5, 0.5, 0.5))
 	for key in parts:
+		if parts[key][1].is_empty():
+			continue
 		var name: String = parts[key][0]
 		var mat: ShaderMaterial = g.boden_mat(name)
 		var per: float = mat.get_meta("period")
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for c in parts[key][1]:
-			var x0: float = c.x * C
-			var z0: float = c.y * C
-			var x1 := x0 + C
-			var z1 := z0 + C
+			var x0: float = c.position.x * C
+			var z0: float = c.position.y * C
+			var x1: float = x0 + c.size.x * C
+			var z1: float = z0 + c.size.y * C
 			g._quad(st, Vector3(x0, 0.02, z1), Vector3(x1, 0.02, z1), Vector3(x1, 0.02, z0), Vector3(x0, 0.02, z0), Vector3.UP,
 				Vector2(x0, z1) / per, Vector2(x1, z1) / per, Vector2(x1, z0) / per, Vector2(x0, z0) / per)
 		st.set_material(mat)
@@ -154,6 +181,12 @@ func _floors() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		g.add_child(mi)
+
+func _bau_bei(x: int, y: int) -> Variant:
+	for b in k.bauten:
+		if x >= b.x and y >= b.y and x < b.x + b.w and y < b.y + b.h:
+			return b
+	return null
 
 # ---------------------------------------------------------------- Mauern
 static func wall_m(h: int) -> float:
@@ -168,26 +201,132 @@ func _visible_wall(x: int, y: int) -> bool:
 	return false
 
 func _walls() -> void:
+	if not k.indoor:
+		_walls_freiland()
+		return
 	var name: String = look.wall
+	var per: float = g.surf(name).get_meta("period")
 	for y in Karte.GH:
 		for x in Karte.GW:
 			if not k.wall(x, y) or not _visible_wall(x, y):
 				continue
 			var hpx := k.height(x, y)
 			var h := wall_m(hpx)
+			var pos := Vector3((x + 0.5) * C, 0, (y + 0.5) * C)
+			# 4.5: ein Pfeiler allein im Raum (Hallen) ist eine Papyrussäule statt eines Steinwürfels
+			if _einzeln(x, y):
+				Baukunst.saeule(g, pos, name, maxf(1.0, h / 3.6) * 1.15)
+				var sb: StaticBody3D = g._box(pos, Vector3(1.3, maxf(h, 1.0), 1.3))
+				sb.collision_layer = 1
+				continue
 			var surf_name := name if hpx != Karte.TOWER else "sandstein"
 			var mat: StandardMaterial3D = g.surf(surf_name)
 			var uoff: float = [0.0, 0.5, 0.25, 0.75][(x * 3 + y * 5) % 4]
-			var pos := Vector3((x + 0.5) * C, 0, (y + 0.5) * C)
 			_add_merge(surf_name, g._block_mesh(Vector3(C, h, C), mat, uoff), Transform3D(Basis(), pos), x, y)
 			var body: StaticBody3D = g._box(pos, Vector3(C, maxf(h, 1.0), C))
 			body.collision_layer = 1 if hpx >= 50 else LOW_LAYER
+			if h >= 3.5 and hpx != Karte.TOWER:
+				_glieder(x, y, per)
 	for key in merge:
 		var mi := MeshInstance3D.new()
 		mi.mesh = merge[key][0].commit()
 		mi.material_override = g.cut_mat(merge[key][1])
 		g.add_child(mi)
 	merge.clear()
+
+func _einzeln(x: int, y: int) -> bool:
+	return not (k.wall(x + 1, y) or k.wall(x - 1, y) or k.wall(x, y + 1) or k.wall(x, y - 1))
+
+# Sockel, Rundstab und Hohlkehle an jeder Fläche einer massiven Mauer, die zu einem Raum zeigt (baukunst.gd).
+# Die Profile kommen in denselben Abschnitt wie die Mauer: kein Zeichenaufruf mehr.
+func _glieder(x: int, y: int, per: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := x * C
+	var z0 := y * C
+	var any := false
+	for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]:
+		if k.wall(x + d.x, y + d.y):
+			continue
+		any = true
+		# Kante der Fläche (gegen den Uhrzeigersinn um die Zelle) und die Nachbarn an ihren Enden
+		var n := Vector2(d)
+		var ent := Vector2(-d.y, d.x)
+		var mitte := Vector2(x0 + C / 2, z0 + C / 2) + n * (C / 2)
+		var a := mitte - ent * (C / 2)
+		var b := mitte + ent * (C / 2)
+		var e := []
+		for sg in [-1, 1]:
+			var nb := Vector2i(x + int(ent.x) * sg, y + int(ent.y) * sg)
+			# läuft die Mauer weiter (Nachbar Mauer, davor frei): bündig; knickt sie nach außen weg (Nachbar frei): Überstand
+			e.append(0.36 if not k.wall(nb.x, nb.y) else 0.0)
+		Baukunst.gliederung(st, a, b, n, e[0], e[1], per)
+		if e[1] > 0.0:
+			Baukunst.eckstab(st, b, per)
+	if not any:
+		return
+	st.generate_tangents()
+	_add_merge(look.wall, st.commit(), Transform3D.IDENTITY, x, y)
+
+# Freiland (4.5): dünne Mauern durch die Mitte der Zellen (Häuser, Höfe, Wehrmauer, Kapelle) und gegliederte Türme
+func _walls_freiland() -> void:
+	var teile := {}
+	var holen := func(surf_name: String, x: int, y: int) -> SurfaceTool:
+		var key := "%s|%d|%d" % [surf_name, x / FELD, y / FELD]
+		if not teile.has(key):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			teile[key] = [st, surf_name]
+		return teile[key][0]
+	for y in Karte.GH:
+		for x in Karte.GW:
+			if not k.wall(x, y):
+				continue
+			var hpx := k.height(x, y)
+			if hpx == Karte.TOWER:
+				var pos := Vector3((x + 0.5) * C, 0, (y + 0.5) * C)
+				var tb: StaticBody3D = g._box(pos, Vector3(C, wall_m(hpx), C))
+				tb.collision_layer = 1
+				continue
+			var surf_name := Baukunst.oberflaeche(k.stil_von(x, y))
+			for kb in Baukunst.zelle(k, x, y, holen.call(surf_name, x, y), Baukunst.periode(g, surf_name)):
+				var body: StaticBody3D = g._box(kb[0], kb[1])
+				body.collision_layer = kb[2]
+	for t in k.towers:
+		Baukunst.turm(holen.call("sandstein", t.x + 2, t.y + 2), t.x * C, t.y * C, g.surf("sandstein").get_meta("period"))
+	for key in teile:
+		var st: SurfaceTool = teile[key][0]
+		st.generate_tangents()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = Baukunst.schnitt(g, teile[key][1])
+		g.add_child(mi)
+
+# Türen, Hausrat und Mattendächer der Häuser (karte.gd › _haus)
+func _baukunst() -> void:
+	if not k.tueren.is_empty():
+		var stein := SurfaceTool.new()
+		stein.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var wand := SurfaceTool.new()
+		wand.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var holz := SurfaceTool.new()
+		holz.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for td in k.tueren:
+			Baukunst.tuer(k, td, stein, wand, holz)
+		for z in [[stein, g.cut_mat("sandstein_sims")], [wand, g.cut_mat("lehm")], [holz, Baukunst.holz()]]:
+			var st: SurfaceTool = z[0]
+			var arr := st.commit_to_arrays()
+			if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+				continue
+			var mi := MeshInstance3D.new()
+			st.generate_tangents()
+			mi.mesh = st.commit()
+			mi.material_override = z[1]
+			g.add_child(mi)
+	for h in k.hausrat:
+		Baukunst.hausrat(g, h)
+	for v in k.vordaecher:
+		Baukunst.vordach(g, v)
 
 # Friese (4.3): bemalte Bänder aus ComfyUI (textures/fries/) an Mauern, die zu einem Raum zeigen und lang genug
 # sind, dass man das Band liest. Nur Flächen, die der Kamera zugewandt sind (sie schaut immer von +X/+Z herab), nur
@@ -437,24 +576,24 @@ func _needle(pos: Vector3, r: float, col: Color) -> void:
 	m.global_position = pos + Vector3(0, cm.height * 0.45, 0)
 	m.rotation = Vector3(randf_range(-0.25, 0.25), randf() * TAU, randf_range(-0.25, 0.25))
 
+# Säule (4.5): Papyrusbündel mit Fuß, Binden, offenem Kapitell und Deckplatte, im Stein der Stunde
 func _column(pos: Vector3, r: float) -> void:
-	var col := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.45
-	cm.bottom_radius = 0.5
-	cm.height = 3.2
-	cm.radial_segments = 14
-	cm.rings = 1
-	col.mesh = cm
-	col.material_override = g.surf("granit")
-	g.add_child(col)
-	col.global_position = pos + Vector3(0, 1.6, 0)
+	Baukunst.saeule(g, pos, "sandstein" if not k.indoor else look.wall, 1.0)
 
 func _sconces() -> void:
 	var list: Array = k.sconces.duplicate()
 	list.shuffle()
 	for s in list.slice(0, MAX_TORCHES):
 		var p := cell_pos(s.p)
+		if not k.indoor:
+			# dünne Mauer (4.5): die Lampe rückt an die Fläche der Mauer in der Mitte der Nachbarzelle
+			var wc := Vector2i(int(s.p.x), int(s.p.y)) + (Vector2i(0, -1) if s.dir == 0 else Vector2i(-1, 0))
+			var t := Baukunst.dicke(k.stil_von(wc.x, wc.y), k.height(wc.x, wc.y))
+			var flaeche := (wc.y + 0.5) * C + t / 2.0 if s.dir == 0 else (wc.x + 0.5) * C + t / 2.0
+			if s.dir == 0:
+				p.z = flaeche + 0.03
+			else:
+				p.x = flaeche + 0.03
 		if s.dir == 0:
 			g._torch(p + Vector3(0, 2.2, 0.25), 0.0)
 		else:

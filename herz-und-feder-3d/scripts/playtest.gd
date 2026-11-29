@@ -1166,7 +1166,113 @@ func run() -> void:
 		G3.hero.global_position += Vector3(3, 0, 0)
 		await wait(1.0)
 		check("Bitte: das verlorene Stück wird gefunden und gemeldet", bp.auftrag.stand == "gefunden")
+	await pruef_baukunst(G3)
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
 	get_tree().quit(1 if bad > 0 else 0)   # Fehlercode für die Prüfung beim Bauen (bauen.yml)
+
+# ---------------------------------------------------------------- Baukunst (4.5, Gruppe E)
+# Jedes Haus der ersten Stunde hat eine Tür, und durch jede kommt man: Die Wegsuche (Gegner) findet von draußen hinein,
+# die Figur läuft den Weg wirklich (Körper der Physik), und auch schräg auf die Tür zu (wie mit Maus oder Stick) bleibt
+# sie nicht hängen. Die Säulen im Raum des Hüters stehen als Gang an den Wänden, die Mitte bleibt frei.
+func lauf_zu(G: Node, h: Hero, ziel: Vector3, zeit: float, mit_weg: bool) -> bool:
+	var weg: PackedVector3Array = G.find_path(h.global_position, ziel) if mit_weg else PackedVector3Array()
+	var t := 0.0
+	while t < zeit:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var p := h.global_position
+		if Vector2(ziel.x - p.x, ziel.z - p.z).length() < 0.8:
+			h.want_dir = Vector3.ZERO
+			return true
+		while weg.size() > 0 and Vector2(weg[0].x - p.x, weg[0].z - p.z).length() < 0.6:
+			weg.remove_at(0)
+		var z: Vector3 = weg[0] if weg.size() > 0 else ziel
+		var d := z - p
+		d.y = 0
+		h.want_dir = d.normalized()
+	h.want_dir = Vector3.ZERO
+	return false
+
+func pruef_baukunst(G: Node) -> void:
+	var k: Karte = G.karte
+	var C := Karte.CELL
+	check("Baukunst: jedes Haus hat eine Tür (%d Häuser, %d Türen)" % [k.bauten.size(), k.tueren.size()], k.bauten.size() >= 4 and k.tueren.size() == k.bauten.size())
+	var arten := {}
+	for b in k.bauten:
+		arten[b.art] = true
+	check("Baukunst: Wohnhaus, Hof, Speicher und Kapelle (%s)" % ", ".join(arten.keys()), arten.has("haus") and arten.has("werk") and arten.has("speicher") and arten.has("kapelle"))
+	var zweck := 0
+	for b in k.bauten:
+		var drin := k.hausrat.filter(func(q): return q.p.x > b.x and q.p.x < b.x + b.w and q.p.y > b.y and q.p.y < b.y + b.h)
+		if b.art == "kapelle" or not drin.is_empty():
+			zweck += 1
+	check("Baukunst: in jedem Haus steht, wozu es da war (%d von %d)" % [zweck, k.bauten.size()], zweck == k.bauten.size())
+	# Gegner aus dem Weg: Die Figur würde sonst stehen bleiben und angreifen
+	var weg_damit := []
+	for f in G.foes:
+		if is_instance_valid(f) and f.state != Foe.St.DEAD:
+			weg_damit.append([f, f.global_position, f.process_mode])
+			f.global_position = Vector3(-200, 0, -200)
+			f.process_mode = Node.PROCESS_MODE_DISABLED
+	var h: Hero = G.hero
+	h.inv = 9999.0
+	var wege := 0
+	var gelaufen := 0
+	var schraeg := 0
+	var fehl := []
+	for b in k.bauten:
+		var td: Dictionary = k.tueren[b.tuer]
+		var innen: Vector2 = td.innen
+		var aussen := Vector3((td.p.x - innen.x * 2.0) * C, 0, (td.p.y - innen.y * 2.0) * C)
+		var drin := Vector3((td.p.x + innen.x * 1.6) * C, 0, (td.p.y + innen.y * 1.6) * C)
+		var mitte := Vector3((b.x + b.w / 2.0) * C, 0, (b.y + b.h / 2.0) * C)
+		var w1: PackedVector3Array = G.find_path(aussen, drin)
+		var w2: PackedVector3Array = G.find_path(aussen, mitte)
+		if not w1.is_empty() and not w2.is_empty():
+			wege += 1
+		else:
+			fehl.append("%s bei %d,%d: kein Weg" % [b.art, b.x, b.y])
+		h.global_position = aussen
+		h.vel = Vector3.ZERO
+		await get_tree().physics_frame
+		if await lauf_zu(G, h, drin, 6.0, true):
+			gelaufen += 1
+		else:
+			fehl.append("%s bei %d,%d: Figur steckt bei %s" % [b.art, b.x, b.y, h.global_position])
+		# schräg von der Seite auf die Tür zu, ohne Wegsuche (Maus, Stick, Finger)
+		var quer := Vector3(innen.y, 0, -innen.x) * 2.2
+		h.global_position = aussen + quer
+		h.vel = Vector3.ZERO
+		await get_tree().physics_frame
+		if await lauf_zu(G, h, drin, 5.0, false):
+			schraeg += 1
+		else:
+			fehl.append("%s bei %d,%d: schräg hängen geblieben bei %s" % [b.art, b.x, b.y, h.global_position])
+	for f in fehl:
+		print("    ", f)
+	var n := k.bauten.size()
+	check("Baukunst: die Wegsuche findet in jedes Haus (%d von %d)" % [wege, n], wege == n)
+	check("Baukunst: die Figur läuft durch jede Tür hinein (%d von %d)" % [gelaufen, n], gelaufen == n)
+	check("Baukunst: auch schräg auf die Tür zu bleibt sie nicht hängen (%d von %d)" % [schraeg, n], schraeg == n)
+	for w in weg_damit:
+		if is_instance_valid(w[0]):
+			w[0].global_position = w[1]
+			w[0].process_mode = w[2]
+	h.global_position = G.start_pos
+	# Säulengang der Kapelle: an den Längswänden, nah am Platz des Hüters keine Säule
+	var saeulen := k.obst.filter(func(o): return o.kind == "d" and o.v == 9)
+	var nah := saeulen.filter(func(o): return o.p.distance_to(k.lair) < 3.0)
+	check("Baukunst: Säulengang in der Kapelle (%d Säulen), die Arena ist frei (%d zu nah)" % [saeulen.size(), nah.size()], saeulen.size() >= 4 and nah.is_empty())
+	# Gruft: der Raum des Hüters ohne Pfeiler in der Mitte
+	var kd := Karte.new()
+	kd.gen_dungeon("tomb")
+	var boss: Dictionary = kd.rooms.filter(func(r): return r.kind == "boss")[0]
+	var pfeiler := 0
+	for y in range(boss.y, boss.y + boss.h):
+		for x in range(boss.x, boss.x + boss.w):
+			if kd.wall(x, y):
+				pfeiler += 1
+	var gs := kd.obst.filter(func(o): return o.kind == "d" and o.v == 9 and o.p.distance_to(kd.lair) < 3.0)
+	check("Baukunst: im Raum des Hüters der Gruft keine Pfeiler in der Arena (%d Mauerzellen, %d Säulen zu nah)" % [pfeiler, gs.size()], pfeiler == 0 and gs.is_empty())

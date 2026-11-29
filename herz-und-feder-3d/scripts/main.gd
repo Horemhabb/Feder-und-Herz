@@ -211,6 +211,10 @@ func _ready() -> void:
 			var ft: Node = load("res://scripts/fotos.gd").new()
 			ft.name = "Fotos"
 			get_tree().root.add_child.call_deferred(ft)
+		if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--baufotos")) and not get_tree().root.has_node("Baufotos"):
+			var bf: Node = load("res://scripts/baufotos.gd").new()   # Nahaufnahmen von Mauern, Häusern, Säulen (4.5)
+			bf.name = "Baufotos"
+			get_tree().root.add_child.call_deferred(bf)
 		if "--playtest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Playtest"):
 			var pt: Node = load("res://scripts/playtest.gd").new()
 			pt.name = "Playtest"
