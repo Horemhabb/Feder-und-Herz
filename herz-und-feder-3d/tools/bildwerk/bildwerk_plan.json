@@ -3930,7 +3930,10 @@
    "P21": "bildwerk/portraets_leute_nah/P21_portraet_nah_d",
    "P22": "bildwerk/portraets_leute_nah/P22_portraet_nah_a",
    "P23": "bildwerk/portraets_leute_nah/P23_portraet_nah_c",
-   "P24": "bildwerk/portraets_leute_nah/P24_portraet_nah_a"
+   "P24": "bildwerk/portraets_leute_nah/P24_portraet_nah_a",
+   "P25": "bildwerk/portraet_nebet/P25_portraet_nah_c",
+   "P26": "bildwerk/portraets_geschichte/P26_portraet_nah_figur_a",
+   "P27": "bildwerk/portraets_geschichte/P27_portraet_nah_figur_b"
   },
   "hinweis_portraets": "Porträts: Code (P04 usw.) -> Quelle. Die Figuren aus portraets_figuren sind ein Übergang (Mond und Laterne im Bild); portraets_figuren_nah soll sie ersetzen. portraet_zuschnitt: {code oder standard: {zoom, oben}}, zoom kleiner = enger.",
   "texturen": {
@@ -4100,7 +4103,13 @@
    "sz_finale_leicht": "bildwerk/szenen/sz_finale_leicht_szene_b",
    "sz_finale_schwebe": "bildwerk/szenen/sz_finale_schwebe_szene_a",
    "sz_finale_schwer": "bildwerk/szenen/sz_finale_schwer_szene_a",
-   "sz_finale_schatten": "bildwerk/szenen/sz_finale_schatten_szene_d"
+   "sz_finale_schatten": "bildwerk/szenen/sz_finale_schatten_szene_d",
+   "sz_auftakt_1": "bildwerk/szenen_sandtor/sz_auftakt_1_szene_stadt_c",
+   "sz_auftakt_2": "bildwerk/szenen_sandtor/sz_auftakt_2_szene_stadt_a",
+   "sz_auftakt_3": "bildwerk/szenen_sandtor/sz_auftakt_3_szene_stadt_a",
+   "sz_mitte_sandtor": "bildwerk/szenen_sandtor/sz_mitte_sandtor_szene_stadt_b",
+   "sz_finale_morgen": "bildwerk/szenen_sandtor/sz_finale_morgen_szene_stadt_a",
+   "sz_auftakt_4_lichter": "bildwerk/szenen_lichter/sz_auftakt_4_lichter_lichter_c"
   },
   "zier": {
    "grund_dunkel": "bildwerk/zier_flaechen/u_grund_leder_zierflaeche_b",
