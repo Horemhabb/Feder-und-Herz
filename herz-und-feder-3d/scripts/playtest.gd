@@ -1698,7 +1698,10 @@ func pruef_kampfbild(G: Node) -> void:
 	opfer.hit(1e9, h.global_position)
 	await wait(0.3)
 	check("Seelenlicht: der Gefallene gibt ein Licht frei (%d unterwegs)" % Wirkung.lichter, Wirkung.gezaehlt.seele == se0 + 1 and Wirkung.lichter >= 1)
-	await wait(2.4)
+	for i in 30:   # unter Last dauert der Flug zur Laterne länger als im Leerlauf: warten, bis beide fort sind
+		if Wirkung.lichter == 0 and Wirkung.steckende == 0:
+			break
+		await wait(0.4)
 	check("Seelenlicht: es ist bei der Laterne angekommen und fort; der gesteckte Pfeil auch", Wirkung.lichter == 0 and Wirkung.steckende == 0)
 	G.foes.erase(opfer)
 	opfer.queue_free()
@@ -1734,6 +1737,11 @@ func pruef_kampfbild(G: Node) -> void:
 	await wait(1.2)
 	check("Beute: springt groß im Bogen heraus und liegt dann klein am Boden", im_flug and it.gelandet and absf(it.spr.scale.x - 1.0) < 0.05 and it.schild.visible)
 	check("Isisblut: eine Phiole mit Trank statt einer grellen Kugel", blut.gelandet and not (blut.spr is Sprite3D) and blut.spr.find_children("*", "MeshInstance3D", true, false).size() >= 1)
+	# die Teile landen ein Stück gestreut; für die Prüfung liegen alle drei genau an einer Stelle
+	for b in G.loot:
+		if b.schild:
+			b.global_position = wo2
+	await wait(0.1)
 	Beute.schilder_ordnen(get_tree())
 	var ziele := []
 	for b in G.loot:
