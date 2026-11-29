@@ -20,6 +20,7 @@ Fassung 2 (23.11.) beruhte auf Berichten von Spieldirektor, Technikdirektor und 
 | Fehler „Ruder erscheint, obwohl verbrannt“ behoben | 4.3 |
 | 20 von 26 Szenenbildern, gemalte Oberfläche, Bodenzeichen, Effektbilder, Friese | 4.3.1, 4.3.2 |
 | **Namen von Gegnern, Beute, Truhen und Leuten stehen immer vorn** (verschwanden hinter Säulen, Mauern und der Pforte) | 4.3.3 |
+| **Bewegtes Titelbild** (MAGI-2, zehn Sekunden als Schleife, `ui/videos/titel.ogv`); das bewegte Tor für den Auftakt liegt bereit, Einbau folgt | 4.3.3 |
 
 ## 3. Etappe B: Akt 1 rund (etwa 6 Wochen, Auftraggeber etwa 20 Stunden)
 
@@ -28,7 +29,7 @@ In dieser Reihenfolge. Jede Zeile ist ein eigener Pull Request.
 | # | Was | Fertig, wenn | Auftraggeber |
 |---|---|---|---|
 | B1 | **Was dir beim Durchspielen sonst aufgefallen ist** (siehe Abschnitt 4): sammeln, nach Schwere ordnen, die drei schlimmsten beheben | du merkst sie beim zweiten Durchgang nicht mehr | 30 min erzählen |
-| B2 | **Bildschirmfotos beim Bauen**: je Stunde ein Bild vom Start, eins mitten im Kampf, eins nach dem Hüter (mit Pforte und Beute) als Anhang am Pull Request | du siehst Änderungen, ohne zu starten | – |
+| B2 | **Bildschirmfotos beim Bauen**: den vorhandenen Fotolauf (`--fotos`, `scripts/fotos.gd`) in den Bau hängen und um ein Bild nach dem Hüter (mit Pforte und Beute) ergänzen; die Fotos hängen am Pull Request | du siehst Änderungen, ohne zu starten | – |
 | B3 | **Entscheidungen mit Bild** (Nacht 6): das Bild des Ausgangs im Entscheidungsfenster, die vier Bilder im Rückblick am Ende von Akt 1 | jede Wahl der Stunden 1 bis 4 hat ein Bild | Tafeln ansehen, 20 min |
 | B4 | **Einführung** in den ersten fünf Minuten, abschaltbar, mit den acht Bildern aus Nacht 6 (Laterne, Trank, Seelenkrug, Schrein, Feuer, Pforte, Champion, Truhe) | ein Neuling kommt ohne Erklärung durch Stunde 1 | einmal mit neuer Figur spielen |
 | B5 | **Schluss von Akt 1**: Rückblick mit Bildern, Abspann, ein klarer Punkt zum Aufhören („Akt 2 folgt“) | nach Stunde 4 fühlt es sich wie ein Ende an | 15 min |
