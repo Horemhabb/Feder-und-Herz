@@ -286,6 +286,30 @@ func run() -> void:
 	await key(KEY_E)
 	await wait(0.4)
 	check("E gibt das Spiel frei", G.started and not get_tree().paused and G.hud.overlay == null)
+	# Meldetaste (meldung.gd): F9 öffnet das Fenster und hält das Spiel an, Speichern schreibt Text (und Foto), Esc schließt
+	var mel: Meldung = G.get_node_or_null("Meldung")
+	await key(KEY_F9)
+	await wait(0.3)
+	check("Meldetaste: F9 öffnet das Fenster, das Spiel steht", mel != null and mel.offen and get_tree().paused)
+	shot("meldung")
+	if mel and mel.offen:
+		mel.eingabe.text = "Prüfung"
+		mel._speichern()
+		await wait(1.5)
+		shot("meldung_gespeichert")
+		var rm: Dictionary = mel.zuletzt
+		var dat := FileAccess.open("%s/%s.txt" % [Meldung.ORDNER, rm.get("name", "?")], FileAccess.READ)
+		var mt := dat.get_as_text() if dat else ""
+		check("Meldung: Text mit Fassung, Stunde, Klasse, Stufe, Ort und Leben", Spiel.fassung_txt() in mt and Stunden.hour_txt(Spiel.fall) in mt and "Klasse:" in mt and "Position:" in mt and "Leben:" in mt and "Hüter wach:" in mt and "Prüfung" in mt)
+		# Ein Foto gibt es nur mit Bildschirm; im Lauf ohne Bildschirm (headless) wird ehrlich nur der Text geprüft.
+		if DisplayServer.get_name() == "headless":
+			check("Meldung: ohne Bildschirm kein Foto, Text trotzdem da", not rm["foto"] and mt != "")
+		else:
+			var png := Image.load_from_file("%s/%s.png" % [Meldung.ORDNER, rm["name"]])
+			check("Meldung: Foto gespeichert und nicht leer", rm["foto"] and png != null and png.get_width() > 100)
+		await key(KEY_ESCAPE)
+		await wait(0.3)
+		check("Meldung: Esc schließt, das Spiel läuft weiter", not mel.offen and not get_tree().paused and G.hud.overlay == null)
 	var h: Hero = G.hero
 	G.orte.auto = false   # Orte lösen erst im eigenen Abschnitt aus, damit das Umsetzen der Figur nichts anstößt
 	check("Lebens- und Kraftkugel zeigen die Werte", is_equal_approx(G.hud.orb_hp.value, h.hp / h.max_hp) and G.hud.orb_hp.text == str(int(ceil(h.hp))))
