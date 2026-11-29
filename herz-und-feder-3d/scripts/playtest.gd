@@ -492,12 +492,13 @@ func run() -> void:
 	await key(KEY_SPACE)
 	await wait(0.35)
 	check("Leertaste: Ausweichschritt (%.1f m), kurz unverwundbar" % p0.distance_to(h.global_position), p0.distance_to(h.global_position) > 1.5 and h.dodge_cd > 0.0)
-	check("Fenster liegen auf Papyrus, die Schrift ist Tinte", G.hud.papier.size() >= 1 and G.hud.f_text != null)
+	# seit 4.3.5 liegt die Aufgabenliste auf einem dunklen Schleier statt auf Papyrus: im Spiel steht dann kein Blatt
+	check("Schriften geladen, Aufgabenliste steht", G.hud.f_text != null and G.hud.aufgaben != null and G.hud.aufgaben.is_visible_in_tree())
 	# Gestaltungssystem (4.3): Zierwerk ist da, Leiste und Kugeln tragen es, Fenster und Knöpfe nutzen es
 	var zier_fehlt: Array = ["tafel_dunkel", "tafel_klein", "knoepfe", "kartusche", "trenner_linie", "fluegelsonne", "faehnchen", "kugel_fassung", "platz", "platz_rahmen",
 		"leiste_platte", "bildrahmen", "bedienteile", "schriftzug", "medaillon", "raute", "sterne", "windrose", "udjat", "lotos", "skarabaeus"].filter(func(n): return Zier.tex(n) == null)
 	check("Zierwerk vollständig (fehlt: %s)" % ", ".join(zier_fehlt), zier_fehlt.is_empty())
-	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(1).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
+	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(2).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
 	var probe := Zier.knopf("Probe", "haupt")
 	check("Knöpfe aus getriebenem Gold mit vier Zuständen", probe.get_theme_stylebox("normal") is StyleBoxTexture and probe.get_theme_stylebox("disabled") is StyleBoxTexture and probe.get_theme_stylebox("hover") != probe.get_theme_stylebox("normal"))
 	probe.free()
