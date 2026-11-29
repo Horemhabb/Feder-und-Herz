@@ -79,6 +79,12 @@ func bauen() -> void:
 
 # ---------------------------------------------------------------- Boden
 func _ground() -> void:
+	# Freiland (4.4): Dünen, Senken und Wälle aus gelaende.gd; Pflaster und Wege liegen dort im selben Netz
+	# und gehen weich in den Sand über (boden.gdshader). Im Dungeon bleibt der Boden eben.
+	if not k.indoor:
+		Gelaende.bauen(g, k)
+		return
+	Gelaende.aus()
 	# Gelände als Gitter mit Farbflecken (hellere Verwehungen, dunklere Senken): der Sand wirkt nicht wie eine Tapete.
 	# Im Dungeon liegt es im Dunkeln: nur eine Ahnung von Sand zwischen den Mauern.
 	# Boden-Shader (main.gd › boden_mat) mit Farbe aus den Ecken; die Tönung gilt für diese Stunde
@@ -117,6 +123,8 @@ func _ground() -> void:
 	mi.global_position = Vector3(0, -0.05, 0)
 
 func _floors() -> void:
+	if not k.indoor:
+		return   # Freiland: Pflaster und Wege zeichnet das Gelände (gelaende.gd)
 	var parts := {}
 	for y in Karte.GH:
 		for x in Karte.GW:

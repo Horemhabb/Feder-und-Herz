@@ -1166,7 +1166,110 @@ func run() -> void:
 		G3.hero.global_position += Vector3(3, 0, 0)
 		await wait(1.0)
 		check("Bitte: das verlorene Stück wird gefunden und gemeldet", bp.auftrag.stand == "gefunden")
+	await pruef_gelaende(G3)
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
 	get_tree().quit(1 if bad > 0 else 0)   # Fehlercode für die Prüfung beim Bauen (bauen.yml)
+
+# Gelände (4.4, gelaende.gd): Hügel im Freiland, eben an allem Gebauten, und wer steht oder geht, steht auf dem Boden
+func pruef_gelaende(G: Node) -> void:
+	if G == null or G.karte.indoor:
+		return
+	var k: Karte = G.karte
+	var C := Karte.CELL
+	check("Gelände: im Freiland an", Gelaende.an)
+	# Hügel: deutlich mehr als ein Meter Unterschied, und ein guter Teil der freien Fläche liegt nicht auf null
+	var lo := 1e9
+	var hi := -1e9
+	var hoch := 0
+	var alle := 0
+	var steil := 0.0
+	for z in range(0, int(Karte.GH * C), 2):
+		for x in range(0, int(Karte.GW * C), 2):
+			var y := Gelaende.hoehe(x, z)
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+			alle += 1
+			if absf(y) > 0.3:
+				hoch += 1
+			steil = maxf(steil, absf(Gelaende.hoehe(x + 1, z) - y))
+			steil = maxf(steil, absf(Gelaende.hoehe(x, z + 1) - y))
+	check("Gelände: Hügel und Senken (%.1f bis %.1f m, %d %% nicht eben)" % [lo, hi, 100 * hoch / maxi(alle, 1)], hi - lo > 1.5 and hoch * 4 > alle)
+	check("Gelände: keine Klippen (steilster Meter %.2f m)" % steil, steil < 0.7)
+	# eben, wo gebaut ist: Eingang, Arena des Hüters, Orte, Truhen, Becken, Mauern und Pflaster
+	var schief := []
+	var stellen := [["Eingang", k.start], ["Arena", k.lair]]
+	for st in k.sites:
+		stellen.append([st.kind, st.p])
+	for c in k.chests:
+		stellen.append(["Truhe", c.p])
+	for p in k.pools:
+		stellen.append(["Becken", p.p])
+	for st in stellen:
+		var w: Vector2 = st[1] * C
+		if absf(Gelaende.hoehe(w.x, w.y)) > 0.05:
+			schief.append("%s %.2f" % [st[0], Gelaende.hoehe(w.x, w.y)])
+	for y in Karte.GH:
+		for x in Karte.GW:
+			if (k.wall(x, y) and k.height(x, y) >= 50) or k.flr[Karte.gi(x, y)] >= 2:
+				var h := Gelaende.hoehe((x + 0.5) * C, (y + 0.5) * C)
+				if h > 0.32 or h < -0.02:
+					schief.append("Zelle %d,%d %.2f" % [x, y, h])
+	check("Gelände: eben an Eingang, Arena, Orten, Truhen, Becken, Mauern und Pflaster%s" % ("" if schief.is_empty() else " (" + ", ".join(schief.slice(0, 4)) + ")"), schief.is_empty())
+	# Netz in Stücken, das der Höhe folgt
+	var stuecke := 0
+	for n in G.get_children():
+		if n is MeshInstance3D and n.has_meta("gelaende_fest"):
+			stuecke += 1
+	check("Gelände: Bodennetz in Stücken (%d)" % stuecke, stuecke >= 12)
+	# die Figur steht an vielen Stellen auf dem Boden, nicht darunter und nicht darüber
+	var h: Hero = G.hero
+	var fehl := 0
+	var huegel := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 24:
+		var p := Vector3(rng.randf_range(6, Karte.GW * C - 6), 0, rng.randf_range(6, Karte.GH * C - 6))
+		if G.astar.is_point_solid(G._sub(p)):
+			continue
+		h.global_position = p
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var q := h.global_position
+		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.03:
+			fehl += 1
+		if Gelaende.hoehe(q.x, q.z) > 0.5:
+			huegel += 1
+	check("Gelände: die Figur steht auf dem Boden (%d Abweichungen, %d Stellen auf Hügeln)" % [fehl, huegel], fehl == 0 and huegel >= 2)
+	# Gegner: wer läuft, folgt dem Boden; wer schläft, wurde beim Aufbau daraufgestellt
+	fehl = 0
+	var n_f := 0
+	for f in G.live_foes():
+		if f.kind == "boss" or f.get("proc") != null:
+			continue
+		n_f += 1
+		var q: Vector3 = f.global_position
+		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.05:
+			fehl += 1
+	check("Gelände: Gegner stehen auf dem Boden (%d von %d weichen ab)" % [fehl, n_f], n_f > 5 and fehl == 0)
+	# Leute, Truhen, Beute
+	fehl = 0
+	for p in G.leben.leute:
+		var q: Vector3 = p.n.global_position
+		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.4:
+			fehl += 1
+	for c in G.chests:
+		var q: Vector3 = c.n.global_position
+		if q.y > Gelaende.hoehe(q.x, q.z) + 0.05:
+			fehl += 1
+	check("Gelände: Leute und Truhen schweben nicht (%d)" % fehl, fehl == 0)
+	var hp := h.global_position
+	var b: Beute = G.drop("shard", hp, 1, "", hp + Vector3(0.7, 0, 0.4))
+	await wait(0.1)
+	check("Gelände: Beute liegt auf dem Boden", is_instance_valid(b) and absf(b.global_position.y - Gelaende.hoehe(b.global_position.x, b.global_position.z)) < 0.02)
+	# Mauszeiger: der Strahl aus der Kamera trifft das Gelände, nicht die Ebene darunter
+	var cam: Camera3D = G.cam
+	var mitte := get_viewport().get_visible_rect().size * 0.5
+	var ziel := Gelaende.strahl(cam.project_ray_origin(mitte), cam.project_ray_normal(mitte))
+	check("Gelände: Mauszeiger trifft den Boden (%.2f m daneben)" % absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)), absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)) < 0.05)

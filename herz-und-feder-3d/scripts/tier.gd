@@ -49,6 +49,7 @@ var hoehe := 0.0
 var r_kreis := 10.0
 var w_kreis := 0.0
 var alt_pos := Vector3.ZERO
+var grund := 0.0               # Höhe des Geländes, die zuletzt dazugerechnet wurde (gelaende.gd)
 
 const SCHEU := {"eidechse": 2.6, "skarabaeus": 1.0, "schwarzkaefer": 1.0, "maus": 3.0, "ibis": 4.5, "falke": 5.0, "esel": 1.7, "schaf": 2.0, "ziege": 2.0, "katze": 2.4}
 const NETZ := {"skarabaeus": "kaefer", "falke": "falke_flug", "ibis": "ibis_steh"}
@@ -61,6 +62,7 @@ static func neu(g, a: String, wo: Vector3) -> Tier:
 	e.ziel = wo
 	e.alt_pos = wo
 	e.n = Node3D.new()
+	e.n.set_meta("gelaende_fest", true)   # die Höhe setzt tick selbst
 	g.add_child(e.n)
 	e.n.global_position = wo
 	e.n.rotation.y = randf() * TAU
@@ -161,6 +163,7 @@ func tick(d: float, hp: Vector3) -> void:
 		sichtbar = false   # gefunden und heimgelaufen (orte.gd lässt es schrumpfen)
 	u += d
 	zeit -= d
+	n.global_position.y -= grund   # das Verhalten rechnet über der Ebene y = 0; die Höhe des Geländes kommt danach dazu
 	match art:
 		"eidechse":
 			_eidechse(d, hp)
@@ -178,6 +181,10 @@ func tick(d: float, hp: Vector3) -> void:
 			_fledermaus(d)
 		"esel", "schaf", "ziege", "katze":
 			_vierbeiner(d, hp)
+	grund = Gelaende.hoehe(n.global_position.x, n.global_position.z)
+	n.global_position.y += grund
+	if kugel:
+		kugel.global_position.y += grund
 	if fest:
 		# vom Auftrag bewegt (heimlaufen): Tempo aus dem Weg ablesen
 		var weg := n.global_position - alt_pos

@@ -41,6 +41,20 @@ uniform float kraft = 1.0;
 uniform float dreh = 0.0;
 uniform float phase = 0.0;
 uniform float puls = 0.0;
+// Freiland (gelaende.gd): Zeichen am Boden legen sich auf die Dünen, statt halb darin zu stecken
+global uniform sampler2D gelaende_hoehe : filter_linear;
+global uniform vec4 gelaende_feld;
+void vertex() {
+	if (gelaende_feld.z > 0.0) {
+		vec4 w = MODEL_MATRIX * vec4(VERTEX, 1.0);
+		vec2 m = MODEL_MATRIX[3].xz;
+		float h0 = texture(gelaende_hoehe, (m - gelaende_feld.xy) * gelaende_feld.zw).r;
+		if (MODEL_MATRIX[3].y < h0 + 0.6) {   // nicht, was absichtlich höher liegt (auf Altären)
+			w.y = texture(gelaende_hoehe, (w.xz - gelaende_feld.xy) * gelaende_feld.zw).r + 0.07;
+			VERTEX = (inverse(MODEL_MATRIX) * w).xyz;
+		}
+	}
+}
 void fragment() {
 	float a = TIME * dreh + phase;
 	vec2 q = UV - 0.5;
@@ -83,6 +97,8 @@ static func _quad(groesse: float) -> QuadMesh:
 		var q := QuadMesh.new()
 		q.size = Vector2(groesse, groesse)
 		q.orientation = PlaneMesh.FACE_Y
+		q.subdivide_width = 12   # damit es sich auf das Gelände legen kann (Shader, gelaende.gd)
+		q.subdivide_depth = 12
 		cache[k] = q
 	return cache[k]
 

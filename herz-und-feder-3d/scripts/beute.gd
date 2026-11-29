@@ -114,4 +114,5 @@ func _process(delta: float) -> void:
 
 func _process_innen(delta: float) -> void:
 	age += delta
+	position.y = Gelaende.hoehe(position.x, position.z)   # liegt auf dem Gelände (gelaende.gd)
 	spr.position.y = (0.55 if kind == "item" or kind == "page" else 0.35) + sin(age * 2.4 + t0) * 0.07
