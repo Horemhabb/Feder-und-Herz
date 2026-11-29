@@ -208,7 +208,10 @@ func run() -> void:
 	Spiel.calc()
 	G.hero.apply_stats(true)
 	ruhig(G)
-	await wait(0.3)
+	# nach dem Hüter einer Aktende-Stunde steht noch der Lohn oder die Frage der Pforte im Bild: erst wegräumen
+	for i in 4:
+		freimachen(G)
+		await wait(0.3)
 	G.toggle_tree()
 	await wait(0.8)
 	if G.hud.tree_open:
@@ -244,7 +247,10 @@ func hueter_foto(G: Node, h: int) -> void:
 	G.cam_pos = wo
 	ruhig(G)
 	await wait(0.5)
-	G.boss.hit(99999.0, G.hero.global_position)
+	# manche Hüter sind eine Weile unverwundbar oder stecken Schaden in Phasen weg (hueter.gd): Schild weg, und ein
+	# Schlag über 1e8, den der Kampfablauf nicht abfängt (der König ohne Namen fiel sonst nicht, und es stand keine Pforte)
+	G.boss.schild_t = 0.0
+	G.boss.hit(1e9, G.hero.global_position)
 	# warten, bis die Pforte steht und der Torblick der Kamera vorbei ist (gate_cine_t läuft ab)
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 25000 and (G.gate == null or G.gate_cine_t > 0.0):
