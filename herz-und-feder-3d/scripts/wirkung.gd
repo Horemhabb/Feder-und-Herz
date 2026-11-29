@@ -187,7 +187,7 @@ static func _strahl_shader() -> Shader:
 # Strahl weiter und richtet sich neu aus.
 static func strahl(g: Node, h: Node3D, von: Vector3, richtung: Vector3, laenge: float, an_mauer: bool, getroffen: Array) -> Node3D:
 	gezaehlt.strahl += 1
-	var s = h.get_meta("strahl", null)
+	var s = h.get_meta("strahl") if h.has_meta("strahl") else null
 	if not is_instance_valid(s) or s.vergeht:
 		s = Strahl.new()
 		s.g = g
@@ -345,7 +345,7 @@ class Strahl extends Node3D:
 			glimmer.emitting = false
 			ende_funken.emitting = false
 			if nach <= 0.0:
-				if held.get_meta("strahl", null) == self:
+				if held.has_meta("strahl") and held.get_meta("strahl") == self:
 					held.remove_meta("strahl")
 				queue_free()
 				return

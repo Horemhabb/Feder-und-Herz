@@ -23,6 +23,7 @@ func wait(s: float) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 1000
 	run.call_deferred()
 
 static func motive() -> Array:
@@ -42,18 +43,23 @@ func shot(name: String) -> void:
 	print("  Bild ", name, "  Kamera ", get_viewport().get_camera_3d().global_position if get_viewport().get_camera_3d() else "-", " eigene ", cam.global_position if cam else "-", " pausiert ", get_tree().paused)
 
 func _process(_d: float) -> void:
-	if cam and is_instance_valid(cam):
+	# nach main.gd › _place_cam (process_priority): die Spielkamera an die Nahstelle setzen
+	var G := g()
+	if aktiv and G != null and G.get("cam") != null:
+		cam = G.cam
 		cam.global_position = ziel_cam + cam_off
 		cam.look_at(ziel_cam, Vector3.UP)
+		cam.fov = 40.0 if cam_off.length() < 20.0 else 30.0
+
+var aktiv := false
 
 func nah(G: Node, wo: Vector3, off := Vector3(4.2, 3.6, 5.2)) -> void:
-	if cam == null or not is_instance_valid(cam):
-		cam = Camera3D.new()
-		cam.fov = 40.0
-		G.add_child(cam)
+	aktiv = true
 	cam_off = off
 	ziel_cam = wo
-	cam.make_current()
+	_process(0.0)
+	if G.cam:
+		G.cam.reset_physics_interpolation()
 
 func frei(G: Node) -> void:
 	if G.hud.overlay != null and not G.hud.menu_open:

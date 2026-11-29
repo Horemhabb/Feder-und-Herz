@@ -1186,10 +1186,10 @@ func pruef_kampfbild(G: Node) -> void:
 	# Strahl des Re: ein Strahl, der gehalten derselbe bleibt und danach vergeht
 	var n0: int = Wirkung.gezaehlt.strahl
 	G.hero_beam(h, 0.0)
-	var s1 = h.get_meta("strahl", null)
+	var s1 = h.get_meta("strahl") if h.has_meta("strahl") else null
 	await wait(0.15)
 	G.hero_beam(h, 0.0)
-	var s2 = h.get_meta("strahl", null)
+	var s2 = h.get_meta("strahl") if h.has_meta("strahl") else null
 	check("Strahl des Re: ein lebender Strahl, gehalten bleibt er derselbe", Wirkung.gezaehlt.strahl == n0 + 2 and s1 != null and s1 == s2 and is_instance_valid(s1))
 	await wait(1.0)
 	check("Strahl des Re: nach dem Nachglühen ist er fort", not is_instance_valid(s1) and not h.has_meta("strahl"))
@@ -1244,13 +1244,13 @@ func pruef_kampfbild(G: Node) -> void:
 	var im_flug: bool = not it.gelandet and it.spr.scale.x > 1.2
 	await wait(1.2)
 	check("Beute: springt groß im Bogen heraus und liegt dann klein am Boden", im_flug and it.gelandet and absf(it.spr.scale.x - 1.0) < 0.05 and it.schild.visible)
-	check("Isisblut: eine Phiole mit Trank statt einer grellen Kugel", blut.gelandet and not (blut.spr is Sprite3D) and blut.spr.find_children("*", "MeshInstance3D").size() >= 1)
+	check("Isisblut: eine Phiole mit Trank statt einer grellen Kugel", blut.gelandet and not (blut.spr is Sprite3D) and blut.spr.find_children("*", "MeshInstance3D", true, false).size() >= 1)
 	Beute.schilder_ordnen(get_tree())
 	var ziele := []
 	for b in G.loot:
 		if b.schild:
 			ziele.append(snappedf(b.schild_ziel, 1.0))
 	ziele.sort()
-	var getrennt := ziele.size() == 3 and ziele[0] != ziele[1] and ziele[1] != ziele[2]
+	var getrennt: bool = ziele.size() == 3 and ziele[0] != ziele[1] and ziele[1] != ziele[2]
 	check("Beute: drei Schilder an einer Stelle rücken auseinander (%s)" % str(ziele), getrennt)
 	Spiel.S.pick = pick

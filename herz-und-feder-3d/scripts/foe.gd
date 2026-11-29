@@ -1241,7 +1241,7 @@ func die() -> void:
 # 4.4: Wer fällt, gibt ein Seelenlicht frei, das zur Laterne fliegt (wirkung.gd). Die Leuchtspur eines Irrenden Ba
 # erlischt mit ihm (sie stieg vorher weiter auf, wo er gefallen war).
 func _seele_frei() -> void:
-	var spur = get_meta("spur", null)
+	var spur = get_meta("spur") if has_meta("spur") else null
 	if spur != null and is_instance_valid(spur):
 		spur.emitting = false
 	if summoned or rolle != "":
