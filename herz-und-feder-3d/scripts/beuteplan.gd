@@ -13,7 +13,7 @@ class_name Beuteplan
 # Grundsätze: lieber seltener, dafür brauchbar. Gewöhnliches fällt kaum noch; was fällt, ist öfter für den Platz, an
 # dem die Figur am schwächsten ist (KLUG); der Hüter gibt zwei gute Teile statt vier mittelmäßiger.
 
-const ZIEL := 8.0            # höchstens so viele Teile in einer Stunde, auch wenn viele Champions darin sind (Spieltest)
+const ZIEL := 9.0            # höchstens so viele Teile in einer Stunde, auch wenn viele Champions darin sind (Spieltest)
 
 # gewöhnliche Gegner: Anteil an der Fundchance ihrer Art (Daten.ET.drop); vorher das Ganze
 const GEGNER_TEIL := 0.06

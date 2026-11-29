@@ -619,13 +619,14 @@ func run() -> void:
 	# Truhe: öffnet sich bei Berührung, „Alles nehmen“ (E)
 	var ch: Dictionary = G.chests[0]
 	var bag0 := Spiel.bag.size() + Spiel.eq.size()
+	var sh_truhe := Spiel.shards   # seit 4.4 (B2) haben kleine Truhen oft kein Teil, aber immer Scherben
 	h.global_position = ch.pos + Vector3(1.4, 0, 0)
 	await wait(0.6)
 	check("Truhe öffnet sich bei Berührung und zeigt den Fund", ch.open and G.hud.overlay != null and get_tree().paused)
 	shot("truhe")
 	await key(KEY_E)
 	await wait(0.4)
-	check("„Alles nehmen“ legt den Fund in die Tasche", Spiel.bag.size() + Spiel.eq.size() > bag0 and not get_tree().paused)
+	check("„Alles nehmen“ legt den Fund in die Tasche", (Spiel.bag.size() + Spiel.eq.size() > bag0 or Spiel.shards > sh_truhe) and not get_tree().paused)
 	check("Spielstand liegt vor und enthält die Ausrüstung", FileAccess.file_exists(Spiel.DATEI) and FileAccess.get_file_as_string(Spiel.DATEI).contains(String(ring.name)))
 	# Fassung 2.0: Feuerschale, Schrein, Seelenkrüge, Figur der Stunde, Fundstück, Herzwaage
 	var O: Orte = G.orte
