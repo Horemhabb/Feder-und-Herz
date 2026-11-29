@@ -58,6 +58,9 @@ func shot(name: String) -> void:
 func run() -> void:
 	await wait(1.6)
 	var G := g()
+	# Zwischensequenzen nehmen sonst die Kamera (nach dem Fall des Hüters): als gesehen vermerken
+	for p in Szenen.LISTE:
+		Spiel.merke("sz_" + p[0])
 	G.hud.press_primary()
 	G = await auf_tafel(G)
 	if G == null:
@@ -89,14 +92,11 @@ func stunde(G: Node, h: int) -> void:
 	var C := Karte.CELL
 	var off: Vector3 = Vector3(14.5, 27.0, 14.5) * G.NAH
 	G.hud.visible = false
-	# Hüter fällt zuerst, damit die Pforte steht; dann ist es still
-	G.boss.schild_t = 0.0
-	G.boss.hit(1e9, G.hero.global_position)
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 25000 and (G.gate == null or G.gate_cine_t > 0.0):
-		await wait(0.2)
+	# Die Pforte wächst ohne Kampf (sein Fall spielt eine Szene mit eigener Kamera); alle Gegner aus dem Bild
+	G._build_gate(Welt.cell_pos(k.lair))
+	await wait(3.6)
 	for f in G.foes:
-		if f != G.boss and is_instance_valid(f):
+		if is_instance_valid(f):
 			f.visible = false
 			f.process_mode = Node.PROCESS_MODE_DISABLED
 	G.hero.global_position = Vector3(-50, 0, -50)
