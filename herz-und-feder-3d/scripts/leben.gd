@@ -198,6 +198,7 @@ func _mensch(c: Vector2i, auftrag: Dictionary) -> void:
 	blase.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blase.visible = false
 	blase.position = Vector3(0, 2.55, 0)
+	Zierwelt.vorn(blase)
 	n.add_child(blase)
 	if ap:
 		Bewegungen.ergaenzen(ap, n.find_child("Skeleton3D", true, false), "gemeinsam")
@@ -220,6 +221,7 @@ func _mensch(c: Vector2i, auftrag: Dictionary) -> void:
 		nl.pixel_size = 0.0055
 		nl.position = Vector3(0, 2.35, 0)
 		nl.visible = false
+		Zierwelt.vorn(nl)
 		n.add_child(nl)
 		p["schild"] = nl
 		blase.position.y = 3.45   # über Name und Anch, nicht darauf

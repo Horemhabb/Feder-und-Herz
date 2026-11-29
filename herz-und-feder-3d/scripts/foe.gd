@@ -202,6 +202,7 @@ func init(k: String, pos: Vector3, p: int, el := "", hdef := {}) -> void:
 	mark3d.pixel_size = 0.01
 	mark3d.position.y = 2.6 * sc + (0.4 if elite != "" else 0.0)
 	mark3d.visible = false
+	Zierwelt.vorn(mark3d)
 	add_child(mark3d)
 	if typ == "wisp":
 		_spur(sc)
@@ -411,6 +412,7 @@ func _elite_mark(s: float) -> void:
 	l.modulate = Affixe.farbe(self).lerp(Color(0.95, 0.82, 0.29), 0.35) if not affixe.is_empty() else Color(0.95, 0.82, 0.29)
 	l.position.y = 3.1 * s if proc == null else 2.6
 	l.pixel_size = 0.006
+	Zierwelt.vorn(l)
 	add_child(l)
 	elite_teile.append(l)
 	Affixe.anlegen(self, affixe)

@@ -61,6 +61,15 @@ static func fx_da(id: String) -> bool:
 static func hueter_zeichen(n: int) -> String:
 	return HUETER[(Stunden.hour_of(n) - 1) % HUETER.size()]
 
+# Schilder über Dingen und Figuren (Namen, Beute, Truhen, „?“ und „!“) stehen immer vorn (4.3.3): Bisher verdeckten
+# Säulen, Mauern und vor allem die Pforte nach dem Hüter die Namen dahinter. Die Kontur kommt eine Stufe früher als die
+# Schrift, sonst überdeckt sie die Buchstaben. Schadenszahlen (main.gd › float_text) liegen noch eine Stufe darüber.
+static func vorn(l: Label3D) -> Label3D:
+	l.no_depth_test = true
+	l.render_priority = 1
+	l.outline_render_priority = 0
+	return l
+
 static func _shader() -> Shader:
 	if not cache.has("shader"):
 		var s := Shader.new()

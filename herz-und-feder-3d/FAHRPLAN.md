@@ -1,125 +1,115 @@
-# Fahrplan: von der Bildrunde zum runden Spiel
+# Fahrplan: von Akt 1 zum runden Spiel
 
-Stand 23.11.2026, Fassung 2 (nach der Prüfung durch einen unabhängigen Kritiker).
-Grundlage: Berichte von Spieldirektor und Technikdirektor (beide haben den Code gelesen), sechs Recherchen und vier Vorgaben des Auftraggebers.
+Stand 29.11.2026, Fassung 3. Der Auftraggeber hat Akt 1 (Stunden 1 bis 4) zum ersten Mal ganz durchgespielt.
+Fassung 2 (23.11.) beruhte auf Berichten von Spieldirektor, Technikdirektor und einem unabhängigen Kritiker; ihre Einwände gelten weiter und stehen gekürzt in Abschnitt 8.
 
 ## 1. Kurzfassung
 
-- **Engpass ist die Aufmerksamkeit des Auftraggebers** (bis 5 Stunden je Woche), nicht der Code und nicht die Rechenzeit. Das Projekt ist acht Tage alt und hat 108 Commits: Schreiben geht schnell, Prüfen und Spielen nicht.
-- **Ziel in drei Monaten:** Akt 1 (Stunden 1 bis 4) ist ein rundes Ganzes mit Einführung und Schluss, und drei bis fünf Fremde haben es gespielt.
-- **Ziel in einem Jahr:** Stunden 1 bis 8 lassen sich durchspielen, es gibt eine Windows-Fassung und eine Webfassung. Akt 3 in dieser Zeit ist unwahrscheinlich.
-- **Große Wünsche** (schönerer Renderer für den PC, eigener Ton, neue Figurenhaut) laufen als **Proben mit Tor**: ein kleiner Versuch, dann die Entscheidung. Keine davon blockiert das Spiel.
+- **Engpass ist die Aufmerksamkeit des Auftraggebers** (bis 5 Stunden je Woche), nicht der Code. Darum: kleine Pull Requests, jeder mit einer Zeile „So probierst du es aus“.
+- **Nächstes Ziel (Etappe B, etwa 6 Wochen):** Akt 1 ist ein rundes Ganzes: Einführung, Entscheidungen mit Bild, sichtbarer Schluss. Erst dann spielen Fremde (Etappe C).
+- **Neu gelernt aus dem Durchspielen:** Der Spieltest prüft Regeln, aber kein Bild. Dass Namen hinter Säulen und hinter der Pforte verschwanden, konnte er nicht merken; die Fotos des Baus zeigen keinen Moment nach dem Hüter. Darum rücken die **Bildschirmfotos** nach vorn (B2).
+- **Ziel in einem Jahr** bleibt: Stunden 1 bis 8 durchspielbar, Windows- und Webfassung. Akt 3 in dieser Zeit ist unwahrscheinlich.
 
-## 2. Vorgaben
+## 2. Was seit Fassung 2 erledigt ist
 
-| Vorgabe | Folge für den Plan |
+| Was | Fassung |
 |---|---|
-| Lernprojekt, kein Verkauf geplant | Lizenzen werden vermerkt, sind aber kein Ausschlussgrund. Kein Aufwand für Steam, Recht, Englisch. |
-| Desktop schöner, Web als Demo | Der zweite Renderweg bleibt im Plan, aber als Probe nach Etappe B (siehe 5). |
-| Bis 5 Stunden je Woche | Jede Etappe nennt die Stunden des Auftraggebers. Claude trifft die Vorauswahl bei Bildern, er bestätigt. |
-| Nur offen und lokal | Keine bezahlten Dienste. |
+| Spieltest bei jedem Pull Request (heute 147 Prüfungen) | 4.1 |
+| Champions mit neun Eigenschaften, Hüter mit eigenen Kampfmustern, Körperschicht, Ragdoll, Trefferstopp, 42 neue Bewegungen | 4.2 |
+| Geschichte als Thriller, Rückbezüge der Entscheidungen, Rückblick am Ende von Akt 1 (als Text) | 4.3 |
+| Fehler „Ruder erscheint, obwohl verbrannt“ behoben | 4.3 |
+| 20 von 26 Szenenbildern, gemalte Oberfläche, Bodenzeichen, Effektbilder, Friese | 4.3.1, 4.3.2 |
+| **Namen von Gegnern, Beute, Truhen und Leuten stehen immer vorn** (verschwanden hinter Säulen, Mauern und der Pforte) | 4.3.3 |
+| **Bewegtes Titelbild** (MAGI-2, zehn Sekunden als Schleife, `ui/videos/titel.ogv`); das bewegte Tor für den Auftakt liegt bereit, Einbau folgt | 4.3.3 |
 
-## 3. Was der Kritiker einwandte und was daraus wurde
+## 3. Etappe B: Akt 1 rund (etwa 6 Wochen, Auftraggeber etwa 20 Stunden)
 
-| Einwand | Entscheidung |
-|---|---|
-| Die Wochenangaben waren geschönt (19 Wochen im Plan, ehrlich 25 bis 30). | Übernommen. Jede Etappe nennt jetzt die Stunden des Auftraggebers. |
-| Das Sicherheitsnetz fehlt: Der Bau führt keinen Test aus und veröffentlicht sofort. | **Erledigt am 23.11.:** Der Spieltest (110 Prüfungen, 74 Sekunden) läuft bei jedem Pull Request und vor jeder Veröffentlichung. Gegenprobe mit absichtlichem Fehler: Lauf wird rot. |
-| Sitzungen ohne Gedächtnis bauen auf veralteten Dokumenten auf. | Übernommen: `CLAUDE.md` im Wurzelordner als Übergabeseite, `LIESMICH.md` berichtigt. |
-| Niemand außer dem Auftraggeber spielt. | Übernommen als eigene Etappe C. |
-| Forward+ streichen: verdoppelt jede Lichtabstimmung, und nur der Auftraggeber sieht den Gewinn. | **Nicht gestrichen, aber verschoben und verkleinert.** Der Auftraggeber will den schöneren PC ausdrücklich. Es gibt erst eine Probe von einem Tag (siehe 5). |
-| Ton per KI: drei ungetestete Modelle auf zwei Rechnern. | Verkleinert auf eine Probe (Musik), der Rest später. |
-| Akt 2 mit doppelter Fläche und zwei eigenen Kämpfen ist zu groß. | Verkleinert: normale Fläche, ein eigener Kampf (Apophis). |
-| Der Fehler mit dem verbrannten Ruder darf nicht vier Wochen warten. | Vorgezogen in Etappe A. |
-| „Keine Bildpolitur mehr“ widersprach Phase 2 und der Figurenhaut. | Bildarbeit wird nach den offenen Stufen eingefroren. Die Figurenhaut ist eine Probe. |
-| Auswahltafeln mit über 140 Bildern passen nicht zu „drei Entscheidungen je Woche“. | Claude trifft die Vorauswahl anhand der Tafel, der Auftraggeber bestätigt oder ändert. |
+In dieser Reihenfolge. Jede Zeile ist ein eigener Pull Request.
 
-## 4. Die Etappen
+| # | Was | Fertig, wenn | Auftraggeber |
+|---|---|---|---|
+| B1 | **Was dir beim Durchspielen sonst aufgefallen ist** (siehe Abschnitt 4): sammeln, nach Schwere ordnen, die drei schlimmsten beheben | du merkst sie beim zweiten Durchgang nicht mehr | 30 min erzählen |
+| B2 | **Bildschirmfotos sichtbar machen**: Der Bau fotografiert schon alle zwölf Stunden (Job `fotos`, Artefakt „bildschirmfotos“), aber das Artefakt ist schwer zu finden und zeigt keinen Moment nach dem Hüter. Ergänzen: ein Bild nach dem Hüter (Pforte und Beute), und eine Übersicht direkt im Pull Request | du siehst Änderungen, ohne zu starten | – |
+| B3 | **Entscheidungen mit Bild** (Nacht 6): das Bild des Ausgangs im Entscheidungsfenster, die vier Bilder im Rückblick am Ende von Akt 1 | jede Wahl der Stunden 1 bis 4 hat ein Bild | Tafeln ansehen, 20 min |
+| B4 | **Einführung** in den ersten fünf Minuten, abschaltbar, mit den acht Bildern aus Nacht 6 (Laterne, Trank, Seelenkrug, Schrein, Feuer, Pforte, Champion, Truhe) | ein Neuling kommt ohne Erklärung durch Stunde 1 | einmal mit neuer Figur spielen |
+| B5 | **Schluss von Akt 1**: Rückblick mit Bildern, Abspann, ein klarer Punkt zum Aufhören („Akt 2 folgt“) | nach Stunde 4 fühlt es sich wie ein Ende an | 15 min |
+| B6 | **Sandtor am Anfang**: die fünf Szenenbilder in Sandtor und die Porträts von Nebet, Haremhab und Ba fehlen noch (siehe Abschnitt 4, Frage 2) | der Auftakt zeigt gemalte Bilder statt Ersatz | eine Antwort |
+| B7 | `main.gd` zerlegen (heute 2.665 Zeilen, wächst weiter): Kamera, Pforte und Hüterende, Truhen und Beute, Stundenwechsel in eigene Dateien, Schritt für Schritt hinter den Tests | keine Datei über 1.200 Zeilen, Tests grün | – |
+| B8 | Gamepad auch in Klassenwahl, Tasche und Menü; eigener Regler für Geräusche | | 10 min probieren |
+| B9 | Schwierigkeit der Hüter und Champions von Akt 1 an deinem Durchgang abstimmen | kein Kampf fühlt sich unfair an, keiner zu leicht | Eindruck je Hüter in einem Satz |
 
-### Etappe A: Netz und Gedächtnis (2 Wochen, Auftraggeber etwa 6 Stunden)
+## 4. Fragen an den Auftraggeber
 
-| Was | Stand |
-|---|---|
-| Spieltest läuft beim Bauen und bricht bei Fehlern ab | erledigt |
-| `CLAUDE.md` als Übergabeseite, `LIESMICH.md` berichtigt | erledigt |
-| Fehler im Ende „In der Schwebe“: das Ruder erscheint, auch wenn es verbrannt wurde (`geschichte.gd:267`) | offen |
-| Offene Bildstufen abschließen: `symbole_neu`, `portraets_leute_nah` (laufen), danach `portraets_figuren_nah` und `texturen_neu` in einer Nacht | offen |
-| Fähigkeitenbaum zeigt Symbole ohne Rahmen | offen |
-| **Danach Bildarbeit einfrieren** bis Etappe D | |
+1. **Was ist dir beim Durchspielen sonst aufgefallen?** Am besten je Stunde ein Satz: Was war schön, wo hast du gestutzt, was war zu schwer oder zu leicht, wo wusstest du nicht weiter?
+2. **Sandtor-Bilder und Nebet:** Aus Nacht 1 sind die fünf Bilder in Sandtor, die Lichter über dem Auftakt und die Porträts von Nebet, Haremhab und Ba nicht eingebaut. Im Plan steht nicht, warum. Wurden sie gerechnet und haben nicht getragen (dann brauchen sie einen zweiten Anlauf mit anderen Worten), oder hat die Nacht sie nicht erreicht (dann reicht `.\bildwerk.bat nacht 1` noch einmal, Fertiges wird übersprungen)?
+3. **Welche Nacht als Nächstes?** Vorschlag in Abschnitt 5.
 
-### Etappe B: Akt 1 rund (6 bis 8 Wochen, Auftraggeber etwa 25 Stunden)
+## 5. Nachtschichten: Reihenfolge ab jetzt
 
-| Was | Fertig, wenn |
-|---|---|
-| **Einführung** in den ersten fünf Minuten, abschaltbar | ein Neuling kommt ohne Erklärung durch Stunde 1 |
-| **Bewegungsgefühl, klein gehalten:** Überblendbaum für Gehen und Laufen, Schrittlänge passt zur Geschwindigkeit, Treffer-Zucken, kurzer Trefferstopp | Füße rutschen nicht mehr sichtbar |
-| **Entscheidungen haben Folgen** innerhalb von Akt 1: je Wahl ein Rückbezug in einem späteren Gespräch | jede Entscheidung der Stunden 1 bis 4 taucht wieder auf |
-| **Sichtbarer Schluss von Akt 1** mit Rückblick auf die Entscheidungen und Abspann | nach Stunde 4 gibt es einen Punkt zum Aufhören |
-| Gamepad auch in Klassenwahl, Tasche und Menü; eigener Regler für Geräusche | |
-| `main.gd` (2.428 Zeilen) in vier Teile zerlegen, Schritt für Schritt hinter den Tests | keine Datei über 1.200 Zeilen, Tests grün |
-| Automatische Bildschirmfotos je Stunde beim Bauen | der Auftraggeber sieht Änderungen im Pull Request, ohne zu starten |
+Gerechnet sind Nacht 0 (Proben) und Nacht 1 (Szenen). Vorschlag für die nächsten Nächte, nach Nutzen für Akt 1:
+
+| Reihenfolge | Nacht | Warum jetzt | Wirkt im Spiel |
+|---|---|---|---|
+| 1 | **6 Wahl** (neu) | trägt B3, B4 und B5, also genau Etappe B | nach Code (Claude) |
+| 2 | 2 Dinge | alle Gegenstände der Tasche ägyptisch, die sieht man in jeder Minute | sofort |
+| 3 | 4 Boden und Wand | Risse, Scherben, Reliefs: gegen die leeren Flächen, auch in Akt 1 | nach Code |
+| 4 | 5 Erzählung | Ladebilder und Titel; Hüter 9 bis 12 erst für Akt 3 nötig | teils sofort |
+| 5 | 3 Welt | Oberflächen der Stunden 6 bis 12: erst mit Etappe D | nach Code |
+
+Befehle und Erklärung: `NACHTSCHICHTEN.md`. Bilder, die Code brauchen, baut Claude ein, bevor die nächste Nacht dieser Art läuft; sonst stauen sich ungenutzte Bilder.
+
+## 6. Danach
 
 ### Etappe C: Fremde spielen (2 Wochen, Auftraggeber etwa 6 Stunden)
 
-| Was | Fertig, wenn |
-|---|---|
-| Drei bis fünf Leute bekommen den Link zur Webfassung und einen Fragezettel mit fünf Fragen | Antworten liegen vor |
-| Die drei häufigsten Stolpersteine beheben | |
-| Urteil des Kritikers über Akt 1 | |
+Drei bis fünf Leute bekommen den Link zur Webfassung und einen Fragezettel mit fünf Fragen. Die drei häufigsten Stolpersteine werden behoben, dann urteilt ein unabhängiger Kritiker über Akt 1.
 
 ### Etappe D: Akt 2, schlank (4 bis 6 Monate, Auftraggeber etwa 60 Stunden)
 
 | Was | Fertig, wenn |
 |---|---|
-| Stunden 5 bis 8 mit normaler Fläche, je Stunde ein eigenes Landschaftsmerkmal (Wasser bei Apophis, Grüfte) und eigene Oberflächen (Bildstufe `texturen_stunden`) | Stunde 6 fühlt sich nicht wie Stunde 2 an |
+| Stunden 5 bis 8 mit eigenem Landschaftsmerkmal und eigenen Oberflächen (Nacht 3) | Stunde 6 fühlt sich nicht wie Stunde 2 an |
 | Ein eigener Kampf: Apophis (Stunde 7) nach dem Muster des Türhüters | drei Phasen, eigene Arena |
-| Zwei neue Gegnerarten aus der Figurenfabrik | |
-| Offene Fäden schließen (Rätsel der Ba ohne Namen, wer die Leute sind, Buchseiten 13 bis 24) | |
-| Vorläufiges Ende nach Stunde 8 | |
+| Zwei neue Gegnerarten aus der Gegnerfabrik (Bild-zu-3D auf dem PC proben) | |
+| Nebet als sichtbarer Ba auf der Schulter (`models/chars/Ba.glb`) | sie fliegt mit, spricht, wird ab Stunde 6 durchscheinend |
+| Offene Fäden schließen (Ba ohne Namen, wer die Leute sind, Buchseiten 13 bis 24); vorläufiges Ende nach Stunde 8 | |
 
-### Danach, ohne Termin
+### Ohne Termin
 
-Eigener Kampf für den Sammler, Akt 3, Endspiel mit Regeln statt reiner Zahlen, mehrere Speicherplätze.
+Eigener Kampf für den Sammler, Akt 3, mehrere Speicherplätze, Klassensätze an der Waage.
 
-## 4a. Einschub vom 25.11.: Grundlagen vor Einführung und Fremdtest
-
-Der Auftraggeber hat Einführung und Fremdtest zurückgestellt und will zuerst die Grundlagen heben (Maßstab Diablo 4, Baldur's Gate 3, Crimson Desert). Fassung 4.2 bringt: Champions mit neun Eigenschaften, Hüter mit eigenen Kampfmustern und neuer Leiste, eine Körperschicht mit Bewegungsprofil je Klasse, Ragdoll und Scherben, 42 neue Bewegungen und die Gegnerfabrik. Offen daraus: Schwierigkeit der neuen Kämpfe am Spiel abstimmen, Hiebfolgen je Klasse auf die neuen Bewegungen umstellen (Trefferzeitpunkte), Bild-zu-3D auf dem PC proben, eigene Modelle für die Hüter.
-
-## 5. Proben mit Tor
+## 7. Proben mit Tor
 
 Jede Probe ist ein kleiner Versuch. Besteht sie ihr Tor nicht, wird der Weg verworfen und vermerkt.
 
 | Probe | Wann | Umfang | Tor |
 |---|---|---|---|
-| **Forward+ für den PC** (Volumennebel, Umgebungsverdeckung, weichere Schatten) | nach Etappe B | ein Tag: Stunde 1 mit umgeschaltetem Renderer und einem einzigen Helligkeitsfaktor | Sieht ohne Abstimmung je Stunde klar besser aus und läuft neben ComfyUI flüssig. Sonst bleibt es bei einem Renderer. |
-| **Freie Bewegungsbibliothek** (Quaternius, gemeinfrei) | in Etappe B | ein Abend | Eine Figur spielt drei fremde Bewegungen ohne verdrehte Knochen. |
-| **Musik lokal** (ACE-Step 1.5 auf der AMD-Karte) | nach Etappe C | ein Abend, dann Nachtläufe | Ein Stück klingt nicht schlechter als die jetzige Musik und läuft als Schleife. |
-| **Figurenhaut** (ein Bild je Feld der Tafel) | in Etappe D | eine Figur | Im Spiel bei 60 bis 90 Pixel Höhe sichtbar besser. |
-| **Bildzeit halbieren** (Zeit je Schritt messen, 512 Pixel plus Hochskalieren) | vor der nächsten großen Bildnacht | ein Abend | Mindestens ein Drittel schneller bei gleicher Güte. |
+| **Forward+ für den PC** (Volumennebel, Umgebungsverdeckung, weichere Schatten) | nach Etappe B | ein Tag: Stunde 1 mit umgeschaltetem Renderer und einem einzigen Helligkeitsfaktor | sieht ohne Abstimmung je Stunde klar besser aus und läuft neben ComfyUI flüssig |
+| **Bild-zu-3D auf der AMD-Karte** (`GEGNERFABRIK.md`) | in Etappe B, ein Abend | eine Vorlage aus Nacht 1 | ein Gegner läuft im Spiel ohne Handarbeit |
+| **Musik lokal** (ACE-Step auf der AMD-Karte) | nach Etappe C | ein Abend, dann Nachtläufe | ein Stück klingt nicht schlechter als die jetzige Musik und läuft als Schleife |
+| **Figurenhaut** | in Etappe D | eine Figur | im Spiel bei 60 bis 90 Pixel Höhe sichtbar besser |
+| **Bildzeit halbieren** (512 Pixel plus Hochskalieren) | vor der nächsten großen Bildnacht | ein Abend | mindestens ein Drittel schneller bei gleicher Güte |
 
-## 6. Wie gearbeitet wird
+## 8. Wie gearbeitet wird, und was wir nicht tun
 
-- **Claude** arbeitet in Cloud-Sitzungen. Jede Änderung ist ein Pull Request, der Spieltest läuft automatisch. Seit dem 23.11. kann Claude das Spiel in seiner eigenen Umgebung starten und prüfen.
+- **Claude** arbeitet in Cloud-Sitzungen, startet das Spiel dort selbst und prüft mit dem Spieltest. Jede Änderung ist ein Pull Request; `main` veröffentlicht sofort.
 - **Der Auftraggeber** spielt je Woche 30 Minuten, bestätigt die Vorauswahl bei Bildern und führt Pull Requests zusammen.
-- **Der PC** rechnet nachts, solange Bildstufen oder Proben offen sind.
-- **Team:** Agenten nur, wenn Arbeit wirklich nebeneinander läuft. Am Ende jeder Etappe prüft ein unabhängiger Kritiker.
-- **Möglicher Hebel:** eine geplante wöchentliche Sitzung, die den nächsten offenen Posten dieser Datei bearbeitet und einen Pull Request öffnet. Dann kostet der Fortschritt den Auftraggeber nur noch das Prüfen. Noch nicht eingerichtet.
-
-## 7. Was wir nicht tun
+- **Der PC** rechnet nachts, solange Bildstufen offen sind. Claude trifft die Vorauswahl auf den Tafeln.
+- **Möglicher Hebel:** eine geplante wöchentliche Sitzung, die den nächsten offenen Posten aus Abschnitt 3 bearbeitet und einen Pull Request öffnet. Noch nicht eingerichtet; der Auftraggeber entscheidet.
 
 | Nicht | Grund |
 |---|---|
-| ~~Figuren aus Bild-zu-3D~~ | **Aufgehoben am 25.11. durch den Auftraggeber.** Die Nacharbeit ist automatisiert (`GEGNERFABRIK.md`); ob Bild-zu-3D auf der AMD-Karte läuft, ist die offene Probe. |
-| ~~Bewegung aus Text oder Video~~ | **Aufgehoben am 25.11.** Getragen hat die freie Bibliothek mit eigenem Umrechner (`BEWEGUNGSWERK.md`); Text und KI-Video bleiben zurückgestellt (Speicher, Lizenzen), Handyvideo taugt nur für große Gesten. |
 | Alle zwölf Stunden zugleich ausbauen | Akt für Akt, jeder abgeschlossen |
 | Weitere Klassen, Mehrspieler, offene Welt | sprengt den Rahmen |
-| Englisch, Steam, Rechtliches | kein Verkauf geplant |
+| Englisch, Steam, Rechtliches | kein Verkauf geplant (Lernprojekt) |
+| Bezahlte Dienste | nur offen und lokal |
 | WebGPU, gebackene Lightmaps | kein offizieller Weg, Karten entstehen im Code |
 | Sprachaufnahmen für alle Figuren | erst wenn die Texte stehen |
+| Neue Bildnächte, bevor die Bilder der letzten eingebaut sind | sonst stauen sich Bilder, die niemand sieht |
 
-## 8. Ungeprüfte Annahmen
+## 9. Ungeprüfte Annahmen
 
-- Die Rechercheure konnten mehrere Originalseiten (Hugging Face, Godot-Doku) nicht öffnen. Lizenz- und Hardwareangaben zu ACE-Step, Stable Audio 3, Qwen3-TTS und TRELLIS.2 stammen aus Suchauszügen.
-- Kein offenes Tonmodell ist auf der RX 6800 XT ausprobiert.
-- Die Stundenangaben des Auftraggebers sind Schätzungen des Kritikers, keine Messung.
-- Der Spieltest prüft Regeln und Abläufe, kein Bild. Was schief aussieht, fällt ihm nicht auf.
+- Die Wochen- und Stundenangaben sind Schätzungen, keine Messung. Fassung 2 schätzte 6 bis 8 Wochen für Etappe B; tatsächlich ging die Zeit seither in die Grundlagen (4.2) und die Geschichte (4.3); Einführung und Schluss von Akt 1 fehlen noch.
+- Ob die Entscheidungsbilder tragen, zeigt erst Nacht 6. Figuren von hinten und Gegenstände tragen bisher gut; Gesichter, Hände und seltene Wesen (Sternenmensch, Skorpiongöttin) sind die Schwachstellen.
+- Die Korrektur der Namen (4.3.3) ist mit dem Spieltest geprüft, aber nicht im Bild: Schilder stehen jetzt auch vor der eigenen Figur und scheinen durch Mauern. Ob das stört, zeigt dein nächster Durchgang.
+- Kein offenes Tonmodell und kein Bild-zu-3D ist auf der RX 6800 XT ausprobiert.
