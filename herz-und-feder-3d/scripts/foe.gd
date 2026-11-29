@@ -677,7 +677,7 @@ func _physics_process_innen(delta: float) -> void:
 		huelle_t -= delta
 		velocity = kb
 		move_and_slide()
-		global_position.y = 0.0
+		global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
 		if huelle_t <= 0.0:
 			_huelle_auf()
 		return
@@ -715,7 +715,7 @@ func _physics_process_innen(delta: float) -> void:
 		wind = 0.0
 		velocity = kb
 		move_and_slide()
-		global_position.y = 0.0
+		global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
 		play(ANIM.hit, 0.6)
 		return
 	if charge_t > 0.0:
@@ -792,7 +792,7 @@ func _physics_process_innen(delta: float) -> void:
 		play(ANIM.idle)
 	velocity = move.normalized() * speed + kb if move.length() > 0.05 else kb
 	move_and_slide()
-	global_position.y = 0.0
+	global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
 	turn(delta, 9.0)
 
 func _go(dir: Vector3, speed: float, delta: float) -> void:
@@ -800,7 +800,7 @@ func _go(dir: Vector3, speed: float, delta: float) -> void:
 	if dir.length() > 0.01:
 		face = atan2(dir.x, dir.z)
 	move_and_slide()
-	global_position.y = 0.0
+	global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
 	turn(delta, 9.0)
 
 # Ohne Angriffsplatz: auf Abstand lauern (05-update.js: Ring 150 + (i % 3) · 28 px)
@@ -1110,7 +1110,7 @@ func _charge(delta: float, h: Hero) -> void:
 	velocity = charge_dir * (620.0 * SPD) + kb
 	var p0 := global_position
 	move_and_slide()
-	global_position.y = 0.0
+	global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
 	play(ANIM.run, 1.6)
 	turn(delta, 12.0)
 	if (global_position - p0).length() < 0.01 * delta * 60.0:

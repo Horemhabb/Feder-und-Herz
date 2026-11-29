@@ -24,6 +24,10 @@ uniform float leib_z = 0.0;   // Mitte des Leibes (für die Welle)
 uniform float schwanz_z = -0.1; // ab hier wächst die Welle zum Schwanz hin
 uniform vec3 kopf_piv = vec3(0.0); // Halsansatz: Ohren drehen mit dem Kopf (Maus, Vierbeiner)
 
+// Höhe des Freilands (gelaende.gd): der Schatten des Vogels liegt auf den Dünen
+global uniform sampler2D gelaende_hoehe : filter_linear;
+global uniform vec4 gelaende_feld;
+
 instance uniform float gang = 0.0;
 instance uniform float tempo = 0.0;
 instance uniform vec4 pose = vec4(0.0);
@@ -242,9 +246,11 @@ void vertex() {
 #ifdef SCHATTEN
 	// Schatten eines fliegenden Vogels: flach auf den Boden gelegt, schräg versetzt wie vom Mond
 	vec4 w = MODEL_MATRIX * vec4(VERTEX, 1.0);
-	hoch = max(w.y, 0.0);
+	float boden = gelaende_feld.z > 0.0 ? texture(gelaende_hoehe, (w.xz - gelaende_feld.xy) * gelaende_feld.zw).r : 0.0;
+	hoch = max(w.y - boden, 0.0);
 	w.xz += vec2(0.3, 0.22) * hoch;
-	w.y = 0.04;
+	boden = gelaende_feld.z > 0.0 ? texture(gelaende_hoehe, (w.xz - gelaende_feld.xy) * gelaende_feld.zw).r : 0.0;
+	w.y = boden + 0.04;
 	VERTEX = (inverse(MODEL_MATRIX) * w).xyz;
 #endif
 }

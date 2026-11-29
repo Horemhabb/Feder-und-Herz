@@ -326,6 +326,7 @@ func _leute_tick(d: float, hp: Vector3) -> void:
 			if weg.length() < 0.05:
 				weg = Vector3(1, 0, 0)
 			n.global_position += weg.normalized() * d * 2.6
+		n.global_position.y = Gelaende.hoehe(n.global_position.x, n.global_position.z)
 		# ein Satz im Vorbeigehen (nie zwei Sprechblasen zugleich)
 		var b: Label3D = p.blase
 		if b.visible:
@@ -676,7 +677,7 @@ func _tiere_tick(d: float, hp: Vector3) -> void:
 			var dreh := Basis(Vector3.UP, e.n.rotation.y)
 			var b := dreh.scaled(Vector3(gr * e.schatten_form.x, 1.0, gr * e.schatten_form.y))
 			var q := p + dreh * Vector3(0, 0, e.schatten_versatz * e.gross)
-			q.y = 0.025
+			q.y = Gelaende.hoehe(q.x, q.z) + 0.025
 			_schatten.multimesh.set_instance_transform(si, Transform3D(b, q))
 			si += 1
 	if _schatten:

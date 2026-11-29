@@ -255,6 +255,7 @@ func _process_innen(delta: float) -> void:
 	if age == 0.0:
 		_start()
 	age += delta
+	position.y = Gelaende.hoehe(position.x, position.z)   # liegt auf dem Gelände (gelaende.gd)
 	var t := Time.get_ticks_msec() * 0.001
 	if not gelandet:
 		var k := clampf(age / maxf(flug, 0.001), 0.0, 1.0) if flug > 0.0 else 1.0

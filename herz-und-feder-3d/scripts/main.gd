@@ -107,6 +107,7 @@ func _ready() -> void:
 	leben.game = self
 	add_child(leben)
 	leben.bauen()
+	Gelaende.auf_boden(self)   # Freiland: alles Platzierte auf die Höhe des Geländes (gelaende.gd)
 	bau_pruefung()
 	for l in find_children("*", "OmniLight3D", true, false):
 		lichter.append(l)
@@ -219,7 +220,7 @@ func _ready() -> void:
 			bt.name = "Bosstest"
 			get_tree().root.add_child.call_deferred(bt)
 		if Fotos.laeuft() and not get_tree().root.has_node("Fotos"):
-			var ft: Node = load("res://scripts/fotos.gd").new()
+			var ft: Node = load("res://scripts/gelaende_blick.gd" if "--gelaende" in OS.get_cmdline_user_args() else "res://scripts/fotos.gd").new()
 			ft.name = "Fotos"
 			get_tree().root.add_child.call_deferred(ft)
 		if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--baufotos")) and not get_tree().root.has_node("Baufotos"):
@@ -775,6 +776,7 @@ func _spawn(kind: String, pos: Vector3, pack: int, elite := "", hd := {}) -> Foe
 						gefunden = true
 	var f := Foe.new()
 	f.game = self
+	pos.y = Gelaende.hoehe(pos.x, pos.z)
 	f.init(kind, pos, pack, elite, hd)
 	f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	add_child(f)
@@ -1131,6 +1133,7 @@ func _shots_tick(delta: float) -> void:
 		var n: Node3D = b.n
 		var p0 := n.global_position
 		n.global_position += b.v * delta
+		Gelaende.ueber_grund(n, b)
 		var an_mauer: bool = not sees(p0 - Vector3(0, 1.2, 0), n.global_position - Vector3(0, 1.2, 0))
 		var gone: bool = b.life <= 0.0 or an_mauer
 		# 4.4: Geschosse zerschlagen Krüge und Kisten, über die sie fliegen; ein einfacher Pfeil bleibt dabei hängen
@@ -2228,8 +2231,7 @@ func mouse_ground() -> Vector3:
 	var dir := cam.project_ray_normal(mp)
 	if absf(dir.y) < 0.001:
 		return hero.global_position
-	var t := -from.y / dir.y
-	return from + dir * t
+	return Gelaende.strahl(from, dir)   # schneidet das Gelände (im Dungeon die Ebene y = 0)
 
 func foe_near(p: Vector3, r: float) -> Foe:
 	var best: Foe = null
@@ -2596,6 +2598,7 @@ func _physics_process_innen(delta: float) -> void:
 		b.life -= delta
 		var n: Node3D = b.n
 		n.global_position += b.v * delta
+		Gelaende.ueber_grund(n, b)
 		var hitp: Vector3 = n.global_position
 		var gone: bool = b.life <= 0.0 or not sees(hitp - Vector3(0, 1.2, 0), hitp - Vector3(0, 1.2, 0) + b.v.normalized() * 0.3)
 		var dh: Vector3 = hitp - hero.global_position
