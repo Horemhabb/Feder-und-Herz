@@ -136,7 +136,7 @@ func calc() -> void:
 	# Herzwaage und Segen der Schreine
 	var leicht := 2 if herz >= 60.0 else (1 if herz >= Geschichte.LEICHT else 0)
 	var schwer := 2 if herz <= -60.0 else (1 if herz <= Geschichte.SCHWER else 0)
-	dmg *= (1.0 + 0.1 * schwer) * (1.3 if segen.has("sachmet") else 1.0)
+	dmg *= (1.0 + 0.1 * schwer) * (1.3 if segen.has("sachmet") else 1.0) * (1.0 + Feuerlohn.SCHADEN if segen.has("re") else 1.0)
 	S = {
 		"dmg": dmg,
 		"max_hp": round((110.0 + lvl * 20.0 + a.hp) * C.hp * (1.0 + 0.06 * pas("zaeh")) * (0.9 if schwer == 2 else 1.0)),

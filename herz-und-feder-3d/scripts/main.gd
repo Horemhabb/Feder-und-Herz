@@ -152,15 +152,24 @@ func _ready() -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			toggle_karte())
 	hud.root.add_child(karte_ui)
-	# Grafikstufe: was in einer früheren Stunde gemessen oder gewählt wurde, gilt weiter; Handys beginnen auf „Niedrig“
+	# Grafikstufe: von Hand Gewähltes gilt (gespeichert, guete.gd); von selbst Gesenktes nur bis zum Ende der Sitzung
+	var hand := Guete.hand_laden()
+	if hand >= 0:
+		Protokoll.guete_von_hand = true
 	auto_low_done = Protokoll.guete_von_hand
-	if Protokoll.software:
+	guete_basis = 3 if Protokoll.software else (1 if touch else 0)
+	if hand >= 0:
+		guete_setzen(hand, "von Hand gewählt (gespeichert)")
+	elif Protokoll.software:
 		# der Browser rechnet ohne Grafikkarte: gleich die sparsamste Stufe, und sagen, woran es liegt
 		guete_setzen(3, "Software-Grafik (%s)" % Protokoll.grafik)
 		if not Protokoll.gesagt:
 			Protokoll.gesagt = true
 			get_tree().create_timer(2.0).timeout.connect(func():
 				hud.announce(null, "HINWEIS", "Dein Browser zeichnet ohne Grafikkarte", "Das Spiel kann so nur ruckeln. Abhilfe: in den Einstellungen des Browsers die Hardwarebeschleunigung einschalten (Chrome: Einstellungen › System › „Grafikbeschleunigung verwenden, falls verfügbar“) und den Browser neu starten.", 14.0))
+	elif Protokoll.guete > 0 and not Protokoll.guete_von_hand:
+		guete_selbst = true
+		guete_setzen(maxi(Protokoll.guete, guete_basis), "in dieser Sitzung von selbst gesenkt")
 	elif Protokoll.guete > 0:
 		guete_setzen(Protokoll.guete, "aus der vorigen Stunde übernommen")
 	elif touch:
@@ -1333,14 +1342,14 @@ var lvl_seen := 0   # bis zu dieser Stufe sind neue Fähigkeiten schon angekünd
 func _level_up() -> void:
 	hero.apply_stats(true)
 	hero.en = 100.0
-	# groß in der Bildmitte: die neue Stufe, der freie Punkt und jede Fähigkeit, die jetzt gelernt ist
-	hud.announce(null, "AUFSTIEG", "Stufe %d" % Spiel.lvl, "Ein Fähigkeitenpunkt ist frei. %s öffnet den Fähigkeitenbaum: Dort lernst du, was neben schon Gelerntem liegt, und stärkst die alten Fähigkeiten." % ("„Fähigk.“ oben rechts" if touch else "Taste K"), 5.0)
+	# ein Schriftzug über der Bildmitte (4.3.5): die neue Stufe und was jetzt lernbar ist; der freie Punkt bleibt als Schild
+	var neu: Array = []
 	for i in 5:
 		var id: String = hero.ORDER[i]
 		var need := Klassen.unlock_lvl(hero.cls, id)
 		if need > lvl_seen and need <= Spiel.lvl and need > 1:
-			var S: Dictionary = hero.SK[id]
-			hud.announce(Klassen.icon(id, 176), "JETZT LERNBAR · IM FÄHIGKEITENBAUM", S.name, S.txt, 7.0)
+			neu.append(id)
+	hud.aufstieg(Spiel.lvl, neu)
 	lvl_seen = Spiel.lvl
 	sfx.play("stufe" if sfx._stream("stufe") else "aufstieg")
 	ring_fx(hero.global_position, 2.6, Color(1.0, 0.85, 0.4))
@@ -2403,32 +2412,42 @@ func nicht_gelernt(id: String) -> void:
 
 # Grafik in vier Stufen (4.0.3): 0 hoch · 1 niedrig (ohne Schatten, Glühen, Dunst; 3D-Auflösung 70 %, 8 Lichter) ·
 # 2 sparsam (3D 50 %, 5 Lichter, ohne Farbkorrektur) · 3 minimal (3D 35 %, 3 Lichter).
-# Die Automatik misst im laufenden Bild: liegt die Bildrate 2,5 Sekunden unter 30, geht es eine Stufe hinunter, unter 14
-# gleich zwei. Jeder Schritt steht im Protokoll; die Stufe gilt auch für die folgenden Stunden. Wer G drückt oder im
-# Menü wählt, entscheidet selbst; dann bleibt die Automatik still.
+# Die Automatik (guete.gd) misst im laufenden Bild: liegt die Bildrate 2,5 Sekunden unter 30, geht es eine Stufe hinunter,
+# unter 14 gleich zwei; läuft es danach lange flüssig, wieder hinauf. Jeder Schritt steht im Protokoll; von selbst Gesenktes
+# gilt nur bis zum Ende der Sitzung. Wer G drückt oder im Menü wählt, entscheidet selbst (gespeichert); dann bleibt sie still.
 const GUETE_NAME := ["Hoch", "Niedrig", "Sparsam", "Minimal"]
 const GUETE_3D := [1.0, 0.7, 0.5, 0.35]
 const GUETE_LICHTER := [14, 8, 5, 3]
 var guete := 0
-var guete_t := 0.0
-var guete_warte := 3.0   # nach dem Laden und nach jedem Schritt erst kurz abwarten
+var guete_basis := 0        # die Stufe, zu der die Automatik zurückkehrt (Handy: Niedrig, Software-Grafik: Minimal)
+var guete_selbst := false   # die jetzige Stufe hat die Automatik gesenkt (steht so im Menü)
+var guete_auto := Guete.new()
 
 func _guete_tick(delta: float) -> void:
-	if autotest != null or auto_low_done or guete >= 3 or get_viewport().disable_3d:
+	# gemessen wird nur, wenn das Spiel wirklich läuft: nicht hinter einem Fenster, nicht im Menü, nicht ohne Fokus
+	if autotest != null or auto_low_done or get_viewport().disable_3d or get_tree().paused:
 		return
-	guete_warte -= delta
-	if guete_warte > 0.0:
+	if not OS.has_feature("web") and not DisplayServer.window_is_focused():
 		return
 	var fps := Engine.get_frames_per_second()
-	guete_t = guete_t + delta if fps < 30 else maxf(0.0, guete_t - delta)
-	if guete_t > 2.5:
-		guete_setzen(guete + (2 if fps < 14 else 1), "die Bildrate lag bei %d Bildern/s" % fps)
-		hud.toast("Grafik von selbst auf „%s“ gestellt, weil es ruckelte. Menü › Einstellungen ändert das." % GUETE_NAME[guete], 5.0)
+	var alt := guete
+	var n := guete_auto.schritt(fps, delta)
+	if n == alt:
+		return
+	if n > alt:
+		guete_setzen(n, "die Bildrate lag bei %d Bildern/s" % fps, true)
+		hud.toast("Grafik von selbst auf „%s“ gestellt, weil es ruckelte. Läuft im Hintergrund etwas Schweres? Läuft es wieder flüssig, stellt das Spiel sie zurück." % GUETE_NAME[guete], 6.0)
+	else:
+		guete_setzen(n, "die Bildrate liegt wieder bei %d Bildern/s" % fps, true)
+		hud.toast("Es läuft wieder flüssig: Grafik zurück auf „%s“." % GUETE_NAME[guete], 4.0)
 
-func guete_setzen(n: int, warum: String) -> void:
+# Stufe setzen. von_selbst: die Automatik hat gemessen (sonst Laden oder Wahl von Hand: die Messung beginnt von vorn)
+func guete_setzen(n: int, warum: String, von_selbst := false) -> void:
 	guete = clampi(n, 0, 3)
-	guete_t = 0.0
-	guete_warte = 3.0
+	if not von_selbst:
+		guete_auto.setze(guete)
+	guete_auto.basis = guete_basis
+	guete_selbst = (von_selbst or guete_selbst) and not Protokoll.guete_von_hand and guete > guete_basis
 	Protokoll.guete = guete
 	if (guete >= 1) != low_gfx:
 		set_low(guete >= 1, true)
@@ -2437,10 +2456,46 @@ func guete_setzen(n: int, warum: String) -> void:
 	Protokoll.dichte_senken(guete >= 2)
 	Protokoll.schreib("GRAFIK Stufe %d (%s, 3D %d %%, %d Lichter): %s" % [guete, GUETE_NAME[guete], int(get_viewport().scaling_3d_scale * 100.0), GUETE_LICHTER[guete], warum])
 
+# von Hand gewählt: die Automatik bleibt still, die Wahl wird gespeichert (n = −1: wieder automatisch)
 func guete_von_hand(n: int) -> void:
-	auto_low_done = true   # von Hand gewählt: die Automatik bleibt still
+	if n < 0:
+		auto_low_done = false
+		Protokoll.guete_von_hand = false
+		guete_selbst = false
+		if not _prueflauf():
+			Guete.hand_speichern(-1)
+		guete_setzen(guete_basis, "Automatik wieder an")
+		return
+	auto_low_done = true
 	Protokoll.guete_von_hand = true
+	guete_selbst = false
+	if not _prueflauf():
+		Guete.hand_speichern(n)
 	guete_setzen(n, "von Hand gewählt")
+
+# Menü › Einstellungen › Grafik: Automatisch → Hoch → Niedrig → Sparsam → Minimal → Automatisch
+func guete_weiter() -> void:
+	if not Protokoll.guete_von_hand:
+		guete_von_hand(0)
+	elif guete >= 3:
+		guete_von_hand(-1)
+	else:
+		guete_von_hand(guete + 1)
+
+# was im Menü neben „Grafik“ steht
+func guete_text() -> String:
+	if Protokoll.guete_von_hand:
+		return "%s · von Hand" % GUETE_NAME[guete]
+	if guete_selbst:
+		return "%s · von selbst gesenkt" % GUETE_NAME[guete]
+	return "%s · automatisch" % GUETE_NAME[guete]
+
+# Prüfläufe speichern keine Grafikwahl (sonst begänne der nächste Lauf auf einer anderen Stufe)
+func _prueflauf() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos"):
+			return true
+	return false
 
 func set_low(low: bool, still := false) -> void:
 	low_gfx = low
