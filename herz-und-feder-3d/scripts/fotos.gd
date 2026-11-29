@@ -418,6 +418,7 @@ func oberflaeche(G: Node) -> void:
 	shot("ui_werkstatt")
 	H.close_bag()
 	await wait(0.3)
+	await haendler_fotos(G)
 	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand
 	H.pad_aktiv = true
 	G.toggle_menu()
@@ -534,3 +535,63 @@ func ende() -> void:
 	print("FOTOS: %d Bilder, %d Fehler, %.0f Sekunden" % [bilder, bad, (Time.get_ticks_msec() - t_start) / 1000.0])
 	print("FOTOS: %d Bilder" % bilder)
 	get_tree().quit(1 if (bad > 0 or bilder == 0) else 0)
+
+# Händler und Sammlung (4.4, Befunde B1 und B3): der Stand in der Welt, das Fenster mit gewähltem Angebot und mit
+# gewähltem Teil der Tasche, die Sammlung der Fundstücke und das Fenster mit Fokusrand fürs Gamepad
+func haendler_fotos(G: Node) -> void:
+	var H: Hud = G.hud
+	var s: Dictionary = {}
+	for x in G.orte.sites:
+		if x.kind == "haendler":
+			s = x
+	if s.is_empty():
+		fehler("kein Händler in der Stunde")
+		return
+	var zu: Vector3 = G.start_pos - s.pos
+	zu.y = 0.0
+	var wo: Vector3 = s.pos + zu.normalized() * 3.2
+	G.hero.global_position = wo
+	G.cam_pos = wo
+	freimachen(G)
+	ruhig(G)
+	await wait(1.2)
+	shot("ui_haendler_stand")
+	Spiel.funde = {"papyrus": 2, "uschebti": 1, "skarabaeus": 1, "anch": 3}
+	Spiel.bag.append(Spiel.new_item(Spiel.fall, 0, {"slot": "stiefel"}))
+	Spiel.calc()
+	Haendler.oeffnen(G)
+	await wait(0.5)
+	var hw: Array = H.overlay.find_children("*", "Haendler", true, false) if H.overlay else []
+	if hw.is_empty():
+		fehler("das Händlerfenster öffnete sich nicht")
+		return
+	hw[0].sel = {"o": "besonders"}
+	hw[0].render()
+	await wait(0.4)
+	shot("ui_haendler")
+	hw[0].sel = {"bag": 0}
+	hw[0].meldung = "Gekauft: Krug Rotbier (−12 Scherben)."
+	hw[0].render()
+	await wait(0.3)
+	var sc: Array = H.overlay.find_children("*", "ScrollContainer", true, false)
+	if not sc.is_empty():
+		sc[0].scroll_vertical = 100000
+	await wait(0.3)
+	shot("ui_haendler_tasche")
+	H.pad_aktiv = true
+	H.fokus_setze(H.overlay, 2)
+	await wait(0.3)
+	shot("ui_pad_haendler")
+	H.pad_aktiv = false
+	H.close_bag()
+	await wait(0.3)
+	G.toggle_bag()
+	await wait(0.5)
+	if H.bag_open:
+		sc = H.overlay.find_children("*", "ScrollContainer", true, false)
+		if not sc.is_empty():
+			sc[0].scroll_vertical = 100000
+		await wait(0.4)
+		shot("ui_sammlung")
+		G.toggle_bag()
+	await wait(0.3)

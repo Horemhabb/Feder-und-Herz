@@ -47,6 +47,11 @@ var urteil5 := ""        # Urteil am Ende der fünften Stunde: "leicht", "schwer
 var wahl := {}           # Entscheidungen je Stunde der Nacht: "1" → "maat" oder "isfet"
 var segen := {}          # Segen der Schreine in dieser Stunde: Gott → true (setzt main.gd, wirkt in calc)
 var neu := 0             # neue Teile seit dem letzten Blick in die Tasche
+var funde := {}          # Sammlung der Fundstücke (4.4): Art → Zahl (fundstuecke.gd)
+var taschen := 0         # beim Händler gekaufte Erweiterungen der Tasche, je vier Plätze (4.4, haendler.gd)
+var saat := 0            # Würfel des Händlersortiments: fest je Spielstand und Stunde (4.4)
+var handel := {}         # was beim Händler dieser Stunde schon gekauft ist: Stunde → [Kennung, …] (4.4)
+var rueck := {}          # zuletzt verkauft, zum Zurückkaufen: {"it", "preis"} (4.4)
 var hat_stand := false   # liegt ein Spielstand vor?
 var force_new := false   # Startbildschirm gleich im Modus „Neue Figur“
 var skip_intro := false  # beim Neuladen der Szene gleich zur Tafel der Stunde (statt Startbildschirm)
@@ -101,6 +106,11 @@ func neue_figur(c: String, d: int, hardcore: bool) -> void:
 	baum_neu = false
 	wissen = {}
 	segen = {}
+	funde = {}
+	taschen = 0
+	saat = hash(Time.get_ticks_usec()) | 1   # nicht randi(): der Würfel der Welt bleibt, wie er war (Prüfläufe mit --seed)
+	handel = {}
+	rueck = {}
 	calc()
 	speichern()
 
@@ -130,6 +140,7 @@ func calc() -> void:
 			a[k] += Daten.it_aff(it, k)
 		if it.has("leg"):
 			legs[it.leg] = true
+	Sammlung.gaben(a)   # Gaben der Sammlung (4.4)
 	armor += a.armor
 	var w = eq.get("waffe")
 	var dmg: float = ((Daten.it_dmg(w) if w else 4) + 3.0 + lvl * 1.2) * 1.2 * (1.0 + a.dmgPct / 100.0)
@@ -336,12 +347,16 @@ func take_item(it: Dictionary) -> String:
 		calc()
 		speichern()
 		return "angelegt"
-	if bag.size() >= Daten.BAG_MAX:
+	if bag.size() >= platz():
 		return "voll"
 	bag.append(it)
 	neu += 1
 	speichern()
 	return "tasche"
+
+# Plätze in der Tasche: 32, dazu je gekaufter Erweiterung vier (4.4)
+func platz() -> int:
+	return Daten.BAG_MAX + Haendler.TASCHE_PLUS * taschen
 
 func equip(i: int) -> void:
 	var it: Dictionary = bag[i]
@@ -396,7 +411,7 @@ func reroll_setzen(it: Dictionary, k: String, neu: Dictionary) -> void:
 	speichern()
 
 func gamble() -> Dictionary:
-	if bag.size() >= Daten.BAG_MAX or shards < Daten.GAMBLE:
+	if bag.size() >= platz() or shards < Daten.GAMBLE:
 		return {}
 	shards -= Daten.GAMBLE
 	var it := new_item(fall, 1)
@@ -421,7 +436,8 @@ func xp_gain(v: float) -> bool:
 func speichern() -> void:
 	var d := {"v": VERSION, "fall": fall, "lvl": lvl, "xp": xp, "eq": eq, "bag": bag, "muted": muted, "itemId": item_id,
 		"shards": shards, "evid": evid, "cls": cls, "diff": diff, "hc": hc, "mats": mats, "maxFall": max_fall, "tree": tree,
-		"herz": herz, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys()}
+		"herz": herz, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys(),
+		"funde": funde, "taschen": taschen, "saat": saat, "handel": handel, "rueck": rueck}
 	var f := FileAccess.open(DATEI, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
@@ -460,11 +476,12 @@ func laden() -> void:
 			var it := Daten.clean_item(d.eq[slot])
 			if not it.is_empty() and it.slot == slot:
 				eq[slot] = it
+	taschen = clampi(int(d.get("taschen", 0)), 0, Haendler.TASCHE_STUFEN)
 	bag = []
 	if d.get("bag") is Array:
 		for v in d.bag:
 			var it := Daten.clean_item(v)
-			if not it.is_empty() and bag.size() < Daten.BAG_MAX:
+			if not it.is_empty() and bag.size() < platz():
 				bag.append(it)
 	mats = {"staub": 0, "leder": 0, "eisen": 0, "stern": 0}
 	if d.get("mats") is Dictionary:
@@ -512,5 +529,22 @@ func laden() -> void:
 		# 3.3: Der Baum ist ein Baum geworden. Hängt etwas nicht mehr am Stamm, gibt es alle Punkte zurück zum Neuverteilen.
 		tree = {"r": {}, "a": {}, "p": {}, "key": false}
 		baum_neu = true
+	# Händler und Sammlung (4.4): ältere Spielstände bekommen einen Würfel und eine leere Sammlung
+	saat = int(d.get("saat", 0))
+	if saat == 0:
+		saat = hash(Time.get_ticks_usec()) | 1
+	funde = {}
+	if d.get("funde") is Dictionary:
+		for k in d.funde:
+			if Sammlung.GABEN.has(str(k)):
+				funde[str(k)] = clampi(int(d.funde[k]), 0, 99)
+	handel = {}
+	if d.get("handel") is Dictionary:
+		for k in d.handel:
+			if d.handel[k] is Array:
+				handel[str(k)] = d.handel[k].map(func(x): return str(x))
+	rueck = {}
+	if d.get("rueck") is Dictionary and not Daten.clean_item(d.rueck.get("it")).is_empty():
+		rueck = {"it": Daten.clean_item(d.rueck.it), "preis": maxi(0, int(d.rueck.get("preis", 0)))}
 	pots = Daten.POTS
 	hat_stand = true

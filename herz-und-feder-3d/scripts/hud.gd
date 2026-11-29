@@ -1751,7 +1751,7 @@ func show_karte() -> void:
 	var leg := HFlowContainer.new()
 	leg.add_theme_constant_override("h_separation", 18)
 	for e in [["●", Color(1.0, 0.62, 0.25), "Feuerschale (entzündet: Rückkehrpunkt)"], ["▮", Color(0.55, 0.75, 1.0), "Schrein des Thot (umlernen)"],
-			["■", Color(0.95, 0.75, 0.4), "Werkstatt des Ptah"], ["●", Color(0.95, 0.82, 0.29), "Rudel"], ["◆", Color(1.0, 0.85, 0.4), "Fundstück der Stunde"],
+			["■", Color(0.95, 0.75, 0.4), "Werkstatt des Ptah"], ["●", Color(1.0, 0.82, 0.35), "Händler"], ["●", Color(0.95, 0.82, 0.29), "Rudel"], ["◆", Color(1.0, 0.85, 0.4), "Fundstück der Stunde"],
 			["○", Color(0.56, 0.89, 0.88), "Pforte"], ["▲", Color(1.0, 0.97, 0.88), "du"]]:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 6)

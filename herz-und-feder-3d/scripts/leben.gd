@@ -553,9 +553,15 @@ func _aufheben(f: Dictionary) -> void:
 		game.orte.dirty = true
 		game.hud.toast("%s gefunden. %s wartet darauf." % [f.name, p.auftrag.wer], 3.5)
 		return
-	var neu := not Spiel.gesehen("fund_" + String(f.art))
+	# seit 4.4 in die Sammlung (fundstuecke.gd): beim ersten Stück einer Art groß mit Gabe, sonst als Handelsware
 	Spiel.merke("fund_" + String(f.art))
-	game.hud.toast_item(-1, f.name, f.text, Color(0.95, 0.82, 0.5), 6.0 if neu else 3.5)
+	var art := String(f.art)
+	if Sammlung.sammeln(art):
+		game.hero.apply_stats()
+		game.hud.banner("%s · Gabe: %s" % [f.name, Sammlung.gabe_txt(art)], "FUNDSTÜCK FÜR DEINE SAMMLUNG", 5.0)
+		game.hud.toast_item(-1, f.name, "%s In der Tasche (I) unter „Fundstücke“. %s: %s." % [f.text, Sammlung.GABEN[art][2], Sammlung.gabe_txt(art)], Color(0.95, 0.82, 0.5), 7.0)
+	else:
+		game.hud.toast_item(-1, "%s (×%d)" % [f.name, Sammlung.zahl(art)], "Schon in deiner Sammlung. Händler zahlen dafür %d Scherben, Pai der Hehler das Doppelte." % Sammlung.wert(), Color(0.95, 0.82, 0.5), 4.5)
 	game.drop("shard", f.pos, 4 + 2 * Spiel.fall)
 	if Spiel.xp_gain(Daten.xp_need(Spiel.lvl) * 0.04):
 		game._level_up()

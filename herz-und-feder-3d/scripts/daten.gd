@@ -136,7 +136,7 @@ const ELITE := [{"id": "flink", "name": "flink"}, {"id": "zaeh", "name": "zäh"}
 const POTS := 4
 const UP_MAX := 5
 const BAG_MAX := 32
-const GAMBLE := 25
+const GAMBLE := 60   # seit 4.4 (vorher 25): Scherben gibt es reichlicher, die Fundkiste soll eine Wette bleiben
 const REROLL_STAUB := 4
 const REROLL_SHARDS := 8
 
@@ -267,6 +267,10 @@ static func clean_item(v) -> Dictionary:
 		for k in v.aff:
 			if AFF.has(k):
 				it.aff[k] = int(v.aff[k])
+	if v.has("txt"):
+		it["txt"] = String(v.txt)   # Stücke mit eigener Geschichte (4.4: das besondere Stück des Händlers)
+	if v.has("eigen"):
+		it["eigen"] = String(v.eigen)
 	if v.has("leg") and not leg(String(v.leg)).is_empty():
 		it["leg"] = String(v.leg)
 		it["name"] = leg(it.leg).name

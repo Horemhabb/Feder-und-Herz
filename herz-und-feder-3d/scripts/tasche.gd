@@ -186,7 +186,7 @@ func render() -> void:
 	# Tasche
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 10)
-	var bt := _h3("Tasche (%d von %d)" % [Spiel.bag.size(), Daten.BAG_MAX])
+	var bt := _h3("Tasche (%d von %d)" % [Spiel.bag.size(), Spiel.platz()])
 	bh.add_child(bt)
 	var junk := Spiel.bag.filter(func(x): return x.rar == 0).size()
 	bh.add_child(_knopf("Alles Gewöhnliche wegwerfen (%d)" % junk, false, func():
@@ -198,7 +198,7 @@ func render() -> void:
 	var bf := HFlowContainer.new()
 	bf.add_theme_constant_override("h_separation", 6)
 	bf.add_theme_constant_override("v_separation", 6)
-	for i in Daten.BAG_MAX:
+	for i in Spiel.platz():
 		if i < Spiel.bag.size():
 			var it: Dictionary = Spiel.bag[i]
 			var shown := it.duplicate()
@@ -226,7 +226,7 @@ func render() -> void:
 			if not it.is_empty():
 				sel = {"bag": Spiel.bag.size() - 1}
 				hud.toast_item(Daten.icon_of(it), Daten.item_name(it), game.item_sub(it), Daten.RAR[it.rar].col)
-			render(), Spiel.shards >= Daten.GAMBLE and Spiel.bag.size() < Daten.BAG_MAX))
+			render(), Spiel.shards >= Daten.GAMBLE and Spiel.bag.size() < Spiel.platz()))
 		add_child(gr)
 	if not werkstatt:
 		# Buch des Thot: ein Schriftstück, also ein Blatt Papyrus
@@ -247,6 +247,9 @@ func render() -> void:
 		if found.size() < Daten.EVID.size():
 			bv.add_child(hud._para("Noch nicht gefunden … Elite-Gegner und Hüter tragen die Seiten bei sich.", 13, Hud.DIM))
 		add_child(blatt)
+		# Sammlung der Fundstücke (4.4, fundstuecke.gd)
+		add_child(_h3("Fundstücke (%d von %d)" % [Sammlung.gefunden(), Leben.FUNDE.size()]))
+		add_child(Sammlung.sammlung(hud))
 		add_child(hud._label("Stunde wechseln und neue Figur: im Spielmenü (%s)." % ("Knopf „Menü“" if game.touch else "Esc"), 12, Hud.DIM))
 
 	hud._pass_all(self)
@@ -302,7 +305,7 @@ func _material() -> Control:
 	mf.add_theme_constant_override("v_separation", 4)
 	for k in Daten.MAT_ORDER:
 		mf.add_child(_mat_row(Daten.ICON[k], "%s %d" % [Daten.MATS[k].name, Spiel.mats[k]], Daten.MATS[k].txt))
-	mf.add_child(_mat_row(Daten.ICON.shard, "Scherben %d" % Spiel.shards, "Währung der Duat: für die Werkstatt des Ptah und den Grabräuber."))
+	mf.add_child(_mat_row(Daten.ICON.shard, "Scherben %d" % Spiel.shards, "Währung der Duat: beim Händler am Eingang jeder Stunde, in der Werkstatt des Ptah und für die Fundkiste."))
 	return mf
 
 func _mat_row(icon: int, text: String, tip: String) -> Control:
@@ -413,6 +416,8 @@ func _detail() -> Control:
 		v.add_child(hud._label("Neu fassen: %s. Du wählst aus zwei neuen Eigenschaften oder behältst die alte." % _cost_txt({"staub": Daten.REROLL_STAUB}, Daten.reroll_fee(it)), 12, Hud.DIM))
 	if it.has("leg"):
 		v.add_child(hud._para(Daten.leg(it.leg).txt, 14, Color("ff8a3c")))
+	if it.has("txt"):
+		v.add_child(hud._para(String(it.txt), 13, Hud.PARCH))
 	if not worn:
 		var cur = Spiel.eq.get(it.slot)
 		if cur != null:
