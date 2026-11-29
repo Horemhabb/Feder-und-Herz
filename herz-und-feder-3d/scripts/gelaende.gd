@@ -139,8 +139,8 @@ static func bauen(g: Node, k: Karte) -> void:
 	# Pflaster/Weg: Anteil der Zellen, die einen Stützpunkt berühren (Ecken 1/4, Kanten 1/2)
 	for iz in nz:
 		for ix in nx:
-			var wx := x0 + ix
-			var wz := z0 + iz
+			var wx: float = x0 + ix
+			var wz: float = z0 + iz
 			var a := 0.0
 			var b := 0.0
 			var cnt := 0
@@ -192,8 +192,8 @@ static func bauen(g: Node, k: Karte) -> void:
 	for iz in nz:
 		for ix in nx:
 			var i := iz * nx + ix
-			var x := x0 + ix
-			var z := z0 + iz
+			var x: float = x0 + ix
+			var z: float = z0 + iz
 			# Abstand zum Rand der Karte (außen positiv)
 			var ax := maxf(-x, x - bw)
 			var az := maxf(-z, z - bh)
@@ -212,7 +212,7 @@ static func bauen(g: Node, k: Karte) -> void:
 			roh += 6.5 * smoothstep(-12.0, 30.0, sd)
 			# Wall um die Oase
 			for p in k.pools:
-				var dp := Vector2(x, z).distance_to(p.p * C) - float(p.r) * C
+				var dp: float = Vector2(x, z).distance_to(p.p * C) - float(p.r) * C
 				roh += 1.2 * exp(-pow((dp - 7.5) / 4.5, 2.0))
 			var m := smoothstep(FLACH_VON, FLACH_BIS, flach[i])
 			var pa := pfl[i * 2] / 255.0
@@ -225,7 +225,7 @@ static func bauen(g: Node, k: Karte) -> void:
 			# Maske für den Boden-Shader
 			var nass := 0.0
 			for p in k.pools:
-				var dp := Vector2(x, z).distance_to(p.p * C) - (float(p.r) * C + 0.5)
+				var dp: float = Vector2(x, z).distance_to(p.p * C) - (float(p.r) * C + 0.5)
 				nass = maxf(nass, 1.0 - smoothstep(0.0, 2.6 + vw * 1.4, dp))
 			var geroell := nah * (0.35 + 0.65 * vw) if mauer[i] > 0.01 else 0.0
 			maske[i * 4] = pfl[i * 2]
@@ -362,8 +362,8 @@ static func _stueck(sx: int, sz: int, ex: int, ez: int, schritt: int, farbe: Pac
 	for iz in zs:
 		for ix in xs:
 			var i: int = iz * nx + ix
-			var x := x0 + ix
-			var z := z0 + iz
+			var x: float = x0 + ix
+			var z: float = z0 + iz
 			v.append(Vector3(x, hf[i], z))
 			var l: float = hf[iz * nx + maxi(ix - 1, 0)]
 			var r: float = hf[iz * nx + mini(ix + 1, nx - 1)]
@@ -407,15 +407,15 @@ static func _geroell(g: Node, k: Karte) -> void:
 			if not k.wall(cx, cy) or k.height(cx, cy) < 40:
 				continue
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var nb := Vector2i(cx, cy) + d
+				var nb: Vector2i = Vector2i(cx, cy) + d
 				if k.wall(nb.x, nb.y) or rng.randf() < 0.35:
 					continue
 				for j in rng.randi_range(1, je):
 					# am Fuß der Mauer, dicht an der Fläche, zur Seite gestreut
 					var quer := rng.randf_range(0.05, 1.95)
 					var tief := pow(rng.randf(), 2.0) * 1.1 + 0.05
-					var x := (cx + 0.5) * C + d.x * (C * 0.5 + tief) + (0.0 if d.x != 0 else quer - C * 0.5)
-					var z := (cy + 0.5) * C + d.y * (C * 0.5 + tief) + (0.0 if d.y != 0 else quer - C * 0.5)
+					var x: float = (cx + 0.5) * C + d.x * (C * 0.5 + tief) + (0.0 if d.x != 0 else quer - C * 0.5)
+					var z: float = (cy + 0.5) * C + d.y * (C * 0.5 + tief) + (0.0 if d.y != 0 else quer - C * 0.5)
 					var gr := rng.randf_range(0.06, 0.2) * (1.6 if rng.randf() < 0.12 else 1.0)
 					var b := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
 					b = b.scaled(Vector3(gr, gr * rng.randf_range(0.45, 0.8), gr * rng.randf_range(0.8, 1.3)))
