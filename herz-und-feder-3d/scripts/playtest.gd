@@ -1166,7 +1166,100 @@ func run() -> void:
 		G3.hero.global_position += Vector3(3, 0, 0)
 		await wait(1.0)
 		check("Bitte: das verlorene Stück wird gefunden und gemeldet", bp.auftrag.stand == "gefunden")
+	await pruef_wirtschaft()
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
 	get_tree().quit(1 if bad > 0 else 0)   # Fehlercode für die Prüfung beim Bauen (bauen.yml)
+
+# Wirtschaft und Beute (4.4, Befunde B1 bis B3): Beutemenge der Stunde, Händler mit Kaufen, Verkaufen, Rückkauf,
+# zu wenig Scherben, voller Tasche, festem Sortiment, Erweiterung der Tasche; Fundstücke kommen in die Sammlung.
+func pruef_wirtschaft() -> void:
+	var G := g()
+	var e := Beuteplan.schaetzen(G)
+	check("Beute: höchstens %.1f Teile in dieser Stunde, kaum Graues (%.1f Teile, grau %.1f, %.0f Scherben)" % [Beuteplan.ZIEL, e.teile, e.rar[0], e.scherben],
+		e.teile <= Beuteplan.ZIEL and e.rar[0] < 1.0 and e.scherben > 200.0)
+	var hs: Array = G.orte.sites.filter(func(s): return s.kind == "haendler")
+	check("Händler steht in der Stunde nahe am Eingang (%s)" % (Haendler.fuer(Spiel.fall).name), hs.size() == 1 and hs[0].pos.distance_to(G.start_pos) < 40.0)
+	if hs.is_empty():
+		return
+	G.hud._close()
+	get_tree().paused = false
+	G.hero.global_position = frei_neben(G, hs[0].pos, 2.6)
+	await wait(0.3)
+	check("am Stand ist der Händler nah genug zum Handeln", not Haendler.nah(G).is_empty())
+	var bag0: Array = Spiel.bag.duplicate(true)
+	var sh_vor := Spiel.shards
+	var drin: bool = G.karte.indoor
+	Haendler.oeffnen(G)
+	await wait(0.3)
+	var hw: Array = G.hud.overlay.find_children("*", "Haendler", true, false) if G.hud.overlay else []
+	check("Händlerfenster öffnet sich, das Spiel steht", hw.size() == 1 and get_tree().paused and G.hud.bag_open)
+	var a1: Array = Haendler.angebot(Spiel.fall, drin).map(func(o): return "%s:%s" % [o.id, Daten.item_name(o.it) if o.has("it") else ""])
+	await key(KEY_ESCAPE)
+	await wait(0.3)
+	check("Esc schließt das Händlerfenster", not G.hud.bag_open and not get_tree().paused)
+	var a2: Array = Haendler.angebot(Spiel.fall, drin).map(func(o): return "%s:%s" % [o.id, Daten.item_name(o.it) if o.has("it") else ""])
+	check("Sortiment bleibt nach dem Schließen gleich (%d Angebote, besonderes Stück dabei)" % a1.size(), a1 == a2 and a1.any(func(x): return x.begins_with("besonders:")))
+	# kaufen
+	Spiel.shards = 1000
+	var o: Dictionary = Haendler.angebot(Spiel.fall, drin).filter(func(x): return x.art == "teil")[0]
+	var nb := Spiel.bag.size()
+	var r := Haendler.kaufen(G, o)
+	check("Kaufen zieht Scherben ab und legt das Teil in die Tasche (%s, %d)" % [r, int(o.preis)], r == "ok" and Spiel.shards == 1000 - int(o.preis) and Spiel.bag.size() == nb + 1 and Spiel.bag[-1].name == o.it.name)
+	check("Gekauftes ist aus dem Sortiment verschwunden, auch nach dem Laden", not Haendler.angebot(Spiel.fall, drin).any(func(x): return x.id == o.id) and FileAccess.get_file_as_string(Spiel.DATEI).contains("\"handel\""))
+	Spiel.shards = 3
+	var o2: Dictionary = Haendler.angebot(Spiel.fall, drin).filter(func(x): return x.art == "teil")[0]
+	check("zu wenig Scherben: kein Kauf", Haendler.kaufen(G, o2) == "scherben" and Spiel.shards == 3)
+	Spiel.shards = 5000
+	while Spiel.bag.size() < Spiel.platz():
+		Spiel.bag.append(Spiel.new_item(1, 0, {"slot": "ring"}))
+	check("volle Tasche: kein Kauf, keine Scherben weg", Haendler.kaufen(G, o2) == "voll" and Spiel.shards == 5000)
+	# verkaufen und zurückkaufen
+	var sh0 := Spiel.shards
+	var n0 := Spiel.bag.size()
+	var it0: Dictionary = Spiel.bag[0]
+	var w := Haendler.verkaufen(0)
+	check("Verkaufen gibt Scherben (+%d) und nimmt das Teil aus der Tasche" % w, w > 0 and Spiel.shards == sh0 + w and Spiel.bag.size() == n0 - 1 and Spiel.rueck.it == it0)
+	check("Rückkauf zum selben Preis", Haendler.rueckkauf() and Spiel.shards == sh0 and Spiel.bag.size() == n0 and Spiel.rueck.is_empty())
+	var grau := Spiel.bag.filter(func(x): return int(x.rar) == 0).size()
+	var rg := Haendler.gewoehnliches_verkaufen()
+	check("Alles Gewöhnliche auf einmal verkauft (%d Teile, +%d)" % [rg[0], rg[1]], rg[0] == grau and grau > 0 and not Spiel.bag.any(func(x): return int(x.rar) == 0))
+	var p0 := Spiel.platz()
+	var ot: Array = Haendler.angebot(Spiel.fall, drin).filter(func(x): return x.id == "tasche")
+	check("größere Tasche: vier Plätze mehr, gespeichert", not ot.is_empty() and Haendler.kaufen(G, ot[0]) == "ok" and Spiel.platz() == p0 + 4 and Spiel.taschen == 1)
+	# Fenster: Knöpfe zum Kaufen und Verkaufen sind da
+	Haendler.oeffnen(G)
+	await wait(0.2)
+	hw = G.hud.overlay.find_children("*", "Haendler", true, false) if G.hud.overlay else []
+	if not hw.is_empty():
+		hw[0].sel = {"bag": 0}
+		hw[0].render()
+		await wait(0.1)
+		var knoepfe: Array = hw[0].find_children("*", "Button", true, false).map(func(b): return b.text)
+		check("Fenster: Kaufen, Verkaufen und Zurückkaufen stehen als Knöpfe da", knoepfe.any(func(t): return t.begins_with("Kaufen")) and knoepfe.any(func(t): return t.begins_with("Verkaufen")) and knoepfe.any(func(t): return "Gewöhnliche" in t))
+	G.hud.close_bag()
+	# Fundstück in die Sammlung
+	Spiel.funde = {}
+	Spiel.calc()
+	var xp0: float = Spiel.S.xp_mul
+	var LB: Leben = G.leben
+	LB.stumm = false
+	LB._fund({"art": "papyrus", "name": "Papyrusrolle", "text": "Eine versiegelte Rolle."}, G.hero.global_position + Vector3(2.0, 0, 0))
+	G.hero.global_position += Vector3(2.0, 0, 0)
+	await wait(1.0)
+	check("Fundstück: die Papyrusrolle liegt in der Sammlung und gibt ihre Gabe (+%d %% Erfahrung)" % int(round((Spiel.S.xp_mul - xp0) * 100.0)), Fundstuecke.zahl("papyrus") == 1 and Spiel.S.xp_mul > xp0 and FileAccess.get_file_as_string(Spiel.DATEI).contains("papyrus"))
+	Spiel.funde["papyrus"] = 2
+	var shf := Spiel.shards
+	check("doppeltes Fundstück: Händler kaufen es, eines bleibt", Fundstuecke.verkaufen("papyrus") > 0 and Spiel.shards > shf and Fundstuecke.zahl("papyrus") == 1)
+	get_tree().paused = true
+	G.hud.show_bag()
+	await wait(0.2)
+	var texte: Array = G.hud.overlay.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check("Tasche zeigt die Sammlung der Fundstücke mit Text", texte.any(func(t): return t.begins_with("FUNDSTÜCKE (1 VON")) and texte.any(func(t): return "Papyrusrolle" in t))
+	G.hud.close_bag()
+	Spiel.bag = bag0
+	Spiel.shards = sh_vor
+	Spiel.taschen = 0
+	Spiel.calc()
+	await wait(0.2)

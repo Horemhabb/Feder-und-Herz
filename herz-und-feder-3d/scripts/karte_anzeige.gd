@@ -153,6 +153,10 @@ func _draw() -> void:
 				draw_rect(Rect2(q - Vector2(1.5, 3) * z, Vector2(3, 6) * z), Color(0.55, 0.75, 1.0))
 			"werkstatt":
 				draw_rect(Rect2(q - Vector2(2.5, 2.5) * z, Vector2(5, 5) * z), Color(0.95, 0.75, 0.4), false, 1.0 * z)
+			"haendler":
+				# Händler (4.4): eine Goldmünze mit dunklem Rand
+				draw_circle(q, 3.0 * z, Color(0.25, 0.16, 0.05))
+				draw_circle(q, 2.2 * z, Color(1.0, 0.82, 0.35))
 			"such":
 				if not st.done and game.orte.helfer_talked:
 					draw_circle(q, 1.8 * z, Color(0.95, 0.95, 0.85))

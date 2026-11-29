@@ -60,7 +60,7 @@ func _ready() -> void:
 func add(kind: String, pos: Vector3, v: int) -> void:
 	var s := {"kind": kind, "pos": pos, "v": v, "done": false, "asked": false}
 	var size := Vector3(1.0, 1.4, 1.0)
-	var text: String = NAME[kind]
+	var text: String = NAME.get(kind, "")
 	var col := Color(0.98, 0.78, 0.35)
 	match kind:
 		"feuer":
@@ -121,6 +121,11 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 			s["schmied"] = schmied
 			size = Vector3(2.9, 1.6, 2.3)
 			werk = s
+		"haendler":
+			Haendler.aufstellen(game, self, s, pos)   # der Händler der Stunde mit seinem Stand (haendler.gd, 4.4)
+			text = s.haendler.name
+			col = Color(1.0, 0.84, 0.45)
+			size = Vector3(2.4, 1.6, 2.0)
 	if kind != "such":
 		game._box(pos, size)
 		game.mark_solid(pos, size)
@@ -134,7 +139,7 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 	l.visible = false
 	Zierwelt.vorn(l)
 	game.add_child(l)
-	l.global_position = pos + Vector3(0, 3.0 if kind == "figur" or kind == "schrein" or kind == "helfer" or kind == "werkstatt" else (1.7 if kind == "such" else 2.3), 0)
+	l.global_position = pos + Vector3(0, 3.0 if kind == "figur" or kind == "schrein" or kind == "helfer" or kind == "werkstatt" or kind == "haendler" else (1.7 if kind == "such" else 2.3), 0)
 	s["label"] = l
 	# Namensschild (3.0): unter dem Namen steht in kleiner Schrift, wer das ist
 	var wer := ""
@@ -142,6 +147,7 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 		"figur": wer = G.get("titel", "")
 		"helfer": wer = L.get("titel", "")
 		"werkstatt": wer = "Goldschmied · antippen" if game.touch else "Goldschmied · Taste E"
+		"haendler": wer = Haendler.schild(game)
 		"schrein": wer = "Segen für eine Weile"
 		"thot": wer = "umlernen · antippen" if game.touch else "umlernen · Taste E"
 		"krug": wer = "ein gefangenes Herz"
@@ -290,7 +296,7 @@ func tick(delta: float) -> void:
 		d.y = 0.0
 		var dist := d.length()
 		s.label.visible = dist < 11.0 and (not s.done or s.kind == "figur")
-		if s.kind == "werkstatt" or s.kind == "thot":
+		if s.kind == "werkstatt" or s.kind == "thot" or s.kind == "haendler":
 			s.label.visible = dist < 14.0
 		if s.has("label2"):
 			s.label2.visible = s.label.visible and dist < 7.0
@@ -829,7 +835,7 @@ func _jar(s: Dictionary, free: bool) -> void:
 		game.shake = maxf(game.shake, 0.25)
 		game.drop("shard", s.pos, 12 + 6 * n)
 		game.drop("mat", s.pos, randi_range(1, 2), "staub")
-		if randf() < 0.6:
+		if randf() < Beuteplan.KRUG_TEIL:
 			game.drop_item(s.pos, Spiel.new_item(n, 1))
 		ba("raub%d" % count("krug", true), Worte.zieh("ba_raub"))
 	_update_quests()

@@ -203,6 +203,8 @@ func _ready() -> void:
 			var ms: Node = load("res://scripts/messung.gd").new()
 			ms.name = "Mess"
 			get_tree().root.add_child.call_deferred(ms)
+		if "--beutemessung" in OS.get_cmdline_user_args():
+			Beuteplan.messen.call_deferred(self)   # Beutemengen der Stunden 1 bis 4 (beuteplan.gd)
 		if "--bosstest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Bosstest"):
 			var bt: Node = load("res://scripts/bosstest.gd").new()
 			bt.name = "Bosstest"
@@ -1351,65 +1353,11 @@ func _shard_mul() -> int:
 	return 2 if Spiel.has_leg("shards") else 1
 
 func _drops(f: Foe) -> void:
-	var at := f.global_position
-	var n := Spiel.fall
+	# Mengen und Wahrscheinlichkeiten stehen seit 4.4 in beuteplan.gd (Befund B2: zu viel Beute)
 	if f == boss:
-		_boss_drops(at)
-		return
-	var T: Dictionary = Daten.ET[f.K.typ]
-	var el := f.elite != ""
-	if f.summoned:
-		# Diener des Hüters: nur Gegenstand nach Fundchance und Isisblut
-		if randf() < T.drop * Spiel.S.find:
-			drop_item(at, Spiel.new_item(n, 0))
-		if randf() < 0.07:
-			drop("blood", at)
-		return
-	if el:
-		drop_item(at, Spiel.new_item(n, 1))
-		if randf() < 0.5:
-			drop_item(at, Spiel.new_item(n, 0))
-		if randf() < 0.08:
-			drop_item(at, Spiel.new_item(n, 3))
-	elif randf() < T.drop * Spiel.S.find:
-		drop_item(at, Spiel.new_item(n, 0))
-	if randf() < 0.45:
-		drop("shard", at, randi_range(1, 3) * (4 if el else 1) * _shard_mul())
-	if el and randf() < 0.4:
-		_drop_page(at)
-	if el:
-		drop("mat", at, randi_range(2, 3), "staub")
-	elif randf() < 0.12:
-		drop("mat", at, 1, "staub")
-	var m: String = f.K.mat
-	if m != "" and randf() < (0.6 if el else (0.05 if m == "stern" else 0.1)):
-		drop("mat", at, 1, m)
-	if randf() < (0.5 if el else 0.07):
-		drop("blood", at)
-
-func _boss_drops(at: Vector3) -> void:
-	drop("mat", at, randi_range(4, 6), "staub")
-	var m: String = boss.K.mat
-	if m == "":
-		drop("mat", at, 3, "stern")
+		Beuteplan.hueter(self, f.global_position)
 	else:
-		drop("mat", at, 2 if m == "stern" else 3, m)
-		if m != "stern":
-			drop("mat", at, 1, "stern")
-	drop("shard", at, 25 * _shard_mul())
-	_drop_page(at)
-	var n1 := Spiel.fall + 1
-	var its := [Spiel.new_item(n1, 3 if randf() < 0.6 else 2)]
-	if randf() < 0.4:
-		var lid: String = hdef.legs.pick_random()
-		its.append(Spiel.new_item(n1, 3, {"slot": Daten.leg(lid).slot, "leg": lid}))
-	else:
-		its.append(Spiel.new_item(n1, 2))
-	its.append(Spiel.new_item(n1, 2))
-	its.append(Spiel.new_item(n1, 2))
-	for i in its.size():
-		var a := TAU * i / its.size() + 0.4
-		drop_item(at, its[i], at + Vector3(sin(a), 0, cos(a)) * 3.4)
+		Beuteplan.gegner(self, f)
 
 func _drop_page(at: Vector3) -> void:
 	var lying := loot.filter(func(b): return b.kind == "page").map(func(b): return b.page)
@@ -1562,22 +1510,11 @@ func _open_chest(c: Dictionary) -> void:
 	shake = maxf(shake, 0.2)
 	Zierwelt.stoss(self, "goldstaub", c.pos + Vector3(0, 0.8, 0), (6 if low_gfx else 12) + 6 * int(c.tier), 0.55, Color(1.0, 0.9, 0.65), 2.6, -2.5, 1.2, 0.3)
 	var T: int = c.tier
-	var n := Spiel.fall
-	var its := []
-	match T:
-		0:
-			for i in randi_range(1, 2):
-				its.append(Spiel.new_item(n, 1))
-		1:
-			for i in randi_range(2, 3):
-				its.append(Spiel.new_item(n, 2 if i == 0 else 1))
-		2:
-			its.append(Spiel.new_item(n + 1, 3 if randf() < 0.45 else 2))
-			its.append(Spiel.new_item(n + 1, 2))
-			its.append(Spiel.new_item(n + 1, 2))
-	var sh: int = [randi_range(6, 14), randi_range(15, 30), randi_range(40, 60)][T] * _shard_mul()
-	var mats := {"staub": randi_range(1, 3) + 2 * T}
-	if T > 0 or randf() < 0.3:
+	var inhalt := Beuteplan.truhe(T, _shard_mul())   # beuteplan.gd (4.4)
+	var its: Array = inhalt.its
+	var sh: int = inhalt.sh
+	var mats := {"staub": randi_range(2, 4) + 2 * T}
+	if T > 0 or randf() < 0.45:
 		var mk: String = "stern" if T == 2 else ["leder", "eisen"].pick_random()
 		mats[mk] = mats.get(mk, 0) + 1
 	var lines := []
@@ -1586,7 +1523,7 @@ func _open_chest(c: Dictionary) -> void:
 	lines.append([Daten.ICON.shard, "%d Scherben" % sh, "", Color(0.95, 0.85, 0.55)])
 	for k in mats:
 		lines.append([Daten.ICON[k], "%d × %s" % [mats[k], Daten.MATS[k].name], "", Daten.MATS[k].col])
-	var free := Daten.BAG_MAX - Spiel.bag.size()
+	var free := Spiel.platz() - Spiel.bag.size()
 	var note := "" if free >= its.size() else "In der Tasche ist nur noch Platz für %d Teile. Was nicht passt, bleibt neben der Truhe liegen." % maxi(0, free)
 	get_tree().paused = true
 	hud.show_chest("PRUNKFUND" if T == 2 else "FUND", CHEST[T].name, lines, note,
@@ -2277,6 +2214,8 @@ func interagieren() -> bool:
 		orte.thot_reden()
 	elif orte.near_werkstatt() and not orte.near_helfer() and not orte.near_npc():
 		orte.werkstatt_oeffnen()
+	elif not Haendler.nah(self).is_empty() and not orte.near_npc():
+		Haendler.oeffnen(self)   # Händler der Stunde (4.4)
 	elif orte.near_helfer() and (not orte.near_npc() or hero.global_position.distance_to(orte.helfer.pos) < hero.global_position.distance_to(orte.npc.pos)):
 		orte.talk_helfer()
 	elif orte.near_npc():
@@ -2377,6 +2316,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			and mouse_ground().distance_to(orte.werk.pos) < 2.2 and not hud.mouse_over_ui():
 		# die Werkstatt antippen oder anklicken: eintreten
 		orte.werkstatt_oeffnen()
+		return
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not Haendler.nah(self).is_empty() \
+			and mouse_ground().distance_to(Haendler.nah(self).pos) < 2.0 and not hud.mouse_over_ui():
+		Haendler.oeffnen(self)   # den Händler antippen oder anklicken (4.4)
 		return
 	if touch and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		tap_t = 0.3

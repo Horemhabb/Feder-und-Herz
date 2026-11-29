@@ -521,6 +521,18 @@ func _place_sites() -> void:
 				break
 		if done:
 			break
+	# der Händler der Stunde (4.4, haendler.gd): nahe am Eingang, mit Platz für seinen Stand
+	for ring in [[4.0, 10.0, 2], [4.0, 14.0, 1], [3.0, 18.0, 0]]:
+		var gesetzt := false
+		for t in 160:
+			var a := randf() * TAU
+			var p := start + Vector2(cos(a), sin(a)) * randf_range(ring[0], ring[1])
+			if in_grid(int(p.x), int(p.y)) and _site_ok(p, reach, 3.4) and (ring[2] == 0 or (_frei_um(p, ring[2] - 1) and not _deko_near(p, 1.0 + ring[2]))):
+				sites.append({"p": Vector2(int(p.x) + 0.5, int(p.y) + 0.5), "kind": "haendler", "v": 0})
+				gesetzt = true
+				break
+		if gesetzt:
+			break
 	# zwei Wächter vor dem Lager des Hüters
 	for o in [Vector2(-4.5, -2.5), Vector2(-4.5, 2.5)]:
 		var p: Vector2 = lair + o
