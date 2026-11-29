@@ -1194,7 +1194,7 @@ func pruef_natur(G: Node) -> void:
 	var an := Standbilder.anubis(G).get_aabb()
 	var ko := Standbilder.koloss(G).get_aabb()
 	var ob := Standbilder.obelisk(G).get_aabb()
-	check("Standbilder: Anubis liegt auf seinem Schrein (%.1f m hoch, %.1f m lang)" % [an.end.y, an.size.z], an.end.y > 2.1 and an.end.y < 3.0 and an.size.z < 3.5 and an.size.x < 1.8)
+	check("Standbilder: Anubis liegt auf seinem Schrein (%.1f m hoch, %.1f m lang, %.1f m breit mit Sandwehen)" % [an.end.y, an.size.z, an.size.x], an.end.y > 2.1 and an.end.y < 3.0 and an.size.z < 3.6 and an.size.x < 2.3)
 	check("Standbilder: Koloss (%.1f m) und Obelisk (%.1f m) in alter Größe" % [ko.end.y, ob.end.y], ko.end.y > 3.0 and ko.end.y < 4.0 and ob.end.y > 6.0 and ob.end.y < 7.0)
 	var dreiecke := 0
 	for i in Standbilder.anubis(G).get_surface_count():
