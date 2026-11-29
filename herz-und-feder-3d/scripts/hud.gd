@@ -1302,12 +1302,14 @@ func whisper(text: String) -> void:
 # bild: Kürzel eines Porträts (ui/portraits/P01.webp …). Liegt es vor, steht es links neben dem Text, wie bei den
 # alten Rollenspielen; fehlt es, bleibt das Fenster wie bisher.
 # hinter: Bild hinter dem ganzen Fenster (Ende des ersten Aktes: die Tafel des nächsten Aktes, ui/akte/a2)
-func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: Array, bild := "", hinter := "") -> void:
+# kopf: Bilder der Entscheidungen (Pfade) oben im Fenster, eines groß, mehrere klein in einer Reihe; fehlt alles, bleibt es beim Text
+func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: Array, bild := "", hinter := "", kopf := []) -> void:
 	var path := "res://ui/portraits/%s.webp" % bild
 	var has_pic := bild != "" and ResourceLoader.exists(path)
 	# wie in den großen Rollenspielen: links das Porträt in einem Goldrahmen mit dem Auge des Horus, rechts Rubrik,
 	# Name, eine Zierleiste, der Text und darunter die Antworten als beschriftete Zeilen mit Nummer
 	var v := _sheet(0.55, 920 if has_pic and not game.touch else 700, false, hinter, "papyrus", "" if has_pic else "lotos")
+	_kopfbilder(v, kopf)
 	if has_pic:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 26)
@@ -1358,6 +1360,32 @@ func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: 
 		secondary = cbs[-1]
 	dialog_opts = cbs
 	_pass_all(v)
+
+# Bilder der Entscheidungen oben im Fenster: eines breit (16:9) im Goldrahmen, mehrere klein in einer Reihe.
+# Gleiche Breite auf dem Handy wie am Rechner nicht nötig: dort kleiner, damit Text und Antworten sichtbar bleiben.
+func _kopfbilder(v: VBoxContainer, pfade: Array) -> void:
+	var tex := []
+	for p in pfade:
+		if p != "" and ResourceLoader.exists(p):
+			var t = load(p)
+			if t is Texture2D:
+				tex.append(t)
+	if tex.is_empty():
+		return
+	var einzeln := tex.size() == 1
+	var w := (330.0 if game.touch else 560.0) if einzeln else (74.0 if game.touch else 150.0)
+	var zeile := HBoxContainer.new()
+	zeile.alignment = BoxContainer.ALIGNMENT_CENTER
+	zeile.add_theme_constant_override("separation", 10 if game.touch else 16)
+	for t in tex:
+		var rahmen := Zier.bildrahmen(t, Vector2(w, roundf(w * 9.0 / 16.0)), "udjat" if einzeln else "")
+		rahmen.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		zeile.add_child(rahmen)
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_top", 22 if einzeln else 8)   # Platz für das Udjat über dem Rahmen
+	m.add_theme_constant_override("margin_bottom", 4)
+	m.add_child(zeile)
+	v.add_child(m)
 
 # eine Antwort im Gespräch: Zeile in Tinte, links eine goldene Marke mit der Taste (am Handy eine Raute); beim
 # Darüberfahren ein warmer Streifen und rote Schrift wie eine Rubrik

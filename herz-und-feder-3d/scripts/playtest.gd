@@ -181,6 +181,16 @@ func geschichte() -> void:
 			v.free()
 	var rb := Geschichte.akt1_rueckblick()
 	check("Ende des ersten Aktes: Rückblick auf alle vier Entscheidungen und Nebets Krug", rb.size() == 2 and "Ruder liegt" in rb[1] and "gegessen" in rb[1] and "weiß wieder" in rb[1] and "zwei Herzen" in rb[1] and "Nebets Krug" in rb[1])
+	# Bilder der Entscheidungen: Namensform stimmt, ohne Datei oder ohne Wahl kommt ""
+	var wb_ok: bool = Geschichte.wahl_bild_pfad(3, "isfet") == "res://ui/szenen/wahl_03_isfet.webp" and Geschichte.wahl_bild_pfad(12, "maat") == "res://ui/szenen/wahl_12_maat.webp"
+	Spiel.wahl = {}
+	wb_ok = wb_ok and Geschichte.wahl_bild(1) == "" and Geschichte.akt1_bilder().is_empty()
+	Spiel.wahl = {"1": "maat", "2": "isfet"}
+	for st in [1, 2, 7]:
+		var wp: String = Geschichte.wahl_bild(st)
+		wb_ok = wb_ok and (wp == "" or (wp == Geschichte.wahl_bild_pfad(st, Geschichte.gewaehlt(st)) and ResourceLoader.exists(wp)))
+	wb_ok = wb_ok and Geschichte.wahl_bild(7) == ""
+	check("Bilder der Entscheidungen: Namensform wahl_NN_maat/isfet, ohne Wahl oder ohne Datei bleibt es leer", wb_ok)
 	Spiel.max_fall = 3
 	Spiel.wahl = {}
 	var vor := Geschichte.ba_wer(3)
