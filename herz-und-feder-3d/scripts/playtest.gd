@@ -280,6 +280,109 @@ func zwischensequenzen() -> void:
 	await wait(1.0)
 	check("Gamepad: B überspringt die Sequenz", not Szene.laeuft() and not get_tree().paused)
 
+# Einführung (B4): Hinweise erscheinen im passenden Moment, verschwinden nach dem Erfüllen, abgeschaltet erscheint nichts
+func einfuehrung() -> void:
+	var G := g()
+	var E: Einfuehrung = G.einf
+	var h: Hero = G.hero
+	var pos0 := h.global_position
+	check("Einführung: angelegt und eingeschaltet", E != null and Einfuehrung.an() and E.panel != null)
+	var alle := func(bis: String):
+		for id in Einfuehrung.REIHE:
+			if id == bis:
+				Spiel.wissen.erase("ef_" + id)
+			else:
+				Spiel.wissen["ef_" + id] = 1
+		E._verbergen()
+		E.pause_t = 0.0
+	# 1. Laufen: erscheint, ist weg, sobald die Figur ein Stück gelaufen ist
+	alle.call("laufen")
+	E.start_pos = Vector3.INF
+	E.tick(0.1)
+	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
+	await wait(0.6)
+	shot("einfuehrung")
+	h.global_position = pos0 + Vector3(6, 0, 0)
+	E.tick(0.1)
+	check("Einführung: nach dem Laufen verschwindet er und gilt für diese Figur als gesagt", E.aktuell == "" and E.fertig("laufen") and Spiel.gesehen("ef_laufen"))
+	h.global_position = pos0
+	E.tick(0.1)
+	check("Einführung: nicht alle auf einmal (nach einem erfüllten Hinweis kurz Ruhe)", E.aktuell == "")
+	# Geräte: Gamepad-Zeichen und Berührung
+	var d_pad: bool = G.pad
+	var d_touch: bool = G.touch
+	G.pad = true
+	var t_pad: String = E._def("laufen").text
+	G.pad = false
+	G.touch = true
+	var t_touch: String = E._def("laufen").text
+	var t_trank: String = E._def("trank").text
+	G.touch = false
+	G.pad = true
+	var t_trank_pad: String = E._def("trank").text
+	G.pad = d_pad
+	G.touch = d_touch
+	check("Einführung: Gamepad nennt den Stick, Handy die Berührung, Rotbier mit Q, LT oder Symbol",
+		"Stick" in t_pad and "Finger" in t_touch and "antippen" in t_trank and "LT" in t_trank_pad and "Taste Q" in E._def("trank").text)
+	# 2. Rotbier: erscheint bei wenig Leben, endet mit dem Trinken
+	alle.call("trank")
+	var hp0: float = h.hp
+	var pots0: int = Spiel.pots
+	h.hp = h.max_hp * 0.3
+	Spiel.pots = maxi(pots0, 1)
+	E.pots_zuletzt = Spiel.pots
+	E.tick(0.1)
+	check("Einführung: Rotbier-Hinweis bei wenig Leben", E.aktuell == "trank" and "Q" in E.l_text.text)
+	Spiel.pots -= 1
+	E.tick(0.1)
+	check("Einführung: nach dem Trinken ist der Rotbier-Hinweis weg", E.aktuell == "" and E.fertig("trank"))
+	h.hp = hp0
+	Spiel.pots = pots0
+	# 3. Beute und Tasche: die Tasche folgt erst auf die erste Beute und endet mit dem Öffnen
+	alle.call("tasche")
+	Spiel.wissen.erase("ef_beute")
+	E.tick(0.1)
+	check("Einführung: die Tasche kommt nicht vor der ersten Beute", E.aktuell == "")
+	Spiel.wissen["ef_beute"] = 1
+	E.pause_t = 0.0
+	E.tick(0.1)
+	check("Einführung: danach der Hinweis zur Tasche", E.aktuell == "tasche" and ("I" in E.l_text.text))
+	G.hud.bag_open = true
+	E.tick(0.1)
+	G.hud.bag_open = false
+	check("Einführung: Tasche geöffnet, Hinweis weg", E.aktuell == "" and E.fertig("tasche"))
+	alle.call("beute")
+	E.ereignis("beute")
+	check("Einführung: erste aufgehobene Beute erledigt ihren Hinweis", E.fertig("beute"))
+	# 4. abgeschaltet: es erscheint nichts, auch nicht der erste Hinweis
+	for id in Einfuehrung.REIHE:
+		Spiel.wissen.erase("ef_" + id)
+	E._verbergen()
+	E.umschalten()
+	E.pause_t = 0.0
+	E.start_pos = Vector3.INF
+	E.tick(0.1)
+	E.tick(0.1)
+	await wait(0.5)
+	check("Einführung: abgeschaltet erscheint nichts", not Einfuehrung.an() and E.aktuell == "" and not E.panel.visible)
+	E.umschalten()
+	check("Einführung: wieder einschaltbar, der Stand der Figur bleibt", Einfuehrung.an())
+	# 5. eine Figur, die schon weit ist, bekommt keine Einführung
+	var mf: int = Spiel.max_fall
+	Spiel.max_fall = 3
+	Spiel.wissen.erase("ef_start")
+	for id in Einfuehrung.REIHE:
+		Spiel.wissen.erase("ef_" + id)
+	E._stand_pruefen()
+	var weit: bool = Einfuehrung.REIHE.all(func(id): return E.fertig(id))
+	Spiel.max_fall = mf
+	check("Einführung: eine weit gekommene Figur sieht sie nicht mehr", weit)
+	# aufräumen: nichts bleibt für die späteren Prüfungen stehen
+	for id in Einfuehrung.REIHE:
+		Spiel.wissen["ef_" + id] = 1
+	E._verbergen()
+	h.global_position = pos0
+
 func run() -> void:
 	await wait(1.6)
 	var G := g()
@@ -324,6 +427,7 @@ func run() -> void:
 	G.orte.auto = false   # Orte lösen erst im eigenen Abschnitt aus, damit das Umsetzen der Figur nichts anstößt
 	check("Lebens- und Kraftkugel zeigen die Werte", is_equal_approx(G.hud.orb_hp.value, h.hp / h.max_hp) and G.hud.orb_hp.text == str(int(ceil(h.hp))))
 	check("Questbuch zeigt die Aufgaben der Stunde (%d)" % G.orte.quests.size(), G.orte.quests.size() >= 3 and G.hud.quest_box.get_child_count() >= 6)
+	await einfuehrung()
 	var p0 := h.global_position
 	await key(KEY_D, 0.9)
 	check("D läuft (%.1f m)" % p0.distance_to(h.global_position), p0.distance_to(h.global_position) > 1.5)

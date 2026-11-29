@@ -235,6 +235,9 @@ func _einstellungen() -> void:
 		_schalter("Vollbild", "An" if game.is_fullscreen() else "Aus", func(): game.toggle_fullscreen())
 	_schalter("Bildrate anzeigen", "An" if hud.l_fps.visible else "Aus", func(): hud.toggle_fps())
 	add_child(hud._para("Vier Stufen: „Niedrig“ schaltet Schatten, Glühen und Dunst ab und rechnet das Bild kleiner; „Sparsam“ und „Minimal“ rechnen noch kleiner und mit weniger Lichtern. Ruckelt es, stellt das Spiel die Stufe von selbst herunter.", 13, Hud.DIM))
+	_abschnitt("Hilfe")
+	_schalter("Hinweise für Neulinge", "An" if Einfuehrung.an() else "Aus", func(): game.einf.umschalten())
+	add_child(hud._para("Kurze Hinweise am Rand, wenn etwas zum ersten Mal vorkommt: Laufen, Angreifen, Beute, Feuerschalen und mehr. Jede Figur sieht sie einmal.", 13, Hud.DIM))
 	# Protokoll (4.0.1): was beim Spielen passiert, zum Nachlesen bei Fehlern und Ruckeln
 	_abschnitt("Protokoll")
 	_schalter("Protokoll", "Herunterladen" if OS.has_feature("web") else "Ordner öffnen", func(): hud.toast(Protokoll.ausgeben(), 6.0))
