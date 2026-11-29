@@ -219,6 +219,10 @@ func _ready() -> void:
 			var sf: Node = load("res://scripts/szenenfotos.gd").new()   # Bilder jeder Zwischensequenz (4.3)
 			sf.name = "Szenenfotos"
 			get_tree().root.add_child.call_deferred(sf)
+		if "--naturfotos" in " ".join(OS.get_cmdline_user_args()) and not get_tree().root.has_node("Naturfotos"):
+			var nf: Node = load("res://scripts/naturfotos.gd").new()   # Nahaufnahmen von Natur und Requisiten (4.4)
+			nf.name = "Naturfotos"
+			get_tree().root.add_child.call_deferred(nf)
 
 # Erzählerstimme (3.0): Es gibt vier Aufnahmen, und sie klangen in jeder Stunde gleich. Jede spielt jetzt nur noch
 # ein einziges Mal je Figur; danach erzählt allein der Text, der in jeder Stunde ein anderer ist.

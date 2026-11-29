@@ -1166,7 +1166,132 @@ func run() -> void:
 		G3.hero.global_position += Vector3(3, 0, 0)
 		await wait(1.0)
 		check("Bitte: das verlorene Stück wird gefunden und gemeldet", bp.auftrag.stand == "gefunden")
+	await pruef_natur(G3)
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
 	get_tree().quit(1 if bad > 0 else 0)   # Fehlercode für die Prüfung beim Bauen (bauen.yml)
+
+# Natur, Tiere, Requisiten (4.4, Gruppe D der Befunde): Pflanzen statt Kegel, Standbilder statt Quader, Tiere
+# verschwinden glaubwürdig (Spalt, Sand, Heimweg), die Dinge der Bitten haben ihre Gestalt und ihr Zeichen.
+func pruef_natur(G: Node) -> void:
+	# D4: jedes Ding der Bitten hat ein eigenes, flach liegendes Modell und ein eigenes Zeichen im Questbuch
+	var dinge_ok := true
+	for a in Fundstuecke.ARTEN:
+		var m: ArrayMesh = Fundstuecke.netz(a)
+		var bb := m.get_aabb()
+		var flach: bool = bb.size.y < (0.26 if a == "samen" else 0.2)
+		var img := Image.new()
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">%s</svg>' % String(Fundstuecke.ZEICHEN.get("bitte_" + a, "")).replace("§", 'stroke="#5a3a12" stroke-width="2.2" fill="none"')
+		var zeichen_ok := Fundstuecke.ZEICHEN.has("bitte_" + a) and img.load_svg_from_string(svg, 1.0) == OK
+		if m.get_surface_count() == 0 or maxf(bb.size.x, bb.size.z) < 0.2 or not flach or not zeichen_ok:
+			dinge_ok = false
+			print("  Ding %s: %d Flächen, Maße %s, Zeichen %s" % [a, m.get_surface_count(), bb.size, zeichen_ok])
+	check("Bitten: jedes Ding hat Gestalt (liegt flach, gut zu sehen) und ein Zeichen im Questbuch", dinge_ok)
+	var kelle := Fundstuecke.netz("kelle").get_aabb()
+	check("Bitten: die Kelle ist lang mit runder Schale (%.2f × %.2f m)" % [kelle.size.z, kelle.size.x], kelle.size.z > 0.5 and kelle.size.x > 0.25 and kelle.size.x < 0.35)
+	# D2: Standbilder bleiben in ihren alten Maßen (Kollision, Platz an der Pforte), sind aber keine Quader mehr
+	var an := Standbilder.anubis(G).get_aabb()
+	var ko := Standbilder.koloss(G).get_aabb()
+	var ob := Standbilder.obelisk(G).get_aabb()
+	check("Standbilder: Anubis liegt auf seinem Schrein (%.1f m hoch, %.1f m lang)" % [an.end.y, an.size.z], an.end.y > 2.1 and an.end.y < 3.0 and an.size.z < 3.5 and an.size.x < 1.8)
+	check("Standbilder: Koloss (%.1f m) und Obelisk (%.1f m) in alter Größe" % [ko.end.y, ob.end.y], ko.end.y > 3.0 and ko.end.y < 4.0 and ob.end.y > 6.0 and ob.end.y < 7.0)
+	var dreiecke := 0
+	for i in Standbilder.anubis(G).get_surface_count():
+		dreiecke += Standbilder.anubis(G).surface_get_array_len(i) / 3
+	check("Standbilder: der Schakal ist geformt, nicht geklotzt (%d Dreiecke)" % dreiecke, dreiecke > 1500 and dreiecke < 12000)
+	# D1: Pflanzen mit einem Stoff (ein Zeichenaufruf), Palmen hoch, alle Spielarten bauen sich
+	var pfl_ok := true
+	for art in Pflanzen.SPIELARTEN:
+		for v in Pflanzen.SPIELARTEN[art]:
+			var pm := Pflanzen.netz(art, v)
+			if pm.get_surface_count() != 1 or pm.get_aabb().size.y < 0.6:
+				pfl_ok = false
+				print("  Pflanze %s/%d: %d Flächen, %s" % [art, v, pm.get_surface_count(), pm.get_aabb().size])
+	check("Pflanzen: jede Spielart ist ein Körper mit einem Stoff", pfl_ok)
+	var dp := Pflanzen.netz("dattel", 0).get_aabb()
+	check("Pflanzen: die Dattelpalme ist hoch und breit, kein Kegel (%.1f m hoch, Krone %.1f m)" % [dp.end.y, dp.size.x], dp.end.y > 4.5 and dp.size.x > 3.5)
+	var kegel := 0
+	for mi in G.get_children():
+		if mi is MeshInstance3D and (mi as MeshInstance3D).mesh is CylinderMesh and ((mi as MeshInstance3D).mesh as CylinderMesh).top_radius < 0.05:
+			kegel += 1
+	check("Pflanzen: keine spitzen Kegel mehr in der Stunde (%d)" % kegel, kegel == 0)
+	# D3: Eidechse an einer Mauer: sie flieht hin, schlüpft hinein (Schnitt an der Mauerfläche) und kommt wieder hervor
+	var LB: Leben = G.leben
+	var ei: Tier = null
+	for e in LB.tiere:
+		if e.art == "eidechse" or e.art == "maus":
+			ei = e
+			break
+	var platz := Vector2i(-1, -1)
+	for y in range(2, Karte.GH - 2):
+		for x in range(2, Karte.GW - 3):
+			if not G.karte.wall(x, y) and not G.astar.is_point_solid(Vector2i(x, y)) and not G.astar.is_point_solid(Vector2i(x - 1, y)) and not G.astar.is_point_solid(Vector2i(x - 2, y)) and G.karte.wall(x + 1, y) and G.karte.height(x + 1, y) >= 50:
+				platz = Vector2i(x, y)
+				break
+		if platz.x >= 0:
+			break
+	if ei and platz.x >= 0:
+		var mitte := Vector3(platz.x * Karte.CELL + 1.0, 0, platz.y * Karte.CELL + 1.0)
+		ei.n.global_position = mitte
+		ei.zustand = "sonnt"
+		ei.sichtbar = true
+		await get_tree().physics_frame
+		var held := mitte - Vector3(1.5, 0, 0)
+		var stufen := {}
+		for i in 120:
+			ei.tick(0.05, held)
+			stufen[ei.zustand] = true
+		var hinter: bool = not ei.spalt.is_empty() and (ei.n.global_position - ei.spalt.p).dot(ei.spalt.n) < 0.0
+		check("Tiere: die %s schlüpft in die Mauer, nicht in den Sand (%s)" % [ei.art, ", ".join(stufen.keys())], stufen.has("zoegert") and stufen.has("schluepft") and ei.zustand == "versteckt" and ei.spalt.get("mauer", false) and hinter)
+		check("Tiere: am Spalt bleibt ein dunkler Riss in der Mauer", ei.spalt_bild != null and ei.spalt_bild.visible)
+		stufen.clear()
+		var weit := mitte - Vector3(12, 0, 0)
+		for i in 400:
+			ei.tick(0.05, weit)
+			stufen[ei.zustand] = true
+			if ei.zustand == "ruht":
+				break
+		check("Tiere: sie lugt hervor und kommt wieder heraus (%s)" % ", ".join(stufen.keys()), stufen.has("lugt") and stufen.has("kommt") and ei.zustand == "ruht" and ei.sichtbar)
+	else:
+		check("Tiere: eine Eidechse oder Maus und ein Platz an einer Mauer für die Prüfung", false)
+	# Käfer graben sich ein und kommen wieder
+	var kf: Tier = null
+	for e in LB.tiere:
+		if e.art == "skarabaeus" or e.art == "schwarzkaefer":
+			kf = e
+			break
+	if kf:
+		var kp: Vector3 = kf.n.global_position
+		var stufen := {}
+		for i in 80:
+			kf.tick(0.05, kp + Vector3(0.6, 0, 0))
+			stufen[kf.zustand] = true
+		check("Tiere: der Käfer gräbt sich ein (%s)" % ", ".join(stufen.keys()), stufen.has("graebt") and kf.zustand == "eingegraben" and not kf.sichtbar)
+		for i in 400:
+			kf.tick(0.05, kp + Vector3(20, 0, 0))
+			if kf.zustand in ["haelt", "schiebt"]:
+				break
+		check("Tiere: und wühlt sich wieder heraus (%s)" % kf.zustand, kf.zustand in ["haelt", "schiebt"] and kf.sichtbar and is_zero_approx(kf.mi.position.y))
+	# Tier eines Auftrags: trottet heim, schrumpft nicht
+	var start: Vector3 = G.start_pos
+	var schaf := Tier.neu(G, "schaf", start + Vector3(0.5, 0, 0.5))
+	schaf.fest = true
+	var gr := schaf.n.scale.x
+	var ziel := Vector3.INF
+	for r in [8.0, 6.0, 10.0, 5.0]:
+		for i in 12:
+			var q: Vector3 = start + Vector3(cos(TAU * i / 12.0), 0, sin(TAU * i / 12.0)) * r
+			if not G.astar.is_point_solid(G._sub(q)) and not G.find_path(start, q).is_empty():
+				ziel = q
+				break
+		if ziel != Vector3.INF:
+			break
+	if ziel != Vector3.INF:
+		schaf.heimkehr(ziel)
+		for i in 300:
+			schaf.tick(0.05, start + Vector3(30, 0, 30))
+			if schaf.zustand != "heim":
+				break
+		check("Tiere: das gefundene Schaf trottet zum Hirten und bleibt sichtbar (%.1f m vor dem Ziel)" % schaf.n.global_position.distance_to(ziel), schaf.n.global_position.distance_to(ziel) < 2.6 and is_equal_approx(schaf.n.scale.x, gr) and schaf.sichtbar)
+	schaf.entfernen()

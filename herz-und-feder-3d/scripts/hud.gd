@@ -340,7 +340,7 @@ var q_bilder := {}
 
 func _quest_bild(id: String) -> Texture2D:
 	if not q_bilder.has(id):
-		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">%s</svg>' % String(Q_ZEICHEN.get(id, Q_ZEICHEN.relikt)).replace("§", 'stroke="#5a3a12" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"')
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">%s</svg>' % String(Q_ZEICHEN.get(id, Fundstuecke.ZEICHEN.get(id, Q_ZEICHEN.relikt))).replace("§", 'stroke="#5a3a12" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"')
 		var img := Image.new()
 		img.load_svg_from_string(svg, 1.0)
 		q_bilder[id] = ImageTexture.create_from_image(img)

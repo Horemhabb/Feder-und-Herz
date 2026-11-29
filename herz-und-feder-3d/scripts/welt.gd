@@ -364,6 +364,13 @@ func _obstacles() -> void:
 				var lying := randf() < 0.4
 				Deko.stumpf(g, pos, randf_range(0.9, 2.6) if not lying else randf_range(1.2, 1.8), lying)
 			"needle", "star":
+				# im Freiland und auf den Feldern wachsen hier Bäume und Sträucher (4.4); Glas nur in den Glasstunden
+				if o.kind == "needle" and not k.kind in ["glass", "vault"]:
+					Pflanzen.gehoelz(g, pos, r)
+					var stamm: StaticBody3D = g._box(pos, Vector3(0.6, 1.6, 0.6) if r > 0.85 else Vector3(r, 1.0, r))
+					stamm.collision_layer = LOW_LAYER
+					g.mark_solid(pos, Vector3(r * 1.2, 1.6, r * 1.2))
+					continue
 				_needle(pos, r, Color(0.56, 0.89, 0.88) if o.kind == "needle" else Color(0.75, 0.6, 1.0))
 			"tomb":
 				Deko.sarkophag(g, pos, randf() * TAU)
@@ -412,30 +419,39 @@ func _deko() -> void:
 					g.astar.set_point_solid(g._sub(pos + Vector3(dx * C, 0, dy * C)), true)
 
 func _needle(pos: Vector3, r: float, col: Color) -> void:
-	# Glasnadel aus dem Sand: schräg, kühl leuchtend, ohne eigenes Licht
+	# Glasdruse aus dem Sand (4.4): mehrere sechskantige Nadeln aus einem Fuß, schräg und verschieden lang, statt eines
+	# einzelnen Kegels. Dunkles Wüstenglas, das nur an den Kanten schimmert, ohne eigenes Licht.
+	var v := randi() % 4
+	var key := "druse_%d_%s" % [v, col.to_html()]
+	if not Deko.cache.has(key):
+		var rs := RandomNumberGenerator.new()
+		rs.seed = 300 + v
+		var gs := Gestalt.new()
+		for i in rs.randi_range(4, 7):
+			var w := rs.randf() * TAU
+			var kipp := rs.randf_range(0.05, 0.6) if i > 0 else rs.randf_range(0.0, 0.15)
+			var dir := (Vector3(cos(w) * sin(kipp), cos(kipp), sin(w) * sin(kipp))).normalized()
+			var l := rs.randf_range(1.0, 2.0) if i > 0 else rs.randf_range(2.2, 3.0)
+			var dicke := rs.randf_range(0.1, 0.17) * (1.4 if i == 0 else 1.0)
+			var fuss := Vector3(cos(w), 0, sin(w)) * rs.randf_range(0.0, 0.25) - Vector3(0, 0.15, 0)
+			gs.ringe([fuss, fuss + dir * l * 0.82, fuss + dir * l], [Vector2(dicke, dicke), Vector2(dicke * 0.92, dicke * 0.92), Vector2(0.004, 0.004)], 6, true)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(col.r * 0.2, col.g * 0.24, col.b * 0.26)
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 0.16
+		mat.metallic = 0.35
+		mat.roughness = 0.12
+		mat.rim_enabled = true
+		mat.rim = 0.6
+		mat.rim_tint = 0.4
+		Deko.cache[key] = gs.fertig(mat)
 	var m := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.04
-	cm.bottom_radius = clampf(r * 0.45, 0.2, 0.6)
-	cm.height = clampf(r * 4.0, 2.0, 4.5)
-	cm.radial_segments = 6
-	cm.rings = 1
-	m.mesh = cm
-	var mat := StandardMaterial3D.new()
-	# dunkles Wüstenglas, das nur an den Kanten schimmert (vorher leuchtete es türkis wie Plastik)
-	mat.albedo_color = Color(col.r * 0.2, col.g * 0.24, col.b * 0.26)
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = 0.16
-	mat.metallic = 0.35
-	mat.roughness = 0.12
-	mat.rim_enabled = true
-	mat.rim = 0.6
-	mat.rim_tint = 0.4
-	m.material_override = mat
+	m.mesh = Deko.cache[key]
 	g.add_child(m)
-	m.global_position = pos + Vector3(0, cm.height * 0.45, 0)
-	m.rotation = Vector3(randf_range(-0.25, 0.25), randf() * TAU, randf_range(-0.25, 0.25))
+	m.global_position = pos
+	m.rotation.y = randf() * TAU
+	m.scale = Vector3.ONE * clampf(r * 1.2, 0.8, 1.5)
 
 func _column(pos: Vector3, r: float) -> void:
 	var col := MeshInstance3D.new()
