@@ -244,7 +244,7 @@ func hueter_foto(G: Node, h: int) -> void:
 	G.cam_pos = wo
 	ruhig(G)
 	await wait(0.5)
-	G.boss.hit(99999.0, G.hero.global_position)
+	G.boss.hit(1.0e9, G.hero.global_position)   # über 1e8: Schilde und Kartuschen der Hüter (kampf.schaden) lassen es durch
 	# warten, bis die Pforte steht und der Torblick der Kamera vorbei ist (gate_cine_t läuft ab)
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 25000 and (G.gate == null or G.gate_cine_t > 0.0):
