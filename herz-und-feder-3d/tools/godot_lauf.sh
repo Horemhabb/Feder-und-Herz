@@ -18,12 +18,13 @@ if [ "$1" = "--bild" ]; then BILD=1; shift; fi
 PLAETZE="${GODOT_PLAETZE:-2}"
 while true; do
 	for i in $(seq 1 "$PLAETZE"); do
-		exec 9>"/tmp/godot_lauf_$i.sperre"
+		exec 9>"/tmp/godot_platz_$i.sperre"
 		if flock -n 9; then
 			if [ "$BILD" = 1 ]; then
-				xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --resolution 1280x720 "$@"
+				# 9>&-: der Bildschirm-Dienst (Xvfb) darf die Sperre nicht erben, sonst hält ein verwaister Dienst den Platz besetzt
+				xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --resolution 1280x720 "$@" 9>&-
 			else
-				"$GODOT" "$@"
+				"$GODOT" "$@" 9>&-
 			fi
 			exit $?
 		fi
