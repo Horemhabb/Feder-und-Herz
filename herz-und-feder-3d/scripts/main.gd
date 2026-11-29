@@ -37,6 +37,7 @@ var gate_ask := true
 var shake := 0.0
 var shot_gap := 0.0
 var kills := 0
+var einf: Einfuehrung         # Hinweise für Neulinge
 var loot: Array = []          # Beute am Boden
 var chests: Array = []        # {"n", "lid", "tier", "open", "label"}
 var breakables: Array = []    # Fässer und Kisten: {"n", "body", "sub"}
@@ -168,6 +169,9 @@ func _ready() -> void:
 	klang = Klang.new()
 	klang.game = self
 	add_child(klang)
+	einf = Einfuehrung.new()   # Hinweise der ersten Minuten (einfuehrung.gd)
+	einf.game = self
+	add_child(einf)
 	sfx.music("mus_titel")
 	get_tree().paused = true
 	if "--autotest" in OS.get_cmdline_user_args():
@@ -1510,6 +1514,8 @@ func _loot_tick(delta: float) -> void:
 		if b.kind != "item" and dist < Spiel.S.pick and dist > 0.01:
 			b.global_position += d / dist * minf(dist, 16.8 * delta)
 		if dist < 1.36 and not hero.dead and _take(b):
+			if b.kind == "item":
+				einf.ereignis("beute")
 			loot.remove_at(i)
 			b.queue_free()
 
