@@ -842,7 +842,10 @@ func _saeulengang(r: Dictionary, einzug: float) -> void:
 				var c := Vector2i(wa, wand_q) if laengs else Vector2i(wand_q, wa)
 				if not wall(c.x, c.y):
 					offen = true
-			if not offen:
+			# in schmalen Räumen rückten die Säulen dem Hüter zu nah: Die Arena um die Mitte bleibt frei
+			var zentrum := Vector2(r.x + r.w / 2.0, r.y + r.h / 2.0)
+			var pp := Vector2(a, q) if laengs else Vector2(q, a)
+			if not offen and pp.distance_to(zentrum) >= 3.0:
 				_add_obst(Vector2(a, q) if laengs else Vector2(q, a), 0.3, "d", 9)
 
 # Plätze an den Wänden eines Hauses: {c (Zelle), n (Richtung zur Wand; zwei Anteile in Ecken)}

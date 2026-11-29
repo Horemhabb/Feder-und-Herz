@@ -1182,18 +1182,31 @@ func lauf_zu(G: Node, h: Hero, ziel: Vector3, zeit: float, mit_weg: bool) -> boo
 	while t < zeit:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
+		if G.hud.overlay != null:
+			G.hud._close()   # eine Truhe am Weg öffnet ihr Fenster: zu und weiter
+			get_tree().paused = false
 		var p := h.global_position
 		if Vector2(ziel.x - p.x, ziel.z - p.z).length() < 0.8:
-			h.want_dir = Vector3.ZERO
+			stick(Vector3.ZERO)
 			return true
 		while weg.size() > 0 and Vector2(weg[0].x - p.x, weg[0].z - p.z).length() < 0.6:
 			weg.remove_at(0)
 		var z: Vector3 = weg[0] if weg.size() > 0 else ziel
 		var d := z - p
 		d.y = 0
-		h.want_dir = d.normalized()
-	h.want_dir = Vector3.ZERO
+		stick(d.normalized())
+	stick(Vector3.ZERO)
 	return false
+
+# linker Stick in Weltrichtung (main.gd dreht ihn zur Kamera: x nach (1, 0, -1), y nach (1, 0, 1))
+func stick(d: Vector3) -> void:
+	var v := Vector2(d.dot(Vector3(1, 0, -1).normalized()), d.dot(Vector3(1, 0, 1).normalized()))
+	for a in 2:
+		var e := InputEventJoypadMotion.new()
+		e.device = 0
+		e.axis = JOY_AXIS_LEFT_X if a == 0 else JOY_AXIS_LEFT_Y
+		e.axis_value = v.x if a == 0 else v.y
+		Input.parse_input_event(e)
 
 func pruef_baukunst(G: Node) -> void:
 	var k: Karte = G.karte
@@ -1218,6 +1231,9 @@ func pruef_baukunst(G: Node) -> void:
 			f.process_mode = Node.PROCESS_MODE_DISABLED
 	var h: Hero = G.hero
 	h.inv = 9999.0
+	if G.hud.overlay != null:
+		G.hud._close()
+	get_tree().paused = false
 	var wege := 0
 	var gelaufen := 0
 	var schraeg := 0
@@ -1228,6 +1244,10 @@ func pruef_baukunst(G: Node) -> void:
 		var aussen := Vector3((td.p.x - innen.x * 2.0) * C, 0, (td.p.y - innen.y * 2.0) * C)
 		var drin := Vector3((td.p.x + innen.x * 1.6) * C, 0, (td.p.y + innen.y * 1.6) * C)
 		var mitte := Vector3((b.x + b.w / 2.0) * C, 0, (b.y + b.h / 2.0) * C)
+		if G.hud.overlay != null:
+			G.hud._close()   # ein Fenster (Fund, Ort) hielte das Spiel an
+		get_tree().paused = false
+		h.hp = h.max_hp
 		var w1: PackedVector3Array = G.find_path(aussen, drin)
 		var w2: PackedVector3Array = G.find_path(aussen, mitte)
 		if not w1.is_empty() and not w2.is_empty():
@@ -1240,7 +1260,7 @@ func pruef_baukunst(G: Node) -> void:
 		if await lauf_zu(G, h, drin, 6.0, true):
 			gelaufen += 1
 		else:
-			fehl.append("%s bei %d,%d: Figur steckt bei %s" % [b.art, b.x, b.y, h.global_position])
+			fehl.append("%s bei %d,%d: Figur steckt bei %s (Ziel %s, Pause %s, Fenster %s, tot %s, busy %.1f)" % [b.art, b.x, b.y, h.global_position, drin, get_tree().paused, G.hud.overlay != null, h.dead, h.busy])
 		# schräg von der Seite auf die Tür zu, ohne Wegsuche (Maus, Stick, Finger)
 		var quer := Vector3(innen.y, 0, -innen.x) * 2.2
 		h.global_position = aussen + quer
