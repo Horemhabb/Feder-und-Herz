@@ -77,6 +77,7 @@ func _ready() -> void:
 		l.modulate = col
 		l.pixel_size = 0.0055
 		l.position.y = size * 1.35 + 0.2
+		Zierwelt.vorn(l)
 		add_child(l)
 	if light:
 		var o := OmniLight3D.new()

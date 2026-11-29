@@ -658,6 +658,7 @@ func _chest(pos: Vector3, tier: int) -> void:
 	l.pixel_size = 0.0055
 	l.position = pos + Vector3(0, 1.8, 0)
 	l.visible = false
+	Zierwelt.vorn(l)
 	add_child(l)
 	if tier == 2:
 		var o := OmniLight3D.new()

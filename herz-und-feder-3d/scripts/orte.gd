@@ -132,6 +132,7 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 	l.modulate = col
 	l.pixel_size = 0.0055
 	l.visible = false
+	Zierwelt.vorn(l)
 	game.add_child(l)
 	l.global_position = pos + Vector3(0, 3.0 if kind == "figur" or kind == "schrein" or kind == "helfer" or kind == "werkstatt" else (1.7 if kind == "such" else 2.3), 0)
 	s["label"] = l
@@ -154,6 +155,7 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 		l2.modulate = Color(0.93, 0.89, 0.8)
 		l2.pixel_size = 0.0055
 		l2.visible = false
+		Zierwelt.vorn(l2)
 		game.add_child(l2)
 		l2.global_position = l.global_position - Vector3(0, 0.3, 0)
 		s["label2"] = l2
@@ -442,6 +444,7 @@ func namenlos(pos: Vector3, stueck_pos: Vector3, pack: int) -> void:
 	lab.modulate = Color(0.7, 0.92, 0.9)
 	lab.pixel_size = 0.0055
 	lab.visible = false
+	Zierwelt.vorn(lab)
 	game.add_child(lab)
 	lab.global_position = pos + Vector3(0, 3.1, 0)
 	game.stimmung.append(Stimmung.nebel(game, pos, 7.0, Color(0.55, 0.8, 0.85), 0.3, 0.25))
