@@ -238,6 +238,10 @@ func _ready() -> void:
 			var nf: Node = load("res://scripts/naturfotos.gd").new()   # Nahaufnahmen von Natur und Requisiten (4.4)
 			nf.name = "Naturfotos"
 			get_tree().root.add_child.call_deferred(nf)
+		if " ".join(OS.get_cmdline_user_args()).contains("--wirkfotos=") and not get_tree().root.has_node("Wirkfotos"):
+			var wf: Node = load("res://scripts/wirkfotos.gd").new()   # Nahaufnahmen der Kampfwirkungen (4.4)
+			wf.name = "Wirkfotos"
+			get_tree().root.add_child.call_deferred(wf)
 
 # Erzählerstimme (3.0): Es gibt vier Aufnahmen, und sie klangen in jeder Stunde gleich. Jede spielt jetzt nur noch
 # ein einziges Mal je Figur; danach erzählt allein der Text, der in jeder Stunde ein anderer ist.
@@ -938,31 +942,18 @@ func hero_beam(h: Hero, mult := 1.25) -> void:
 	var res := get_world_3d().direct_space_state.intersect_ray(q)
 	if not res.is_empty():
 		length = (res.position - from).length()
-	var n := 0
+	var getroffen: Array = []
 	for f in live_foes():
 		var rel: Vector3 = f.global_position - h.global_position
 		rel.y = 0
 		var along := rel.dot(dir)
 		if along > 0.0 and along < length and (rel - dir * along).length() < 0.9 + f.radius:
 			h.deal(f, mult, 3.0)
-			n += 1
-	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.28, 0.28, length)
-	m.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.93, 0.66, 0.95)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.material_override = mat
-	add_child(m)
-	m.global_position = from + dir * length / 2
-	m.rotation.y = h.face
-	var tw := create_tween()
-	tw.tween_property(m, "scale", Vector3(0.05, 0.05, 1), 0.22)
-	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.22)
-	tw.tween_callback(m.queue_free)
-	if n > 0:
+			getroffen.append(f)
+	# 4.4: ein lebender Sonnenstrahl mit Glut, Funken und Licht (wirkung.gd); was er überstreicht, zerspringt
+	Wirkung.strahl(self, h, from, dir, length, not res.is_empty(), getroffen)
+	Wirkung.zerschlage_linie(self, h.global_position, h.global_position + dir * length, 0.0)
+	if not getroffen.is_empty():
 		shake = maxf(shake, 0.2)
 
 # ---------------------------------------------------------------- Fähigkeiten der Klassen (04-combat.js › cast)
@@ -1042,12 +1033,14 @@ func hero_chain(h: Hero, at: Vector3, mult: float) -> void:
 				first = f
 	if first == null:
 		_bolt_line(h.global_position + Vector3(0, 1.5, 0), _spot_ahead(h, 8.0) + Vector3(0, 1.0, 0))
+		Wirkung.zerschlage_linie(self, h.global_position, _spot_ahead(h, 8.0))
 		return
 	var hit := []
 	var cur: Foe = first
 	var from := h.global_position + Vector3(0, 1.5, 0)
 	for i in 6:
 		_bolt_line(from, cur.global_position + Vector3(0, 1.2, 0))
+		Wirkung.zerschlage_linie(self, from, cur.global_position)   # 4.4: der Blitz zerschlägt, was dazwischen steht
 		# Sternmagie: am Getroffenen zuckt ein violetter Blitz (Effektbild, zierwelt.gd)
 		Zierwelt.stoss(self, "blitz", cur.global_position + Vector3(0, 1.2, 0), 2 if low_gfx else 3, 1.6, Color(1.0, 0.9, 1.0), 0.3, 0.0, 0.3, 0.3)
 		h.deal(cur, mult, 1.2)
@@ -1099,11 +1092,10 @@ func spawn_shot(h: Hero, dir: Vector3, o: Dictionary) -> void:
 	if col.a < 1.0:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var r: float = o.get("r", 0.2)
+	var pfeil_n: Node3D = null   # 4.4: echte Pfeile mit Schweif (wirkung.gd)
 	match o.get("kind", "orb"):
 		"arrow":
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.07, 0.07, 0.9)
-			m.mesh = bm
+			pfeil_n = Wirkung.pfeil(o.get("art", "pfeil"))
 		"wave":
 			var bm := BoxMesh.new()
 			bm.size = Vector3(r * 2.6, 0.5, 0.35)
@@ -1116,12 +1108,20 @@ func spawn_shot(h: Hero, dir: Vector3, o: Dictionary) -> void:
 			sm.rings = 5
 			m.mesh = sm
 	m.material_override = mat
-	add_child(m)
 	var d := Vector3(dir.x, 0, dir.z).normalized()
-	m.global_position = h.global_position + Vector3(0, 1.3, 0) + d * 0.6
-	m.look_at(m.global_position + d, Vector3.UP)
-	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-	shots.append({"n": m, "v": d * float(o.get("speed", 20.0)), "life": float(o.get("life", 0.6)), "r": r, "mult": float(o.get("mult", 1.0)),
+	if pfeil_n:
+		m.free()
+		m = null
+		add_child(pfeil_n)
+		pfeil_n.global_position = Wirkung.waffenpunkt(h, d)
+		Wirkung.abschuss(self, h, pfeil_n.global_position, d, o.get("art", "") == "durchschuss")
+	else:
+		add_child(m)
+		m.global_position = h.global_position + Vector3(0, 1.3, 0) + d * 0.6
+	var sn: Node3D = pfeil_n if pfeil_n else m
+	sn.look_at(sn.global_position + d, Vector3.UP)
+	sn.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	shots.append({"n": sn, "pfeil": pfeil_n != null, "v": d * float(o.get("speed", 20.0)), "life": float(o.get("life", 0.6)), "r": r, "mult": float(o.get("mult", 1.0)),
 		"pierce": int(o.get("pierce", 0)), "push": float(o.get("push", 3.6)), "gen": float(o.get("gen", 0.0)), "stun": float(o.get("stun", 0.0)), "hit": []})
 
 func _shots_tick(delta: float) -> void:
@@ -1131,7 +1131,14 @@ func _shots_tick(delta: float) -> void:
 		var n: Node3D = b.n
 		var p0 := n.global_position
 		n.global_position += b.v * delta
-		var gone: bool = b.life <= 0.0 or not sees(p0 - Vector3(0, 1.2, 0), n.global_position - Vector3(0, 1.2, 0))
+		var an_mauer: bool = not sees(p0 - Vector3(0, 1.2, 0), n.global_position - Vector3(0, 1.2, 0))
+		var gone: bool = b.life <= 0.0 or an_mauer
+		# 4.4: Geschosse zerschlagen Krüge und Kisten, über die sie fliegen; ein einfacher Pfeil bleibt dabei hängen
+		var zerbrechlich := breakables.size()
+		Wirkung.zerschlage_linie(self, p0, n.global_position, maxf(0.0, b.r - 0.2))
+		if breakables.size() < zerbrechlich and b.pierce == 0:
+			gone = true
+			b.hit.append(null)
 		if not gone:
 			for f in live_foes():
 				if b.hit.has(f):
@@ -1141,12 +1148,19 @@ func _shots_tick(delta: float) -> void:
 				if d.length() < f.radius + b.r + 0.2:
 					hero.deal(f, b.mult, b.push, b.stun, b.gen if b.hit.is_empty() else 0.0)
 					b.hit.append(f)
+					if b.get("pfeil", false) and b.pierce >= 0:
+						Wirkung.stecken(self, n, f)   # der Pfeil steckt eine Weile im Getroffenen
 					spark(n.global_position, Color(1.0, 0.9, 0.7))
 					sfx.treffer(n.global_position, 0.1, -3.0)
 					if b.pierce >= 0 and b.hit.size() > b.pierce:
 						gone = true
 						break
 		if gone:
+			if b.get("pfeil", false) and b.hit.is_empty():
+				if an_mauer:
+					Wirkung.stecken(self, n, null, 0.25)
+				else:
+					Wirkung.pfeil_faellt(self, n, b.v)
 			n.queue_free()
 			shots.remove_at(i)
 
@@ -1189,10 +1203,12 @@ func _zones_tick(delta: float) -> void:
 					hero.deal(f, z.mult, 0.3, 0.0, 0.0, false)
 		if z.next <= 0.0:
 			z.next = z.every
+			smash_around(z.c, z.r - 1.0)   # 4.4: auch Flächen zerschlagen, was in ihnen steht
 			if z.slow <= 0.0:
-				for k in 4:
+				# Pfeilregen (4.4): echte Pfeile fallen vom Himmel und bleiben stecken (wirkung.gd)
+				for k in (2 if low_gfx else 4):
 					var a := randf() * TAU
-					spark(z.c + Vector3(sin(a), 0, cos(a)) * randf() * z.r + Vector3(0, 0.3, 0), z.col)
+					Wirkung.regenpfeil(self, z.c + Vector3(sin(a), 0, cos(a)) * sqrt(randf()) * z.r * 0.9)
 		if z.get("zeichen", false):
 			if z.t < 0.4:
 				z.n.material_override.set_shader_parameter("kraft", 0.85 * clampf(z.t / 0.4, 0.0, 1.0))
@@ -1398,6 +1414,7 @@ func drop(kind: String, at: Vector3, amount := 1, m := "", to := Vector3.INF) ->
 	b.kind = kind
 	b.amount = amount
 	b.mat = m
+	b.von = at   # 4.4: springt im Bogen von dort heraus (beute.gd)
 	add_child(b)
 	b.global_position = _spot(at) if to == Vector3.INF else to
 	loot.append(b)
@@ -1407,6 +1424,7 @@ func drop_item(at: Vector3, it: Dictionary, to := Vector3.INF) -> void:
 	var b := Beute.new()
 	b.kind = "item"
 	b.item = it
+	b.von = at
 	add_child(b)
 	b.global_position = _spot(at) if to == Vector3.INF else (to if walkable(at, to) else _spot(at))
 	loot.append(b)
@@ -1499,7 +1517,7 @@ func smash_around(c: Vector3, r: float) -> void:
 		br.body.queue_free()
 		astar.set_point_solid(br.sub, false)
 		sfx.play_at("scherben", br.pos, 0.15, -2.0)
-		spark(br.pos + Vector3(0, 0.8, 0), Color(0.7, 0.55, 0.35))
+		Wirkung.zerbrochen(self, br)   # 4.4: Staub, Splitter und bei Ton der Klang des Kruges
 		if randf() < 0.34:
 			drop("shard", br.pos, randi_range(1, 3) * _shard_mul())
 		if randf() < 0.12:

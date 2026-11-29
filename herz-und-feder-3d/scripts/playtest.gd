@@ -1180,6 +1180,7 @@ func run() -> void:
 	await pruef_baukunst(G3)
 	await pruef_oberflaeche_a()
 	await pruef_wirtschaft()
+	await pruef_kampfbild(G3)
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
@@ -1660,3 +1661,85 @@ func pruef_wirtschaft() -> void:
 	Spiel.taschen = 0
 	Spiel.calc()
 	await wait(0.2)
+# Kampfbild (4.4, Befunde C1 bis C6, wirkung.gd und beute.gd): Strahl, Pfeile, Seelenlicht, Krüge unter Beschuss, Beute
+func pruef_kampfbild(G: Node) -> void:
+	var h: Hero = G.hero
+	h.inv = 9999.0
+	var weg := Vector3(1, 0, 0)
+	for k in 16:
+		var r := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
+		if G.walkable(h.global_position, h.global_position + r * 10.0):
+			weg = r
+			break
+	h.face = atan2(weg.x, weg.z)
+	# Strahl des Re: ein Strahl, der gehalten derselbe bleibt und danach vergeht
+	var n0: int = Wirkung.gezaehlt.strahl
+	G.hero_beam(h, 0.0)
+	var s1 = h.get_meta("strahl") if h.has_meta("strahl") else null
+	await wait(0.15)
+	G.hero_beam(h, 0.0)
+	var s2 = h.get_meta("strahl") if h.has_meta("strahl") else null
+	check("Strahl des Re: ein lebender Strahl, gehalten bleibt er derselbe", Wirkung.gezaehlt.strahl == n0 + 2 and s1 != null and s1 == s2 and is_instance_valid(s1))
+	await wait(1.0)
+	check("Strahl des Re: nach dem Nachglühen ist er fort", not is_instance_valid(s1) and not h.has_meta("strahl"))
+	# Pfeile: Schaft, Spitze, Federn; ein Pfeil ins Leere bleibt im Boden stecken und vergeht
+	var schuesse: int = G.shots.size()
+	G.spawn_shot(h, weg, {"speed": 28.0, "r": 0.16, "life": 0.3, "mult": 0.0, "pierce": 0, "kind": "arrow"})
+	var pf: Node3D = G.shots[-1].n if G.shots.size() > schuesse else null
+	var mi: MeshInstance3D = pf.get_node_or_null("Pfeil") if pf else null
+	check("Pfeil: ein echter Pfeil (Schaft, Spitze, Federn) statt eines Leuchtbalkens", mi != null and mi.mesh.get_surface_count() == 3)
+	var st0: int = Wirkung.gezaehlt.steckt
+	await wait(0.7)
+	check("Pfeil: am Ende des Fluges steckt er im Boden (%d)" % Wirkung.steckende, Wirkung.gezaehlt.steckt > st0 and Wirkung.steckende > 0)
+	# Seelenlicht: wer fällt, gibt ein Licht frei, das zur Laterne fliegt und dort vergeht
+	var se0: int = Wirkung.gezaehlt.seele
+	var opfer: Foe = G._spawn("lance", h.global_position + weg * 3.0, 95, "", G.hdef)
+	await wait(0.2)
+	opfer.hit(1e9, h.global_position)
+	await wait(0.3)
+	check("Seelenlicht: der Gefallene gibt ein Licht frei (%d unterwegs)" % Wirkung.lichter, Wirkung.gezaehlt.seele == se0 + 1 and Wirkung.lichter >= 1)
+	await wait(2.4)
+	check("Seelenlicht: es ist bei der Laterne angekommen und fort; der gesteckte Pfeil auch", Wirkung.lichter == 0 and Wirkung.steckende == 0)
+	G.foes.erase(opfer)
+	opfer.queue_free()
+	# Krüge zerspringen auch unter Pfeilen
+	if not G.breakables.is_empty():
+		var br: Dictionary = G.breakables[0]
+		var wo := Vector3.INF
+		for k in 16:
+			var r := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
+			if G.walkable(br.pos + r * 1.3, br.pos + r * 5.0):
+				wo = br.pos + r * 5.0
+				break
+		if wo != Vector3.INF:
+			h.global_position = wo
+			var nb: int = G.breakables.size()
+			G.spawn_shot(h, (br.pos - wo).normalized(), {"speed": 28.0, "r": 0.16, "life": 0.6, "mult": 0.0, "pierce": 0, "kind": "arrow"})
+			await wait(0.5)
+			check("Krug: ein Pfeil zerschlägt ihn (%d → %d)" % [nb, G.breakables.size()], G.breakables.size() < nb)
+	# Beute: springt im Bogen heraus, landet, liegt klein; Isisblut ist eine Phiole; Schilder überdecken sich nicht
+	var wo2: Vector3 = h.global_position + weg * 4.0
+	for b in G.loot:
+		if is_instance_valid(b):
+			b.queue_free()
+	G.loot.clear()
+	var pick: float = Spiel.S.pick
+	Spiel.S.pick = 0.0
+	for rar in [1, 2, 3]:
+		G.drop_item(wo2 + weg, Spiel.new_item(Spiel.fall, rar), wo2)
+	var blut: Beute = G.drop("blood", wo2 + weg, 1, "", wo2 + Vector3(0.6, 0, 0))
+	await wait(0.2)
+	var it: Beute = G.loot[0]
+	var im_flug: bool = not it.gelandet and it.spr.scale.x > 1.2
+	await wait(1.2)
+	check("Beute: springt groß im Bogen heraus und liegt dann klein am Boden", im_flug and it.gelandet and absf(it.spr.scale.x - 1.0) < 0.05 and it.schild.visible)
+	check("Isisblut: eine Phiole mit Trank statt einer grellen Kugel", blut.gelandet and not (blut.spr is Sprite3D) and blut.spr.find_children("*", "MeshInstance3D", true, false).size() >= 1)
+	Beute.schilder_ordnen(get_tree())
+	var ziele := []
+	for b in G.loot:
+		if b.schild:
+			ziele.append(snappedf(b.schild_ziel, 1.0))
+	ziele.sort()
+	var getrennt: bool = ziele.size() == 3 and ziele[0] != ziele[1] and ziele[1] != ziele[2]
+	check("Beute: drei Schilder an einer Stelle rücken auseinander (%s)" % str(ziele), getrennt)
+	Spiel.S.pick = pick
