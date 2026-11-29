@@ -29,6 +29,7 @@ var f_fett: FontFile        # Almendra fett: Titel
 var papier: Array = []      # Papyrus-Flächen: was darauf steht, wird mit Tinte geschrieben
 var ink_dirty := false
 var dialog_opts: Array = [] # Antworten im Gesprächsfenster (Tasten 1 bis 9)
+var antwort_btns: Array = [] # dieselben Antworten als Knöpfe (Gamepad: Steuerkreuz wählt, A bestätigt)
 var herz_alt := 999.0
 var ann_queue: Array = []   # Ankündigungen, die noch anstehen
 var ann_box: Control
@@ -88,6 +89,7 @@ var tap_frame := -1        # Bild, in dem zuletzt ein Fähigkeitenknopf ausgelö
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	pad_aktionen()
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1336,6 +1338,7 @@ func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: 
 			v.add_child(_para(p, 17, PARCH))
 	_fussnoten(v, [title, sub] + paras, 2)
 	var cbs := []
+	antwort_btns = []
 	var i := 0
 	var liste := VBoxContainer.new()
 	liste.add_theme_constant_override("separation", 2)
@@ -1352,12 +1355,16 @@ func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: 
 			primary_btn = b
 			b.grab_focus()
 		else:
-			liste.add_child(_antwort(i, o[0], cb))
+			var ab := _antwort(i, o[0], cb)
+			antwort_btns.append(ab)
+			liste.add_child(ab)
 		cbs.append(cb)
 	if opts.size() > 1:
 		secondary = cbs[-1]
 	dialog_opts = cbs
 	_pass_all(v)
+	if pad_aktiv and not antwort_btns.is_empty():
+		antwort_btns[0].grab_focus()
 
 # eine Antwort im Gespräch: Zeile in Tinte, links eine goldene Marke mit der Taste (am Handy eine Raute); beim
 # Darüberfahren ein warmer Streifen und rote Schrift wie eine Rubrik
@@ -1376,7 +1383,7 @@ func _antwort(nr: int, text: String, cb: Callable) -> Button:
 		b.add_theme_stylebox_override(st, sb)
 	b.draw.connect(func():
 		var m := Vector2(24, b.size.y / 2.0)
-		var heiss := b.is_hovered() or b.button_pressed
+		var heiss := b.is_hovered() or b.button_pressed or b.has_focus()
 		if game.touch:
 			b.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -8), m + Vector2(8, 0), m + Vector2(0, 8), m + Vector2(-8, 0)]), Color("b8862e"))
 		else:
@@ -1389,6 +1396,8 @@ func _antwort(nr: int, text: String, cb: Callable) -> Button:
 			b.draw_string(f_fett, m + Vector2(-w / 2.0, 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("2a1606")))
 	b.mouse_entered.connect(b.queue_redraw)
 	b.mouse_exited.connect(b.queue_redraw)
+	b.focus_entered.connect(b.queue_redraw)
+	b.focus_exited.connect(b.queue_redraw)
 	b.pressed.connect(func():
 		game.sfx.play("ui")
 		var f := cb
@@ -1410,6 +1419,7 @@ func _close() -> void:
 	menu_open = false
 	menue = null
 	dialog_opts = []
+	antwort_btns = []
 
 	tree_open = false
 	if overlay:
@@ -1518,6 +1528,7 @@ func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papy
 	var sc := ScrollContainer.new()
 	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true   # Gamepad: der Fokus zieht das Blatt mit
 	overlay.add_child(sc)
 	var mc := MarginContainer.new()
 	mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1571,6 +1582,8 @@ func fenster_kopf(v: Control, titel: String, knopf_text := "", cb := Callable())
 			game.sfx.play("ui")
 			cb.call())
 		b.custom_minimum_size = Vector2(0, 44)
+		b.focus_mode = Control.FOCUS_ALL
+		b.set_meta("kopf", true)   # beim Öffnen fällt der Fokus zuerst auf Inhalt, nicht auf „Schließen“
 		top.add_child(b)
 	v.add_child(top)
 	v.add_child(Zier.leiste(0.0, "sonne", 22.0))
@@ -1808,16 +1821,72 @@ func leiste_skalieren() -> void:
 var baum_ui: Baum
 var blatt: PanelContainer   # das Blatt des offenen Fensters (Papyrus oder dunkle Tafel)
 
-# Gamepad in Fenstern (4.0): A bestätigt bzw. wählt die erste Antwort, X und Y die zweite und dritte, B schließt.
-# Im Baum wählt das Steuerkreuz links/rechts einen Knoten, A lernt ihn.
+# Gamepad in Fenstern (4.0, B8): Steuerkreuz und linker Stick bewegen den sichtbaren Fokus (Godots ui_*-Aktionen),
+# A bestätigt den Fokus, B schließt oder geht zurück. Ohne Fokus wählt A weiter wie bisher die erste Antwort bzw. den
+# Hauptknopf, X und Y die zweite und dritte Antwort. Im Baum wählt das Steuerkreuz links/rechts einen Knoten, A lernt ihn.
+var pad_aktiv := false   # zuletzt mit dem Gamepad bedient: nur dann nehmen Fenster beim Öffnen den Fokus (Maus und Touch bleiben, wie sie waren)
+
+# Bedienbare Elemente unter einem Knoten in Baumreihenfolge. Kopfknöpfe („Schließen“) nur, wenn sonst nichts da ist.
+func fokus_liste(wurzel: Node, mit_kopf := false) -> Array:
+	var out: Array = []
+	if wurzel != null and is_instance_valid(wurzel):
+		_fokus_sammeln(wurzel, out, mit_kopf)
+	return out
+
+func _fokus_sammeln(n: Node, out: Array, mit_kopf: bool) -> void:
+	for c in n.get_children():
+		if c is Control:
+			if not c.visible:
+				continue
+			if c.focus_mode == Control.FOCUS_ALL and not (c is BaseButton and c.disabled) and (mit_kopf or not c.has_meta("kopf")):
+				out.append(c)
+		_fokus_sammeln(c, out, mit_kopf)
+
+# Platz des Fokus unter wurzel in fokus_liste (-1: keiner dort)
+func fokus_index(wurzel: Node) -> int:
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo == null or wurzel == null or not is_instance_valid(wurzel):
+		return -1
+	return fokus_liste(wurzel).find(fo)
+
+# Fokus auf Platz i (zu groß: der letzte; -1: der erste). Gibt zurück, ob etwas den Fokus bekam.
+func fokus_setze(wurzel: Node, i := -1) -> bool:
+	var l := fokus_liste(wurzel)
+	if l.is_empty():
+		l = fokus_liste(wurzel, true)
+	if l.is_empty():
+		return false
+	(l[clampi(i, 0, l.size() - 1)] as Control).grab_focus()
+	return true
+
+func fokus_fehlt() -> bool:
+	var fo := get_viewport().gui_get_focus_owner()
+	return fo == null or overlay == null or not overlay.is_ancestor_of(fo)
+
+func _fokus_loesen() -> void:
+	if is_inside_tree():
+		get_viewport().gui_release_focus()
+
+# Godots ui_*-Aktionen kennen Steuerkreuz und Stick, aber nicht die A-Taste: A soll „bestätigen“ heißen (Knopf drücken, Regler fassen)
+static func pad_aktionen() -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = -1
+	e.button_index = JOY_BUTTON_A
+	if InputMap.has_action("ui_accept") and not InputMap.action_has_event("ui_accept", e):
+		InputMap.action_add_event("ui_accept", e)
+
 func _pad(ev: InputEventJoypadButton) -> bool:
 	var b := ev.button_index
+	var kreuz := b == JOY_BUTTON_DPAD_UP or b == JOY_BUTTON_DPAD_DOWN or b == JOY_BUTTON_DPAD_LEFT or b == JOY_BUTTON_DPAD_RIGHT
 	if menu_open:
 		if b == JOY_BUTTON_START or b == JOY_BUTTON_B:
 			if b == JOY_BUTTON_START or not menue.zurueck():
 				game.toggle_menu()
 			return true
-		return false
+		if kreuz and fokus_fehlt():
+			fokus_setze(overlay)
+			return true
+		return b == JOY_BUTTON_A and fokus_fehlt()   # mit Fokus bestätigt Godot selbst (ui_accept)
 	if tree_open and baum_ui:
 		match b:
 			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
@@ -1828,17 +1897,34 @@ func _pad(ev: InputEventJoypadButton) -> bool:
 				close_bag()
 		return true
 	if karte_open or bag_open:
-		if b == JOY_BUTTON_B or b == JOY_BUTTON_BACK or b == JOY_BUTTON_DPAD_DOWN:
+		# in Tasche und Werkstatt gehört das Steuerkreuz der Auswahl: geschlossen wird mit B oder Zurück
+		if b == JOY_BUTTON_B or b == JOY_BUTTON_BACK or (b == JOY_BUTTON_DPAD_DOWN and karte_open):
 			close_bag()
-		return true
+			return true
+		if bag_open and kreuz:
+			if fokus_fehlt():
+				fokus_setze(overlay)
+				return true
+			return false
+		return not (b == JOY_BUTTON_A and bag_open and not fokus_fehlt())
 	if overlay == null:
+		return false
+	var fo := get_viewport().gui_get_focus_owner()
+	if kreuz:
+		if fokus_fehlt():
+			fokus_setze(overlay)
+			return true
 		return false
 	if not dialog_opts.is_empty():
 		var i := {JOY_BUTTON_A: 0, JOY_BUTTON_X: 1, JOY_BUTTON_Y: 2}.get(b, -1) as int
+		if b == JOY_BUTTON_A and fo != null and antwort_btns.has(fo):
+			i = antwort_btns.find(fo)   # A nimmt die Antwort, auf der der Fokus liegt
 		if i >= 0 and i < dialog_opts.size():
 			game.sfx.play("ui")
 			press_option(i)
 		return true
+	if b == JOY_BUTTON_A and fo is BaseButton and fo != primary_btn and overlay.is_ancestor_of(fo) and not (fo as BaseButton).disabled:
+		return false   # ein anderer Knopf hat den Fokus (z. B. „Liegen lassen“, eine Klassenkarte): Godot drückt ihn
 	if b == JOY_BUTTON_A and primary.is_valid() and not (primary_btn and primary_btn.disabled):
 		game.sfx.play("ui")
 		press_primary()
@@ -1849,6 +1935,17 @@ func _pad(ev: InputEventJoypadButton) -> bool:
 	return true
 
 func _input(ev: InputEvent) -> void:
+	if (ev is InputEventJoypadButton and ev.pressed) or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.6):
+		pad_aktiv = true
+	elif ev is InputEventMouseButton or ev is InputEventScreenTouch:
+		pad_aktiv = false
+		if not ev.pressed:
+			_fokus_loesen.call_deferred()   # Maus und Finger zeigen keinen Fokusrand (erst nach dem Loslassen: sonst zählt der Klick nicht)
+	if ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.6 and overlay != null and not tree_open and not karte_open \
+			and (ev.axis == JOY_AXIS_LEFT_X or ev.axis == JOY_AXIS_LEFT_Y) and fokus_fehlt():
+		fokus_setze(overlay)   # der Stick ruft den Fokus, wenn das Fenster noch keinen hat
+		get_viewport().set_input_as_handled()
+		return
 	if ev is InputEventJoypadButton and ev.pressed:
 		if _pad(ev):
 			get_viewport().set_input_as_handled()
@@ -1943,7 +2040,7 @@ func _class_card(c: String) -> Control:
 	var C: Dictionary = Klassen.CLS[c]
 	var on := c == intro_cls
 	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL   # Gamepad: Steuerkreuz wählt die Klasse, A nimmt sie
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, 96 if game.touch else 232)
 	var sb: StyleBoxTexture = Zier.stil("platz", 8.0).duplicate()
@@ -1952,7 +2049,7 @@ func _class_card(c: String) -> Control:
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", hov)
 	b.add_theme_stylebox_override("pressed", hov)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("focus", Zier.fokus_rand(8, 2))
 	var box: BoxContainer = HBoxContainer.new() if game.touch else VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 9
@@ -2033,6 +2130,7 @@ func _hour_pick() -> Control:
 var _intro_anim := true   # das Titelblatt entfaltet sich nur beim ersten Zeigen, nicht bei jedem Klick darin
 
 func show_intro(force_new := false) -> void:
+	_close()
 	_intro_anim = true
 	intro_fall = Spiel.fall
 	intro_new = force_new or not Spiel.hat_stand
@@ -2041,7 +2139,10 @@ func show_intro(force_new := false) -> void:
 	intro_cls = Spiel.cls
 	_render_intro()
 
+var _intro_fk := -1   # Fokusplatz vor dem Neuzeichnen (Gamepad): die Wahl einer Klasse soll den Fokus nicht verschieben
+
 func _render_intro() -> void:
+	_intro_fk = fokus_index(overlay)
 	# Aushängeschild: dunkle Tafel auf dem Titelbild, oben der Schriftzug in getriebenem Gold unter der Flügelsonne
 	var v := _sheet(1.0, 820, true, "", "dunkel", "sonne", _intro_anim)
 	_intro_anim = false
@@ -2116,6 +2217,7 @@ func _intro_rest(v: VBoxContainer) -> void:
 		hc.add_theme_color_override("font_hover_color", Zier.GOLD_HELL)
 		hc.add_theme_color_override("font_pressed_color", PARCH)
 		hc.add_theme_color_override("font_hover_pressed_color", Zier.GOLD_HELL)
+		hc.add_theme_stylebox_override("focus", Zier.fokus_rand(6, 2))
 		hc.toggled.connect(func(on): intro_hc = on)
 		v.add_child(hc)
 	if chapter_note != "":
@@ -2155,4 +2257,7 @@ func _intro_rest(v: VBoxContainer) -> void:
 		werk.add_child(sk)
 		v.add_child(werk)
 	primary = go
-	primary_btn.grab_focus()
+	if _intro_fk >= 0 and pad_aktiv:
+		fokus_setze(overlay, _intro_fk)
+	else:
+		primary_btn.grab_focus()
