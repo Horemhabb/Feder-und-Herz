@@ -72,6 +72,10 @@ jobs:
           echo '# Von GitHub beim Bauen geschrieben.' > $PROJEKT/scripts/bau.gd
           echo "const TEXT := \"Bau $GITHUB_RUN_NUMBER vom $(TZ=Europe/Berlin date '+%d.%m. %H:%M') (${GITHUB_SHA::7})\"" >> $PROJEKT/scripts/bau.gd
           cat $PROJEKT/scripts/bau.gd
+          # die Ladeseite (web/huelle.html) ist eine eigene Webseite: dort dieselbe Fassung eintragen wie im Spiel
+          FASSUNG=$(grep -oP 'const FASSUNG := "\K[0-9.]+' $PROJEKT/scripts/spiel.gd)
+          sed -i -E "s/FASSUNG [0-9]+(\.[0-9]+)+/FASSUNG $FASSUNG/" $PROJEKT/web/huelle.html
+          grep -o "FASSUNG [0-9.]*" $PROJEKT/web/huelle.html
 
       - name: Web-Fassung exportieren
         run: |
