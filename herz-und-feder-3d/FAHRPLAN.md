@@ -7,7 +7,7 @@ Fassung 2 (23.11.) beruhte auf Berichten von Spieldirektor, Technikdirektor und 
 
 - **Engpass ist die Aufmerksamkeit des Auftraggebers** (bis 5 Stunden je Woche), nicht der Code. Darum: kleine Pull Requests, jeder mit einer Zeile „So probierst du es aus“.
 - **Nächstes Ziel (Etappe B, etwa 6 Wochen):** Akt 1 ist ein rundes Ganzes: Einführung, Entscheidungen mit Bild, sichtbarer Schluss. Erst dann spielen Fremde (Etappe C).
-- **Neu gelernt aus dem Durchspielen:** Der Spieltest prüft Regeln, aber kein Bild. Dass Namen hinter Säulen und hinter der Pforte verschwanden, konnte er nicht merken. Darum rücken die **Bildschirmfotos beim Bauen** nach vorn (B2).
+- **Neu gelernt aus dem Durchspielen:** Der Spieltest prüft Regeln, aber kein Bild. Dass Namen hinter Säulen und hinter der Pforte verschwanden, konnte er nicht merken; die Fotos des Baus zeigen keinen Moment nach dem Hüter. Darum rücken die **Bildschirmfotos** nach vorn (B2).
 - **Ziel in einem Jahr** bleibt: Stunden 1 bis 8 durchspielbar, Windows- und Webfassung. Akt 3 in dieser Zeit ist unwahrscheinlich.
 
 ## 2. Was seit Fassung 2 erledigt ist
@@ -29,7 +29,7 @@ In dieser Reihenfolge. Jede Zeile ist ein eigener Pull Request.
 | # | Was | Fertig, wenn | Auftraggeber |
 |---|---|---|---|
 | B1 | **Was dir beim Durchspielen sonst aufgefallen ist** (siehe Abschnitt 4): sammeln, nach Schwere ordnen, die drei schlimmsten beheben | du merkst sie beim zweiten Durchgang nicht mehr | 30 min erzählen |
-| B2 | **Bildschirmfotos beim Bauen**: den vorhandenen Fotolauf (`--fotos`, `scripts/fotos.gd`) in den Bau hängen und um ein Bild nach dem Hüter (mit Pforte und Beute) ergänzen; die Fotos hängen am Pull Request | du siehst Änderungen, ohne zu starten | – |
+| B2 | **Bildschirmfotos sichtbar machen**: Der Bau fotografiert schon alle zwölf Stunden (Job `fotos`, Artefakt „bildschirmfotos“), aber das Artefakt ist schwer zu finden und zeigt keinen Moment nach dem Hüter. Ergänzen: ein Bild nach dem Hüter (Pforte und Beute), und eine Übersicht direkt im Pull Request | du siehst Änderungen, ohne zu starten | – |
 | B3 | **Entscheidungen mit Bild** (Nacht 6): das Bild des Ausgangs im Entscheidungsfenster, die vier Bilder im Rückblick am Ende von Akt 1 | jede Wahl der Stunden 1 bis 4 hat ein Bild | Tafeln ansehen, 20 min |
 | B4 | **Einführung** in den ersten fünf Minuten, abschaltbar, mit den acht Bildern aus Nacht 6 (Laterne, Trank, Seelenkrug, Schrein, Feuer, Pforte, Champion, Truhe) | ein Neuling kommt ohne Erklärung durch Stunde 1 | einmal mit neuer Figur spielen |
 | B5 | **Schluss von Akt 1**: Rückblick mit Bildern, Abspann, ein klarer Punkt zum Aufhören („Akt 2 folgt“) | nach Stunde 4 fühlt es sich wie ein Ende an | 15 min |
