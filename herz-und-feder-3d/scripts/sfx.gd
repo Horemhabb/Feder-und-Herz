@@ -83,15 +83,33 @@ var zuletzt := {}
 # eigener Zufall für Tonhöhe, Variante und Kulisse: Klänge verändern so nie den Zufall des Spiels (Tests mit festem Seed)
 var rng := RandomNumberGenerator.new()
 
+# Audiobusse (B8): Musik, Geräusche und Stimmen laufen je über einen eigenen Bus, der in die Hauptleitung mündet.
+# Sie entstehen im Code (keine Layout-Datei); jeder Regler der Einstellungen stellt genau einen Bus.
+const BUS_MUSIK := "Musik"
+const BUS_GERAEUSCHE := "Geraeusche"
+const BUS_STIMMEN := "Stimmen"
+const BUS_REGLER := {"musik": "Musik", "gera": "Geraeusche", "stimme": "Stimmen"}
+
+static func buse_anlegen() -> void:
+	for n in [BUS_MUSIK, BUS_GERAEUSCHE, BUS_STIMMEN]:
+		if AudioServer.get_bus_index(n) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, n)
+			AudioServer.set_bus_send(i, "Master")
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	buse_anlegen()
 	einst_anwenden()
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
+		p.bus = BUS_GERAEUSCHE
 		add_child(p)
 		pool.append(p)
 	for i in POOL:
 		var p3 := AudioStreamPlayer3D.new()
+		p3.bus = BUS_GERAEUSCHE
 		p3.unit_size = 12.0
 		p3.max_db = 0.0
 		p3.max_distance = 45.0
@@ -101,6 +119,7 @@ func _ready() -> void:
 		add_child(p3)
 		pool3.append(p3)
 	voice = AudioStreamPlayer.new()
+	voice.bus = BUS_STIMMEN
 	add_child(voice)
 
 func _stream(key: String) -> AudioStream:
@@ -211,6 +230,7 @@ func loop(name: String) -> void:
 	if s is AudioStreamOggVorbis:
 		s.loop = true
 	var p := AudioStreamPlayer.new()
+	p.bus = BUS_GERAEUSCHE
 	p.stream = s
 	p.volume_db = VOL.get(name, -12.0)
 	add_child(p)
@@ -251,6 +271,7 @@ func loop_at(name: String, parent: Node3D) -> void:
 	if s is AudioStreamOggVorbis:
 		s.loop = true
 	var p := AudioStreamPlayer3D.new()
+	p.bus = BUS_GERAEUSCHE
 	p.stream = s
 	p.unit_size = 5.0
 	p.max_db = 0.0
@@ -333,6 +354,7 @@ func satz_setzen(name: String, fade := 3.0) -> void:
 		if s is AudioStreamOggVorbis:
 			s.loop = true
 		var p := AudioStreamPlayer.new()
+		p.bus = BUS_MUSIK
 		p.stream = s
 		p.volume_db = -80.0
 		add_child(p)
@@ -369,9 +391,10 @@ func _nachklang() -> void:
 		return
 	if nachklang == null:
 		nachklang = AudioStreamPlayer.new()
+		nachklang.bus = BUS_MUSIK
 		add_child(nachklang)
 	nachklang.stream = s
-	nachklang.volume_db = VOL.nachklang + MUS_TRIM + linear_to_db(maxf(0.001, float(Spiel.einst.musik)))
+	nachklang.volume_db = VOL.nachklang + MUS_TRIM
 	nachklang.play()
 
 # Ältere Schnittstelle: Musik nach Namen. "" blendet aus; mus_titel, mus_a1 … und mus_hueter wählen das Stück;
@@ -407,7 +430,6 @@ func schicht_spielt(k: String) -> bool:
 func _process(delta: float) -> void:
 	mus_duck = move_toward(mus_duck, MUS_DUCK if voice.playing else 0.0, delta * 18.0)
 	var basis: float = float(VOL.get(satz, -10.0)) + MUS_TRIM + mus_duck
-	var regler := float(Spiel.einst.musik)
 	# Runden zählen: springt der Grund an den Anfang, beginnt eine neue Runde
 	var g: Dictionary = schichten.get("grund", schichten.get("voll", {}))
 	var gpos := 0.0
@@ -433,18 +455,22 @@ func _process(delta: float) -> void:
 		elif e.g <= 0.0 and w <= 0.0 and p.playing and k != "grund" and k != "voll":
 			p.stop()
 		if p.playing:
-			p.volume_db = basis + linear_to_db(maxf(0.001, e.g * regler))
+			p.volume_db = basis + linear_to_db(maxf(0.001, e.g))
 	for e in ausklang.duplicate():
 		e.g = move_toward(e.g, 0.0, delta * e.r)
 		if e.g <= 0.0:
 			e.p.queue_free()
 			ausklang.erase(e)
 		else:
-			e.p.volume_db = e.v + MUS_TRIM + mus_duck + linear_to_db(maxf(0.001, e.g * regler))
+			e.p.volume_db = e.v + MUS_TRIM + mus_duck + linear_to_db(maxf(0.001, e.g))
 
-# Lautstärke aus den Einstellungen (Spielmenü): gesamt über den Hauptkanal, Musik zusätzlich für sich
+# Lautstärke aus den Einstellungen (Spielmenü): gesamt über den Hauptkanal, Musik, Geräusche und Stimmen je über ihren Bus
 func einst_anwenden() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, float(Spiel.einst.laut))))
+	for k in BUS_REGLER:
+		var i := AudioServer.get_bus_index(BUS_REGLER[k])
+		if i >= 0:
+			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.001, float(Spiel.einst.get(k, 1.0)))))
 
 func set_muted(m: bool) -> void:
 	muted = m

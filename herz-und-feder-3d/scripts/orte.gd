@@ -909,7 +909,7 @@ func _relic(s: Dictionary, w: Array) -> void:
 			_weaken_boss("%s wird es spüren." % game.boss.K.name)
 		elif w[3] == "xp" and Spiel.xp_gain(Daten.xp_need(Spiel.lvl) * 0.6):
 			game._level_up()
-	game.hud.show_dialog("ENTSCHIEDEN", G.relikt, "", [w[1], lohn, herz], [["Weiter", weiter]], G.get("fund_bild", ""))
+	game.hud.show_dialog("ENTSCHIEDEN", G.relikt, "", [w[1], lohn, herz], [["Weiter", weiter]], G.get("fund_bild", ""), "", [Geschichte.wahl_bild(Stunden.hour_of(Spiel.fall))])
 	if not npc.is_empty():
 		npc.vis.mark.visible = true
 

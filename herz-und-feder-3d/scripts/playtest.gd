@@ -181,6 +181,16 @@ func geschichte() -> void:
 			v.free()
 	var rb := Geschichte.akt1_rueckblick()
 	check("Ende des ersten Aktes: Rückblick auf alle vier Entscheidungen und Nebets Krug", rb.size() == 2 and "Ruder liegt" in rb[1] and "gegessen" in rb[1] and "weiß wieder" in rb[1] and "zwei Herzen" in rb[1] and "Nebets Krug" in rb[1])
+	# Bilder der Entscheidungen: Namensform stimmt, ohne Datei oder ohne Wahl kommt ""
+	var wb_ok: bool = Geschichte.wahl_bild_pfad(3, "isfet") == "res://ui/szenen/wahl_03_isfet.webp" and Geschichte.wahl_bild_pfad(12, "maat") == "res://ui/szenen/wahl_12_maat.webp"
+	Spiel.wahl = {}
+	wb_ok = wb_ok and Geschichte.wahl_bild(1) == "" and Geschichte.akt1_bilder().is_empty()
+	Spiel.wahl = {"1": "maat", "2": "isfet"}
+	for st in [1, 2, 7]:
+		var wp: String = Geschichte.wahl_bild(st)
+		wb_ok = wb_ok and (wp == "" or (wp == Geschichte.wahl_bild_pfad(st, Geschichte.gewaehlt(st)) and ResourceLoader.exists(wp)))
+	wb_ok = wb_ok and Geschichte.wahl_bild(7) == ""
+	check("Bilder der Entscheidungen: Namensform wahl_NN_maat/isfet, ohne Wahl oder ohne Datei bleibt es leer", wb_ok)
 	Spiel.max_fall = 3
 	Spiel.wahl = {}
 	var vor := Geschichte.ba_wer(3)
@@ -270,6 +280,109 @@ func zwischensequenzen() -> void:
 	await wait(1.0)
 	check("Gamepad: B überspringt die Sequenz", not Szene.laeuft() and not get_tree().paused)
 
+# Einführung (B4): Hinweise erscheinen im passenden Moment, verschwinden nach dem Erfüllen, abgeschaltet erscheint nichts
+func einfuehrung() -> void:
+	var G := g()
+	var E: Einfuehrung = G.einf
+	var h: Hero = G.hero
+	var pos0 := h.global_position
+	check("Einführung: angelegt und eingeschaltet", E != null and Einfuehrung.an() and E.panel != null)
+	var alle := func(bis: String):
+		for id in Einfuehrung.REIHE:
+			if id == bis:
+				Spiel.wissen.erase("ef_" + id)
+			else:
+				Spiel.wissen["ef_" + id] = 1
+		E._verbergen()
+		E.pause_t = 0.0
+	# 1. Laufen: erscheint, ist weg, sobald die Figur ein Stück gelaufen ist
+	alle.call("laufen")
+	E.start_pos = Vector3.INF
+	E.tick(0.1)
+	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
+	await wait(0.6)
+	shot("einfuehrung")
+	h.global_position = pos0 + Vector3(6, 0, 0)
+	E.tick(0.1)
+	check("Einführung: nach dem Laufen verschwindet er und gilt für diese Figur als gesagt", E.aktuell == "" and E.fertig("laufen") and Spiel.gesehen("ef_laufen"))
+	h.global_position = pos0
+	E.tick(0.1)
+	check("Einführung: nicht alle auf einmal (nach einem erfüllten Hinweis kurz Ruhe)", E.aktuell == "")
+	# Geräte: Gamepad-Zeichen und Berührung
+	var d_pad: bool = G.pad
+	var d_touch: bool = G.touch
+	G.pad = true
+	var t_pad: String = E._def("laufen").text
+	G.pad = false
+	G.touch = true
+	var t_touch: String = E._def("laufen").text
+	var t_trank: String = E._def("trank").text
+	G.touch = false
+	G.pad = true
+	var t_trank_pad: String = E._def("trank").text
+	G.pad = d_pad
+	G.touch = d_touch
+	check("Einführung: Gamepad nennt den Stick, Handy die Berührung, Rotbier mit Q, LT oder Symbol",
+		"Stick" in t_pad and "Finger" in t_touch and "antippen" in t_trank and "LT" in t_trank_pad and "Taste Q" in E._def("trank").text)
+	# 2. Rotbier: erscheint bei wenig Leben, endet mit dem Trinken
+	alle.call("trank")
+	var hp0: float = h.hp
+	var pots0: int = Spiel.pots
+	h.hp = h.max_hp * 0.3
+	Spiel.pots = maxi(pots0, 1)
+	E.pots_zuletzt = Spiel.pots
+	E.tick(0.1)
+	check("Einführung: Rotbier-Hinweis bei wenig Leben", E.aktuell == "trank" and "Q" in E.l_text.text)
+	Spiel.pots -= 1
+	E.tick(0.1)
+	check("Einführung: nach dem Trinken ist der Rotbier-Hinweis weg", E.aktuell == "" and E.fertig("trank"))
+	h.hp = hp0
+	Spiel.pots = pots0
+	# 3. Beute und Tasche: die Tasche folgt erst auf die erste Beute und endet mit dem Öffnen
+	alle.call("tasche")
+	Spiel.wissen.erase("ef_beute")
+	E.tick(0.1)
+	check("Einführung: die Tasche kommt nicht vor der ersten Beute", E.aktuell == "")
+	Spiel.wissen["ef_beute"] = 1
+	E.pause_t = 0.0
+	E.tick(0.1)
+	check("Einführung: danach der Hinweis zur Tasche", E.aktuell == "tasche" and ("I" in E.l_text.text))
+	G.hud.bag_open = true
+	E.tick(0.1)
+	G.hud.bag_open = false
+	check("Einführung: Tasche geöffnet, Hinweis weg", E.aktuell == "" and E.fertig("tasche"))
+	alle.call("beute")
+	E.ereignis("beute")
+	check("Einführung: erste aufgehobene Beute erledigt ihren Hinweis", E.fertig("beute"))
+	# 4. abgeschaltet: es erscheint nichts, auch nicht der erste Hinweis
+	for id in Einfuehrung.REIHE:
+		Spiel.wissen.erase("ef_" + id)
+	E._verbergen()
+	E.umschalten()
+	E.pause_t = 0.0
+	E.start_pos = Vector3.INF
+	E.tick(0.1)
+	E.tick(0.1)
+	await wait(0.5)
+	check("Einführung: abgeschaltet erscheint nichts", not Einfuehrung.an() and E.aktuell == "" and not E.panel.visible)
+	E.umschalten()
+	check("Einführung: wieder einschaltbar, der Stand der Figur bleibt", Einfuehrung.an())
+	# 5. eine Figur, die schon weit ist, bekommt keine Einführung
+	var mf: int = Spiel.max_fall
+	Spiel.max_fall = 3
+	Spiel.wissen.erase("ef_start")
+	for id in Einfuehrung.REIHE:
+		Spiel.wissen.erase("ef_" + id)
+	E._stand_pruefen()
+	var weit: bool = Einfuehrung.REIHE.all(func(id): return E.fertig(id))
+	Spiel.max_fall = mf
+	check("Einführung: eine weit gekommene Figur sieht sie nicht mehr", weit)
+	# aufräumen: nichts bleibt für die späteren Prüfungen stehen
+	for id in Einfuehrung.REIHE:
+		Spiel.wissen["ef_" + id] = 1
+	E._verbergen()
+	h.global_position = pos0
+
 func run() -> void:
 	await wait(1.6)
 	var G := g()
@@ -286,10 +399,35 @@ func run() -> void:
 	await key(KEY_E)
 	await wait(0.4)
 	check("E gibt das Spiel frei", G.started and not get_tree().paused and G.hud.overlay == null)
+	# Meldetaste (meldung.gd): F9 öffnet das Fenster und hält das Spiel an, Speichern schreibt Text (und Foto), Esc schließt
+	var mel: Meldung = G.get_node_or_null("Meldung")
+	await key(KEY_F9)
+	await wait(0.3)
+	check("Meldetaste: F9 öffnet das Fenster, das Spiel steht", mel != null and mel.offen and get_tree().paused)
+	shot("meldung")
+	if mel and mel.offen:
+		mel.eingabe.text = "Prüfung"
+		mel._speichern()
+		await wait(1.5)
+		shot("meldung_gespeichert")
+		var rm: Dictionary = mel.zuletzt
+		var dat := FileAccess.open("%s/%s.txt" % [Meldung.ORDNER, rm.get("name", "?")], FileAccess.READ)
+		var mt := dat.get_as_text() if dat else ""
+		check("Meldung: Text mit Fassung, Stunde, Klasse, Stufe, Ort und Leben", Spiel.fassung_txt() in mt and Stunden.hour_txt(Spiel.fall) in mt and "Klasse:" in mt and "Position:" in mt and "Leben:" in mt and "Hüter wach:" in mt and "Prüfung" in mt)
+		# Ein Foto gibt es nur mit Bildschirm; im Lauf ohne Bildschirm (headless) wird ehrlich nur der Text geprüft.
+		if DisplayServer.get_name() == "headless":
+			check("Meldung: ohne Bildschirm kein Foto, Text trotzdem da", not rm["foto"] and mt != "")
+		else:
+			var png := Image.load_from_file("%s/%s.png" % [Meldung.ORDNER, rm["name"]])
+			check("Meldung: Foto gespeichert und nicht leer", rm["foto"] and png != null and png.get_width() > 100)
+		await key(KEY_ESCAPE)
+		await wait(0.3)
+		check("Meldung: Esc schließt, das Spiel läuft weiter", not mel.offen and not get_tree().paused and G.hud.overlay == null)
 	var h: Hero = G.hero
 	G.orte.auto = false   # Orte lösen erst im eigenen Abschnitt aus, damit das Umsetzen der Figur nichts anstößt
 	check("Lebens- und Kraftkugel zeigen die Werte", is_equal_approx(G.hud.orb_hp.value, h.hp / h.max_hp) and G.hud.orb_hp.text == str(int(ceil(h.hp))))
 	check("Questbuch zeigt die Aufgaben der Stunde (%d)" % G.orte.quests.size(), G.orte.quests.size() >= 3 and G.hud.quest_box.get_child_count() >= 6)
+	await einfuehrung()
 	var p0 := h.global_position
 	await key(KEY_D, 0.9)
 	check("D läuft (%.1f m)" % p0.distance_to(h.global_position), p0.distance_to(h.global_position) > 1.5)
@@ -857,6 +995,92 @@ func run() -> void:
 	await wait(0.6)
 	await pad_knopf(JOY_BUTTON_START)
 	check("Gamepad: Start öffnet das Menü", G3.hud.menu_open)
+	# B8: Menü, Einstellungen, Tasche, Gespräch, Truhe und Klassenwahl sind mit Steuerkreuz, A und B bedienbar
+	var fo0 := get_viewport().gui_get_focus_owner()
+	check("Gamepad: das Menü gibt einem Knopf den Fokus", fo0 is Button and G3.hud.menue.is_ancestor_of(fo0))
+	check("Gamepad: der Fokusrand des Menüknopfs ist sichtbar (Goldrand, kein leerer Stil)", fo0 is Button and fo0.get_theme_stylebox("focus") is StyleBoxFlat and not (fo0.get_theme_stylebox("focus") as StyleBoxFlat).draw_center)
+	await pad_knopf(JOY_BUTTON_DPAD_DOWN)
+	check("Gamepad: Steuerkreuz unten bewegt den Fokus", get_viewport().gui_get_focus_owner() != fo0 and G3.hud.menue.is_ancestor_of(get_viewport().gui_get_focus_owner()))
+	for i in 10:   # bis zum Knopf „Einstellungen“ (die Zahl der Knöpfe davor ändert sich mit dem Menü)
+		var fo_e := get_viewport().gui_get_focus_owner()
+		if fo_e is Button and "Einstellungen" in (fo_e as Button).text:
+			break
+		await pad_knopf(JOY_BUTTON_DPAD_DOWN)
+	await pad_knopf(JOY_BUTTON_A)
+	check("Gamepad: A öffnet die Einstellungen", G3.hud.menue.seite == "einstellungen")
+	var regler: Array = G3.hud.menue.find_children("*", "HSlider", true, false)
+	check("Einstellungen: Regler für gesamt, Musik, Geräusche und Stimmen", regler.size() == 4)
+	var bus_db := func(n: String) -> float: return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(n))
+	var bm0: float = bus_db.call("Musik")
+	var bs0: float = bus_db.call("Stimmen")
+	var bw0 := AudioServer.get_bus_volume_db(0)
+	for i in 12:   # bis zum Geräusche-Regler (Ton-Schalter, gesamt, Musik, Geräusche; davor stehen je nach Fassung weitere Zeilen)
+		var fo_r := get_viewport().gui_get_focus_owner()
+		if fo_r is HSlider and regler.find(fo_r) == 2:
+			break
+		await pad_knopf(JOY_BUTTON_DPAD_DOWN)
+	var fr := get_viewport().gui_get_focus_owner()
+	check("Gamepad: Fokus liegt auf dem Geräusche-Regler", fr is HSlider and regler.find(fr) == 2)
+	await pad_knopf(JOY_BUTTON_DPAD_LEFT)
+	check("Gamepad: Steuerkreuz links stellt den Geräusche-Regler (%.2f)" % float(Spiel.einst.gera), float(Spiel.einst.gera) < 1.0 and float(Spiel.einst.musik) == 1.0 and float(Spiel.einst.stimme) == 1.0)
+	check("Geräusche-Regler ändert nur den Geräusche-Bus", bus_db.call("Geraeusche") < -0.1 and is_equal_approx(bus_db.call("Musik"), bm0) and is_equal_approx(bus_db.call("Stimmen"), bs0) and is_equal_approx(AudioServer.get_bus_volume_db(0), bw0))
+	Spiel.einst["musik"] = 0.5
+	G3.sfx.einst_anwenden()
+	check("Musik-Regler stellt nur den Musik-Bus", bus_db.call("Musik") < -5.0 and bus_db.call("Geraeusche") > -2.0 * 3.0 and is_equal_approx(bus_db.call("Stimmen"), bs0))
+	check("Geräusche, Musik und Stimmen liegen auf eigenen Bussen", G3.sfx.pool[0].bus == "Geraeusche" and G3.sfx.pool3[0].bus == "Geraeusche" and G3.sfx.voice.bus == "Stimmen" and AudioServer.get_bus_index("Musik") > 0)
+	Spiel.einst["musik"] = 1.0
+	Spiel.einst["gera"] = 1.0
+	G3.sfx.einst_anwenden()
+	Spiel.einst_speichern()
+	await pad_knopf(JOY_BUTTON_B)
+	check("Gamepad: B geht von den Einstellungen zurück ins Menü", G3.hud.menu_open and G3.hud.menue.seite == "")
+	await pad_knopf(JOY_BUTTON_B)
+	check("Gamepad: B schließt das Menü", not G3.hud.menu_open and not get_tree().paused)
+	await pad_knopf(JOY_BUTTON_DPAD_DOWN)
+	check("Gamepad: Steuerkreuz unten öffnet die Tasche, ein Feld hat den Fokus", G3.hud.bag_open and get_viewport().gui_get_focus_owner() is Button and G3.hud.overlay.is_ancestor_of(get_viewport().gui_get_focus_owner()))
+	var fk0: int = G3.hud.fokus_index(G3.hud.overlay)
+	await pad_knopf(JOY_BUTTON_DPAD_DOWN)
+	check("Gamepad: in der Tasche bewegt das Steuerkreuz den Fokus, statt sie zu schließen", G3.hud.bag_open and G3.hud.fokus_index(G3.hud.overlay) != fk0)
+	await pad_knopf(JOY_BUTTON_A)
+	var tb3: Tasche = G3.hud.overlay.find_children("*", "Tasche", true, false)[0]
+	check("Gamepad: A wählt das Feld, der Fokus bleibt nach dem Neuzeichnen im Fenster", not tb3.sel.is_empty() and get_viewport().gui_get_focus_owner() is Button and G3.hud.overlay.is_ancestor_of(get_viewport().gui_get_focus_owner()))
+	await pad_knopf(JOY_BUTTON_B)
+	check("Gamepad: B schließt die Tasche", not G3.hud.bag_open and not get_tree().paused)
+	# Gespräch: Steuerkreuz wählt die Antwort, A nimmt sie
+	var antwort := [-1]
+	G3.hud.show_dialog("", "Probe", "", ["Text"], [["Erste", func(): antwort[0] = 0], ["Zweite", func(): antwort[0] = 1]])
+	await wait(0.2)
+	check("Gamepad: das Gespräch gibt der ersten Antwort den Fokus", get_viewport().gui_get_focus_owner() == G3.hud.antwort_btns[0])
+	await pad_knopf(JOY_BUTTON_DPAD_DOWN)
+	check("Gamepad: Steuerkreuz unten wählt die zweite Antwort", get_viewport().gui_get_focus_owner() == G3.hud.antwort_btns[1])
+	await pad_knopf(JOY_BUTTON_A)
+	check("Gamepad: A nimmt die Antwort mit dem Fokus", antwort[0] == 1 and G3.hud.overlay == null)
+	# Truhe: A nimmt, Steuerkreuz rechts und A lässt liegen
+	var truhe := [""]
+	G3.hud.show_chest("Fund", "Probe", [], "", func(): truhe[0] = "nehmen", func(): truhe[0] = "liegen")
+	await wait(0.2)
+	await pad_knopf(JOY_BUTTON_DPAD_RIGHT)
+	await pad_knopf(JOY_BUTTON_A)
+	check("Gamepad: in der Truhe wählt das Steuerkreuz „Liegen lassen“, A bestätigt", truhe[0] == "liegen")
+	G3.hud.show_chest("Fund", "Probe", [], "", func(): truhe[0] = "nehmen", func(): truhe[0] = "liegen")
+	await wait(0.2)
+	await pad_knopf(JOY_BUTTON_A)
+	check("Gamepad: A in der Truhe nimmt den Fund", truhe[0] == "nehmen")
+	# Klassenwahl auf dem Titel
+	G3.hud.show_intro(true)
+	await wait(0.3)
+	G3.hud.fokus_setze(G3.hud.overlay, 0)
+	await wait(0.1)
+	var karte0 := get_viewport().gui_get_focus_owner()
+	check("Gamepad: die Klassenkarten sind anwählbar, der Fokusrand ist ein Goldrand", karte0 is Button and (karte0.get_theme_stylebox("focus") as StyleBoxFlat) != null)
+	await pad_knopf(JOY_BUTTON_DPAD_RIGHT)
+	await pad_knopf(JOY_BUTTON_A)
+	check("Gamepad: Steuerkreuz rechts und A wählen die zweite Klasse (%s)" % G3.hud.intro_cls, G3.hud.intro_cls == Klassen.ORDER[1])
+	check("Gamepad: nach der Klassenwahl bleibt der Fokus auf der Karte", G3.hud.fokus_index(G3.hud.overlay) == 1)
+	G3.hud._close()
+	get_tree().paused = false
+	await pad_knopf(JOY_BUTTON_START)
+	check("Gamepad: Start öffnet das Menü noch einmal", G3.hud.menu_open)
 	await pad_knopf(JOY_BUTTON_START)
 	check("Gamepad: Start schließt es wieder", not G3.hud.menu_open and not get_tree().paused)
 	await pad_knopf(JOY_BUTTON_BACK)

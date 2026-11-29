@@ -291,6 +291,18 @@ static func bildrahmen(t: Texture2D, groesse: Vector2, krone := "udjat") -> Pane
 	return p
 
 # ---------------------------------------------------------------- Knöpfe
+# Fokusrand für alles, was das Gamepad (oder die Tastatur) ansteuert: heller Goldrand mit Schein, auch auf Gold und Leder gut zu sehen
+static func fokus_rand(radius := 9, aussen := 3) -> StyleBoxFlat:
+	var f := StyleBoxFlat.new()
+	f.draw_center = false
+	f.border_color = Color("ffe9a8")
+	f.set_border_width_all(3)
+	f.set_corner_radius_all(radius)
+	f.set_expand_margin_all(aussen)
+	f.shadow_color = Color(1.0, 0.8, 0.35, 0.55)
+	f.shadow_size = 6
+	return f
+
 # art: "haupt" (getriebenes Gold, dunkle Schrift), "zweit" (dunkles Leder mit Goldkante, helle Schrift),
 # "tinte" (auf Papyrus: ohne Fläche, beim Darüberfahren ein warmer Streifen)
 static func knopf(text: String, art := "zweit", cb := Callable()) -> Button:
@@ -335,14 +347,18 @@ static func knopf_stil(b: Button, art := "zweit", schriftgroesse := 17) -> void:
 		hov.content_margin_left = 14
 		var dr := hov.duplicate()
 		dr.bg_color = Color(0.55, 0.3, 0.08, 0.28)
-		for s in ["normal", "disabled", "focus"]:
+		for s in ["normal", "disabled"]:
 			b.add_theme_stylebox_override(s, leer)
+		var fok := hov.duplicate()
+		fok.bg_color = Color(0.55, 0.3, 0.08, 0.24)
+		fok.border_color = Color("b8862e")
+		fok.set_border_width_all(2)
+		b.add_theme_stylebox_override("focus", fok)
 		b.add_theme_stylebox_override("hover", hov)
 		b.add_theme_stylebox_override("pressed", dr)
 		b.add_theme_stylebox_override("hover_pressed", dr)
-		for c in ["font_color", "font_focus_color"]:
-			b.add_theme_color_override(c, TINTE)
-		for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override("font_color", TINTE)
+		for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(c, RUBRIK)
 		b.add_theme_color_override("font_disabled_color", Color(TINTE, 0.45))
 		b.set_meta("tinte", true)
@@ -358,13 +374,7 @@ static func knopf_stil(b: Button, art := "zweit", schriftgroesse := 17) -> void:
 			sb.content_margin_top = 6
 			sb.content_margin_bottom = 8 if s != "pressed" and s != "hover_pressed" else 6
 			b.add_theme_stylebox_override(s, sb)
-		var fokus := StyleBoxFlat.new()
-		fokus.draw_center = false
-		fokus.border_color = Color(GOLD_HELL, 0.8)
-		fokus.set_border_width_all(2)
-		fokus.set_corner_radius_all(9)
-		fokus.set_expand_margin_all(3)
-		b.add_theme_stylebox_override("focus", fokus)
+		b.add_theme_stylebox_override("focus", fokus_rand(9, 3))
 		if art == "haupt":
 			for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 				b.add_theme_color_override(c, Color("1c1206"))
