@@ -527,15 +527,25 @@ static func _platz_sb(nur_rahmen: bool) -> StyleBoxTexture:
 		_stil["_" + k] = _neun(k, 22, 0)
 	return _stil["_" + k]
 
-# Bewegte Bilder (4.3.4): liegt unter ui/videos/ ein Video gleichen Namens wie ein Bild (Ogg Theora, 1280 × 720, z. B.
+# Bewegte Bilder (4.3.4): liegt unter ui/videos/ ein Video gleichen Namens wie ein Bild (Ogg Theora, z. B.
 # titel.ogv zu ui/titel.webp, sz_auftakt_4.ogv zu ui/szenen/sz_auftakt_4.webp), gibt es hier eine Fläche, die es
 # bildfüllend abspielt (wie STRETCH_KEEP_ASPECT_COVERED). Sonst null: Dann bleibt es beim stehenden Bild. Gemacht mit
 # MAGI-2 aus dem stehenden Bild als Anfang (Schleifen auch als Ende, darum ohne Ruck). Ohne Ton: Die Musik spielt weiter.
+# ab: Startstelle in Sekunden (der Titel übernimmt sie von der Ladeseite der Webfassung). Wie die Dateien entstehen:
+# BILDWERK.md › Bewegte Bilder.
 static func video_pfad(bild: String) -> String:
 	var p := "res://ui/videos/%s.ogv" % bild.get_file().get_basename()
 	return p if ResourceLoader.exists(p) else ""
 
-static func video(bild: String, schleife: bool) -> Control:
+# Videos laufen auf jeder Grafikstufe außer der kleinsten („Minimal“, main.gd › guete 3). Auf dem Titel immer: Dort
+# rechnet sonst nichts, und ohne das bewegte Bild fehlt dem Anfang sein Auftritt.
+static func videos_an(game: Object, titel := false) -> bool:
+	if titel or game == null:
+		return true
+	var g = game.get("guete")
+	return g == null or int(g) < 3
+
+static func video(bild: String, schleife: bool, ab := 0.0) -> Control:
 	var p := video_pfad(bild)
 	if p == "":
 		return null
@@ -551,5 +561,9 @@ static func video(bild: String, schleife: bool) -> Control:
 	vp.autoplay = true
 	vp.volume_db = -80.0
 	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ab > 0.05:
+		vp.ready.connect(func():
+			if vp.is_playing():
+				vp.stream_position = ab)
 	rahmen.add_child(vp)
 	return rahmen

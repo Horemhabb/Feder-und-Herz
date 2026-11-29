@@ -1503,9 +1503,9 @@ func _hintergrund(c: Control, pfad: String, oben: float, unten: float, im_contai
 	c.add_child(schleier)
 
 # Bewegtes Bild (4.3.3): gibt es zum Hintergrund ein Video (Zier.video), läuft es als Schleife über dem stehenden Bild.
-# Das Bild bleibt darunter: Es zeigt sich, bis das erste Videobild da ist. Nicht bei niedriger Grafik.
+# Das Bild bleibt darunter: Es zeigt sich, bis das erste Videobild da ist. Nicht auf der kleinsten Grafikstufe.
 func _bewegt(c: Control, pfad: String, im_container: bool) -> void:
-	if im_container or (game != null and game.low_gfx):
+	if im_container or not Zier.videos_an(game):
 		return
 	var v := Zier.video(pfad, true)
 	if v:
@@ -2070,7 +2070,7 @@ func _class_card(c: String) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_ALL   # Gamepad: Steuerkreuz wählt die Klasse, A nimmt sie
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 96 if game.touch else 232)
+	b.custom_minimum_size = Vector2(0, 96 if game.touch else 196)   # zwei mal zwei in der Tafel am Rand
 	var sb: StyleBoxTexture = Zier.stil("platz", 8.0).duplicate()
 	var hov: StyleBoxTexture = sb.duplicate()
 	hov.modulate_color = Color(1.18, 1.1, 0.98)
@@ -2090,7 +2090,7 @@ func _class_card(c: String) -> Control:
 	tr.texture = Klassen.portrait(c)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if not game.touch else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 160)
+	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 128)
 	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not on:
@@ -2149,17 +2149,19 @@ func _hour_pick() -> Control:
 			row.add_child(b)
 		else:
 			var l := _label("%s · %s" % [Stunden.hour_txt(intro_fall), Stunden.def(intro_fall).name], 15, PARCH if intro_fall == Spiel.fall else TEAL)
-			l.custom_minimum_size = Vector2(380, 0)
+			l.custom_minimum_size = Vector2(240, 0)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			row.add_child(l)
 			row.add_child(b)
 	return row
 
 var _intro_anim := true   # das Titelblatt entfaltet sich nur beim ersten Zeigen, nicht bei jedem Klick darin
+var intro_stufe := 0       # Titel (titelbuehne.gd): 0 Vorhang (nur das bewegte Bild), 1 Wahl (Tafel am rechten Rand)
 
 func show_intro(force_new := false) -> void:
 	_close()
 	_intro_anim = true
+	intro_stufe = 1 if force_new else 0   # „Neue Figur“ aus der Tasche: gleich zur Wahl
 	intro_fall = Spiel.fall
 	intro_new = force_new or not Spiel.hat_stand
 	intro_diff = Spiel.diff
@@ -2169,42 +2171,29 @@ func show_intro(force_new := false) -> void:
 
 var _intro_fk := -1   # Fokusplatz vor dem Neuzeichnen (Gamepad): die Wahl einer Klasse soll den Fokus nicht verschieben
 
+# Titel (4.4, H2): erst nur das bewegte Bild mit Schriftzug und Startknopf, die Wahl der Figur danach als Tafel am
+# rechten Rand. Bühne, Vorhang und Tafel baut titelbuehne.gd, die Inhalte der Tafel stehen hier.
 func _render_intro() -> void:
-	_intro_fk = fokus_index(overlay)
-	# Aushängeschild: dunkle Tafel auf dem Titelbild, oben der Schriftzug in getriebenem Gold unter der Flügelsonne
-	var v := _sheet(1.0, 820, true, "", "dunkel", "sonne", _intro_anim)
+	_intro_fk = -1 if _intro_anim else fokus_index(overlay)
+	if intro_stufe == 0:
+		Titelbuehne.vorhang(self)
+		_intro_anim = false
+		return
+	var v := Titelbuehne.wahl(self, _intro_anim)
 	_intro_anim = false
-	v.add_theme_constant_override("separation", 6 if game.touch else 12)
-	var zug := TextureRect.new()
-	zug.texture = Zier.tex("schriftzug")
-	zug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	zug.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	zug.custom_minimum_size = Vector2(0, 54 if game.touch else 92)
-	zug.tooltip_text = "Herz und Feder"
-	v.add_child(zug)
-	v.add_child(_para("ZWÖLF STUNDEN DURCH DIE DUAT · FASSUNG " + Spiel.FASSUNG, 13, GOLD, true))
-	v.add_child(Zier.leiste(0.0, "lotos", 16.0))
-	if game.touch:
-		# auf dem Handy knapp, damit der Startknopf ohne Rollen zu sehen ist
-		v.add_child(_para("Unten steht die Waage still. Steig mit der letzten Laterne aus Sandtor hinab, Stunde um Stunde, und finde heraus, wer sie angehalten hat.", 14, PARCH, true))
-	else:
-		_intro_story(v)
 	_intro_rest(v)
 
-func _intro_story(v: VBoxContainer) -> void:
-	# in schlichten Worten: worum es geht, wer du bist, was du tun sollst (3.0)
-	v.add_child(_para("Die alten Ägypter erzählten: Jede Nacht fährt die Sonne in einer Barke durch die Unterwelt, die Duat. Zwölf Stunden dauert die Fahrt. Kommt die Barke an, wird es Morgen.", 15, PARCH))
-	v.add_child(_para("Seit drei Nächten geht die Sonne später auf. Tief unten steht die Waage still, auf der die Herzen der Toten gegen eine Feder gewogen werden. Ohne Gewogene zieht niemand die Barke.", 15, PARCH))
-	v.add_child(_para("In Sandtor, der letzten Stadt vor dem Westen, liegt deine kleine Schwester Nebet im Fieber. Es bricht im Morgengrauen, wenn eines kommt. Die Priester geben dir ihre letzte Laterne. Diese Nacht hat zwölf Stunden: Steig hinab und hol den Morgen. Jemand ist dir eine Stunde voraus. Was du unterwegs entscheidest, macht dein Herz leichter oder schwerer, und am Ende wird auch deins gewogen.", 15, DIM))
-
 func _intro_rest(v: VBoxContainer) -> void:
+	v.add_child(_para("WÄHLE DEINE KLASSE" if intro_new else "DEINE FIGUR", 13, GOLD, true))
+	v.add_child(Zier.leiste(0.0, "lotos", 14.0))
 	if not intro_new:
-		v.add_child(_para("Spielstand: %s%s, Stufe %d, %d von %d Seiten im Buch des Thot." % [Spiel.CLS[Spiel.cls].name, " (Hardcore)" if Spiel.hc else "", Spiel.lvl, Spiel.evid.size(), Daten.EVID.size()], 15, TEAL))
+		v.add_child(_para("%s%s, Stufe %d, %d von %d Seiten im Buch des Thot." % [Spiel.CLS[Spiel.cls].name, " (Hardcore)" if Spiel.hc else "", Spiel.lvl, Spiel.evid.size(), Daten.EVID.size()], 15, TEAL))
 	else:
-		if not game.touch:
-			v.add_child(_para("WÄHLE DEINE KLASSE", 12, GOLD, true))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		# zwei mal zwei Karten: die Tafel ist schmal, das Bild daneben soll frei bleiben
+		var row := GridContainer.new()
+		row.columns = 2
+		row.add_theme_constant_override("h_separation", 10)
+		row.add_theme_constant_override("v_separation", 10)
 		for c in Klassen.ORDER:
 			row.add_child(_class_card(c))
 		v.add_child(row)
@@ -2255,6 +2244,10 @@ func _intro_rest(v: VBoxContainer) -> void:
 	var go := func(): game.start_game(intro_new, intro_diff, intro_hc, intro_cls, intro_fall)
 	primary_btn = _button(_taste("  %s  [E]  " % ("Die Nacht betreten" if intro_new else "Weiterspielen")), true, go)
 	btns.add_child(primary_btn)
+	# zurück zum Vorhang (wie Esc und B)
+	var zurueck: Callable = secondary
+	btns.add_child(_button("  Zurück  ", false, zurueck))
+	v.add_child(btns)
 	if not intro_new:
 		var nb := _button("  Neue Figur anlegen  ", false, func(): pass)
 		for c in nb.pressed.get_connections():
@@ -2263,28 +2256,10 @@ func _intro_rest(v: VBoxContainer) -> void:
 			game.sfx.play("ui")
 			intro_new = true
 			_render_intro())
-		btns.add_child(nb)
-	v.add_child(btns)
-	if not intro_new:
+		v.add_child(nb)
 		v.add_child(_para("„Neue Figur anlegen“ löscht den Spielstand, sobald die neue Figur die Nacht betritt.", 12, Color(DIM, 0.7)))
-	# Werkstatt (Fassung 2.3): Figuren aus der Figurenfabrik. Nur die Darstellung ändert sich, der Spielstand bleibt, wie er ist.
-	var werk := HBoxContainer.new()
-	werk.add_theme_constant_override("separation", 10)
-	var sk := _button("  Schaukasten  ", false, func(): pass)
-	for c in sk.pressed.get_connections():
-		sk.pressed.disconnect(c.callable)
-	sk.pressed.connect(func():
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://schau.tscn"))
-	sk.custom_minimum_size = Vector2(0, 36)
-	if game.touch:
-		# am Handy in die Reihe des Startknopfs: so bleibt alles ohne Rollen sichtbar
-		sk.custom_minimum_size = Vector2(0, 46)
-		btns.add_child(sk)
-	else:
-		werk.add_child(sk)
-		v.add_child(werk)
 	primary = go
+	secondary = zurueck
 	if _intro_fk >= 0 and pad_aktiv:
 		fokus_setze(overlay, _intro_fk)
 	else:

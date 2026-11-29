@@ -85,6 +85,8 @@ jobs:
           test -s $PROJEKT/build/web/index.pck
           # der Service Worker des Exports hielte alte Fassungen im Zwischenspeicher fest: durch den eigenen ersetzen
           cp $PROJEKT/web/dienst.js $PROJEKT/build/web/index.service.worker.js
+          # das Titelvideo der Ladeseite (huelle.html) liegt neben ihr; web/ selbst gehört nicht ins Spielpaket (.gdignore)
+          cp $PROJEKT/web/titel.webm $PROJEKT/web/titel.mp4 $PROJEKT/build/web/
           touch $PROJEKT/build/web/.nojekyll
           ls -la $PROJEKT/build/web
 

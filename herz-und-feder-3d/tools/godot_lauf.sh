@@ -21,9 +21,10 @@ while true; do
 		exec 9>"/tmp/godot_lauf_$i.sperre"
 		if flock -n 9; then
 			if [ "$BILD" = 1 ]; then
-				xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --resolution 1280x720 "$@"
+				# 9>&-: die Kinder erben die Sperre nicht (ein verwaister Xvfb hielte sonst den Platz für immer)
+				xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --resolution 1280x720 "$@" 9>&-
 			else
-				"$GODOT" "$@"
+				"$GODOT" "$@" 9>&-
 			fi
 			exit $?
 		fi
