@@ -191,6 +191,7 @@ func run() -> void:
 			freimachen(G)
 			ruhig(G)
 			shot("stunde_%02d_rudel" % h)
+		await hueter_foto(G, h)
 		print("  Stunde %d: %.1f s" % [h, (Time.get_ticks_msec() - t_h) / 1000.0])
 	# Fähigkeitenbaum und Tasche zuletzt: mit etwas Stufe, gelernten Fähigkeiten und Beute, damit sie nicht leer aussehen
 	G = g()
@@ -227,6 +228,41 @@ func run() -> void:
 	await wait(0.3)
 	await oberflaeche(g())
 	ende()
+
+# Nach dem Sieg über den Hüter: Pforte steht, Beute liegt am Boden, Kamera in normaler Spielsicht (B2).
+# Hier zeigte sich einmal, dass die Pforte die Namen der Beute verdeckte.
+func hueter_foto(G: Node, h: int) -> void:
+	if G.boss == null or G.boss.state == Foe.St.DEAD:
+		fehler("Stunde %d: kein Hüter zum Fällen" % h)
+		return
+	var lair: Vector3 = Welt.cell_pos(G.karte.lair)
+	# die Figur steht in einigem Abstand zur Arena, wie nach dem Kampf; die Pforte fragt erst in der Nähe
+	var wo := platz_vor(G, lair, 8.0)
+	if wo == Vector3.INF:
+		wo = G.arena_ort()
+	G.hero.global_position = wo
+	G.cam_pos = wo
+	ruhig(G)
+	await wait(0.5)
+	G.boss.hit(99999.0, G.hero.global_position)
+	# warten, bis die Pforte steht und der Torblick der Kamera vorbei ist (gate_cine_t läuft ab)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 25000 and (G.gate == null or G.gate_cine_t > 0.0):
+		await wait(0.2)
+	if G.gate == null:
+		fehler("Stunde %d: nach dem Hüter steht keine Pforte" % h)
+		return
+	G.cam_pos = G.hero.global_position
+	await wait(0.8)
+	freimachen(G)
+	ruhig(G)
+	var beute := 0
+	for b in G.loot:
+		if is_instance_valid(b):
+			beute += 1
+	if beute == 0:
+		fehler("Stunde %d: nach dem Hüter liegt keine Beute am Boden" % h)
+	shot("stunde_%02d_hueter" % h)
 
 # Nur die Oberfläche (Start mit „-- --neu --fotos=ui“): Titel, Tafel der ersten Stunde und jede Fläche einmal
 static func nur_ui() -> bool:

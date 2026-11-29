@@ -139,6 +139,45 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --path $PROJEKT --rendering-driver opengl3 --resolution 1280x720 -- --neu --fotos --seed=1 2>&1 | tee $PROJEKT/test_out/fotos/fotos.log | grep -E "^FOTOS|  FEHLER  |SCRIPT ERROR" || true
           grep -q "^FOTOS: [0-9]* Bilder, 0 Fehler" $PROJEKT/test_out/fotos/fotos.log
 
+      - name: Übersicht für die Zusammenfassung des Laufs
+        if: always()
+        run: |
+          F=$PROJEKT/test_out/fotos
+          mkdir -p $F
+          pip install --quiet pillow || true
+          python3 - "$F" <<'PY' || true
+          import glob, os, re, sys
+          from PIL import Image
+          d = sys.argv[1]
+          bilder = sorted(glob.glob(d + "/stunde_*.png"))
+          log = open(d + "/fotos.log", errors="replace").read() if os.path.exists(d + "/fotos.log") else ""
+          fehler = [z.strip() for z in log.splitlines() if "FEHLER" in z or "SCRIPT ERROR" in z]
+          zeilen = ["## Bildschirmfotos", "",
+                    "Die Bilder liegen im Artefakt **bildschirmfotos** (unten auf der Seite des Laufs). Sie lassen sich hier nicht einbetten.", "",
+                    "| Stunde | Bilder | Fehler |", "|---|---|---|"]
+          stunden = sorted({int(re.search(r"stunde_(\d+)_", b).group(1)) for b in bilder})
+          for h in stunden:
+              arten = [os.path.basename(b)[10:-4] for b in bilder if "stunde_%02d_" % h in b]
+              fh = [z for z in fehler if re.search(r"Stunde %d[: ]" % h, z) or "stunde_%02d_" % h in z]
+              zeilen.append("| %d | %s | %s |" % (h, ", ".join(arten), len(fh)))
+          alle = len(glob.glob(d + "/*.png"))
+          zeilen += ["", "%d Bilder insgesamt, %d Fehlerzeilen." % (alle, len(fehler))]
+          if fehler:
+              zeilen += ["", "```"] + fehler[:40] + ["```"]
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(zeilen) + "\n")
+          # Übersichtsbogen: alle Stunden-Fotos verkleinert nebeneinander (je Stunde eine Zeile)
+          arten = ["start", "rudel", "hueter"]
+          w, hh = 320, 180
+          if stunden:
+              bogen = Image.new("RGB", (w * len(arten), hh * len(stunden)), (20, 20, 20))
+              for i, h in enumerate(stunden):
+                  for j, a in enumerate(arten):
+                      p = "%s/stunde_%02d_%s.png" % (d, h, a)
+                      if os.path.exists(p):
+                          bogen.paste(Image.open(p).convert("RGB").resize((w, hh)), (j * w, i * hh))
+              bogen.save(d + "/uebersicht.jpg", quality=80)
+          PY
+
       - name: Bilder als Artefakt „bildschirmfotos“ hochladen
         if: always()
         uses: actions/upload-artifact@v4
