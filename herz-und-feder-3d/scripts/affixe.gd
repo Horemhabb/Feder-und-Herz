@@ -341,6 +341,7 @@ static func _funken(col: Color, n: int, life: float, pos: Vector3, radius: float
 	q.size = Vector2(groesse, groesse)
 	var m := _unshaded(Color(col, 0.7), true)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = Wirkung.punkt()   # 4.4: runde, weiche Teilchen statt blanker Vierecke
 	q.material = m
 	p.mesh = q
 	p.position = pos

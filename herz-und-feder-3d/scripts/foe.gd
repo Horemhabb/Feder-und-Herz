@@ -238,6 +238,7 @@ func _spur(s: float) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = Wirkung.punkt()   # 4.4: rund und weich (vorher blanke Vierecke)
 	m.albedo_color = Color(0.55, 0.95, 0.85, 0.55)
 	q.material = m
 	p.mesh = q
@@ -1231,7 +1232,20 @@ func die() -> void:
 		tw2.tween_property(model, "position:y", -1.7, 1.8).set_ease(Tween.EASE_IN)
 		tw2.tween_callback(func(): model.visible = false)
 	game.sfx.play_at(game.sfx.gegner(kind, "tod"), global_position)
+	_seele_frei()
 	if glow:
 		var tw := create_tween()
 		tw.tween_property(glow, "light_energy", 0.0, 1.2)
 	game.on_foe_dead(self)
+
+# 4.4: Wer fällt, gibt ein Seelenlicht frei, das zur Laterne fliegt (wirkung.gd). Die Leuchtspur eines Irrenden Ba
+# erlischt mit ihm (sie stieg vorher weiter auf, wo er gefallen war).
+func _seele_frei() -> void:
+	var spur = get_meta("spur", null)
+	if spur != null and is_instance_valid(spur):
+		spur.emitting = false
+	if summoned or rolle != "":
+		return
+	var oben := (1.3 + radius) if proc else 1.1 * maxf(1.0, sc)
+	var farbe := Color(0.6, 1.0, 0.92) if typ == "wisp" else Color(1.0, 0.86, 0.55)
+	Wirkung.seelenlicht(game, global_position + Vector3(0, oben, 0), farbe, 1.6 if kind == "boss" else (1.25 if elite != "" else 1.0))

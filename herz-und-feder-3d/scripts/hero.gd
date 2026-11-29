@@ -665,7 +665,7 @@ func cast(id: String) -> bool:
 			vel = Vector3.ZERO
 			game.sfx.play("bolt")
 			game.shake = maxf(game.shake, 0.12)
-			pending.append([0.12, func(): game.spawn_shot(self, forward(), {"speed": 34.4, "r": 0.32, "life": 0.8, "mult": 3.2 * pw, "pierce": -1, "col": Color(0.9, 1.0, 0.9), "push": 4.0, "kind": "arrow"})])
+			pending.append([0.12, func(): game.spawn_shot(self, forward(), {"speed": 34.4, "r": 0.32, "life": 0.8, "mult": 3.2 * pw, "pierce": -1, "col": Color(0.9, 1.0, 0.9), "push": 4.0, "kind": "arrow", "art": "durchschuss"})])
 		# Sternleserin
 		"chain":
 			look_to(aim)
