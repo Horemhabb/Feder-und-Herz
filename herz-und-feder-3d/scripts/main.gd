@@ -1916,7 +1916,7 @@ func _aktende_lohn() -> void:
 		"Zeit dieser Stunde %s · Rückschläge %d · Dein Herz ist %s." % [_clock(), deaths, Geschichte.herz_name(Spiel.herz)],
 		"Als Lohn für den ersten Akt darfst du eines von drei legendären Stücken wählen."]
 	# dahinter schon das Bild des zweiten Aktes (die Waage): der Übergang, solange es keinen eigenen Abspann gibt
-	hud.show_dialog("ENDE DES ERSTEN AKTES", "Der Abstieg", "", rueck, wahl, "", Stunden.akt_bild(1))
+	hud.show_dialog("ENDE DES ERSTEN AKTES", "Der Abstieg", "", rueck, wahl, "", Stunden.akt_bild(1), Geschichte.akt1_bilder())
 
 # Scheintür: durch sie gehen die Toten zwischen den Welten
 func _build_gate(pos: Vector3) -> void:
