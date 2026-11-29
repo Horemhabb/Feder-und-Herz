@@ -170,6 +170,15 @@ func geschichte() -> void:
 	Spiel.wahl = {}
 	check("Rückbezug: jede Entscheidung kehrt im Gespräch der nächsten Stunde wieder, ohne Wahl schweigt sie", alle and Geschichte.echo(2).is_empty())
 	Spiel.wahl = {"1": "maat", "2": "isfet", "3": "maat", "4": "isfet"}
+	# bewegte Bilder (Zier.video): Titel und Tor des Auftakts haben ein Video, ein Bild ohne Video bleibt stehen
+	var vt := Zier.video("res://ui/titel.webp", true)
+	var vz := Zier.video("res://ui/szenen/sz_auftakt_4.webp", false)
+	check("Bewegte Bilder: Titel als Schleife, Tor des Auftakts einmal, Bild ohne Video bleibt stehen",
+		vt is AspectRatioContainer and vt.get_child(0).loop and vz != null and not vz.get_child(0).loop
+		and Zier.video("res://ui/szenen/sz_h03_krug.webp", false) == null)
+	for v in [vt, vz]:
+		if v:
+			v.free()
 	var rb := Geschichte.akt1_rueckblick()
 	check("Ende des ersten Aktes: Rückblick auf alle vier Entscheidungen und Nebets Krug", rb.size() == 2 and "Ruder liegt" in rb[1] and "gegessen" in rb[1] and "weiß wieder" in rb[1] and "zwei Herzen" in rb[1] and "Nebets Krug" in rb[1])
 	Spiel.max_fall = 3

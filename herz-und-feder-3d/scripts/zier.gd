@@ -516,3 +516,30 @@ static func _platz_sb(nur_rahmen: bool) -> StyleBoxTexture:
 	if not _stil.has("_" + k):
 		_stil["_" + k] = _neun(k, 22, 0)
 	return _stil["_" + k]
+
+# Bewegte Bilder (4.3.4): liegt unter ui/videos/ ein Video gleichen Namens wie ein Bild (Ogg Theora, 1280 × 720, z. B.
+# titel.ogv zu ui/titel.webp, sz_auftakt_4.ogv zu ui/szenen/sz_auftakt_4.webp), gibt es hier eine Fläche, die es
+# bildfüllend abspielt (wie STRETCH_KEEP_ASPECT_COVERED). Sonst null: Dann bleibt es beim stehenden Bild. Gemacht mit
+# MAGI-2 aus dem stehenden Bild als Anfang (Schleifen auch als Ende, darum ohne Ruck). Ohne Ton: Die Musik spielt weiter.
+static func video_pfad(bild: String) -> String:
+	var p := "res://ui/videos/%s.ogv" % bild.get_file().get_basename()
+	return p if ResourceLoader.exists(p) else ""
+
+static func video(bild: String, schleife: bool) -> Control:
+	var p := video_pfad(bild)
+	if p == "":
+		return null
+	var rahmen := AspectRatioContainer.new()
+	rahmen.ratio = 16.0 / 9.0
+	rahmen.stretch_mode = AspectRatioContainer.STRETCH_COVER
+	rahmen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rahmen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := VideoStreamPlayer.new()
+	vp.stream = load(p)
+	vp.expand = true
+	vp.loop = schleife     # ohne Schleife bleibt nach dem Ende das letzte Bild stehen
+	vp.autoplay = true
+	vp.volume_db = -80.0
+	vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rahmen.add_child(vp)
+	return rahmen
