@@ -674,6 +674,9 @@ func _schriftzug_naechster() -> void:
 		z.ziel_funke = ziel.get_global_rect().get_center()
 	root.add_child(z)
 	schrift_jetzt = z
+	if banner_tw:   # der Schriftzug steht dort, wo das Banner stünde: das Banner tritt zurück
+		banner_tw.kill()
+	create_tween().tween_property(banner_box, "modulate:a", 0.0, 0.2)
 	z.fertig.connect(_schriftzug_naechster)
 	z.starten()
 

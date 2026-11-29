@@ -132,6 +132,6 @@ func _draw() -> void:
 		var z := "Stufe %d  ·  %d / %d Erfahrung  ·  %d %%" % [Spiel.lvl, int(Spiel.xp), need, int(anteil() * 100.0)]
 		var gr := 15
 		var tw := schrift.get_string_size(z, HORIZONTAL_ALIGNMENT_LEFT, -1, gr)
-		var p := Vector2(bahn.position.x + (bahn.size.x - tw.x) / 2.0, bahn.position.y - 5.0)
+		var p := Vector2(bahn.position.x + (bahn.size.x - tw.x) / 2.0, mitte + gr * 0.35)   # auf der Bahn: darüber steht die Waage
 		draw_string_outline(schrift, p, z, HORIZONTAL_ALIGNMENT_LEFT, -1, gr, 5, Color(0, 0, 0, 0.95))
 		draw_string(schrift, p, z, HORIZONTAL_ALIGNMENT_LEFT, -1, gr, GOLD_HELL)

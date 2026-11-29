@@ -54,7 +54,7 @@ func bauen(hud: Node, stempel: String, text: String, unter: Array) -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
 	if stempel != "":
-		var s: Label = hud._label(stempel, 13, Color(licht.lerp(Color.WHITE, 0.3), 0.95))
+		var s: Label = hud._label(stempel, 15, Color(licht.lerp(Color.WHITE, 0.45), 1.0))
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		s.add_theme_constant_override("outline_size", 5)
 		s.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.0, 0.85))
