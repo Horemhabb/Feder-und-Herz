@@ -1,7 +1,7 @@
 class_name Fotos extends Node
 # Bildschirmfotos (Start mit „-- --neu --fotos --seed=1“, oder „--fotos=1,5,7“ für eine Auswahl, auch „--fotos=3-6“):
-# legt eine neue Figur an, besucht die gewählten Stunden und speichert nach test_out/fotos/ je Stunde zwei Bilder
-# (stunde_NN_start.png am Eingang, stunde_NN_rudel.png vor dem ersten Rudel), dazu Titelbild, Fähigkeitenbaum und Tasche.
+# legt eine neue Figur an, besucht die gewählten Stunden und speichert nach test_out/fotos/ je Stunde drei Bilder
+# (stunde_NN_start.png am Eingang, stunde_NN_rudel.png vor dem ersten Rudel, stunde_NN_hueter.png mit Pforte und Beute), dazu Titelbild, Fähigkeitenbaum und Tasche.
 # Gedacht für den Pull Request: Der Auftraggeber sieht alle Stunden, ohne zu spielen, und die Entwickler-KI sieht,
 # ob etwas kaputt aussieht. Braucht einen Bildschirm (unter Linux: xvfb-run -a … --rendering-driver opengl3).
 # Ein schwarzes oder leeres Bild zählt als Fehler. Ausgabe am Ende: „FOTOS: n Bilder“, Rückgabewert 0 oder 1.
