@@ -58,6 +58,12 @@ func _ready() -> void:
 	rechts = _verlauf(Vector2(0, 0), Vector2(1, 0), [0.0, 0.42, 0.62, 1.0], [0.0, 0.0, 0.45, 0.72])
 	rechts.modulate.a = 0.0
 	add_child(rechts)
+	# hinter der Bühne muss die 3D-Welt nicht gezeichnet werden: So läuft der Titel auch auf schwachen Geräten flüssig
+	# (main.gd prüft das nur, solange es selbst läuft; der Titel hält das Spiel aber an)
+	get_viewport().disable_3d = true
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
 
 func _verlauf(von: Vector2, nach: Vector2, stellen: Array, deckung: Array) -> TextureRect:
 	var g := Gradient.new()
