@@ -399,6 +399,51 @@ func oberflaeche(G: Node) -> void:
 	shot("ui_werkstatt")
 	H.close_bag()
 	await wait(0.3)
+	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand
+	H.pad_aktiv = true
+	G.toggle_menu()
+	await wait(0.5)
+	shot("ui_pad_menue")
+	H.menue.geh("einstellungen")
+	await wait(0.4)
+	H.fokus_setze(H.menue, 3)
+	await wait(0.3)
+	shot("ui_pad_einstellungen")
+	G.toggle_menu()
+	await wait(0.3)
+	G.toggle_bag()
+	await wait(0.5)
+	for t in H.overlay.find_children("*", "Tasche", true, false):
+		t.sel = {"bag": 0}
+		t.render()
+	await wait(0.4)
+	H.fokus_setze(H.overlay, 2)
+	await wait(0.3)
+	shot("ui_pad_tasche")
+	G.toggle_bag()
+	await wait(0.3)
+	get_tree().paused = true
+	H.show_dialog("EINE BITTE", "Merit, Tochter des Schreibers", "am Eingang der Stunde", ["„Mein Bruder ist vorausgegangen.“"],
+		[["„Ich halte die Augen offen.“", nichts], ["„Was steht auf dem Leinen?“", nichts], ["„Jetzt nicht.“", nichts]], "P01")
+	await wait(0.4)
+	H.fokus_setze(H.overlay, 1)
+	await wait(0.3)
+	shot("ui_pad_gespraech")
+	H.show_chest("PRUNKFUND", "Truhe eines Schreibers", [], "", nichts, nichts)
+	await wait(0.4)
+	H.fokus_setze(H.overlay, 1)
+	await wait(0.3)
+	shot("ui_pad_truhe")
+	H._close()
+	get_tree().paused = false
+	H.show_intro(true)
+	await wait(0.6)
+	H.fokus_setze(H.overlay, 1)
+	await wait(0.3)
+	shot("ui_pad_klassen")
+	H._close()
+	H.pad_aktiv = false
+	await wait(0.2)
 
 # Stimmt die Stunde? Name der Tafel gegen die Stunde, die verlangt war
 func check_stunde(G: Node, h: int) -> void:

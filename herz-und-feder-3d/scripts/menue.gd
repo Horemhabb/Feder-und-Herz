@@ -18,7 +18,7 @@ func _clear() -> void:
 func _knopf(text: String, main: bool, cb: Callable, enabled := true, breit := 0.0) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL   # Gamepad: Fokusrand aus Zier.knopf_stil
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.custom_minimum_size = Vector2(breit, 48)
 	Zier.knopf_stil(b, "haupt" if main else "zweit", 17)
@@ -28,8 +28,11 @@ func _knopf(text: String, main: bool, cb: Callable, enabled := true, breit := 0.
 		cb.call())
 	return b
 
+var _seite_neu := false
+
 func geh(s: String) -> void:
 	seite = s
+	_seite_neu = true   # neue Seite: der Fokus beginnt oben
 	render()
 
 # Esc: von einer Unterseite zurück ins Menü, vom Menü zurück ins Spiel. Rückgabe: ob das Menü offen bleibt
@@ -54,6 +57,8 @@ func _abschnitt(t: String) -> void:
 	add_child(h)
 
 func render() -> void:
+	var fi := -1 if _seite_neu else hud.fokus_index(self)   # Gamepad: nach dem Neuzeichnen derselbe Platz
+	_seite_neu = false
 	_clear()
 	match seite:
 		"lexikon": _lexikon()
@@ -63,6 +68,8 @@ func render() -> void:
 		"figur": _figur()
 		_: _haupt()
 	hud._pass_all(self)
+	if hud.pad_aktiv and is_inside_tree():
+		hud.fokus_setze(self, fi)
 
 func _haupt() -> void:
 	add_child(hud._para("PAUSE", 13, Hud.GOLD, true))
@@ -177,12 +184,29 @@ func _regler(name: String, key: String) -> void:
 	s.step = 0.05
 	s.value = float(Spiel.einst[key])
 	s.custom_minimum_size = Vector2(240, 30)
-	s.focus_mode = Control.FOCUS_NONE
+	s.focus_mode = Control.FOCUS_ALL   # Gamepad: links/rechts stellt den Regler, hoch/runter wechselt die Zeile
 	s.value_changed.connect(func(v: float):
 		Spiel.einst[key] = v
 		wert.text = "%d %%" % round(v * 100.0)
-		game.sfx.einst_anwenden())
-	s.drag_ended.connect(func(_c): Spiel.einst_speichern())
+		game.sfx.einst_anwenden()
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not s.has_meta("zieht"):
+			Spiel.einst_speichern())   # Tastatur und Gamepad kennen kein „Loslassen“: gleich sichern
+	s.drag_started.connect(func(): s.set_meta("zieht", true))
+	s.drag_ended.connect(func(_c):
+		s.remove_meta("zieht")
+		Spiel.einst_speichern())
+	# der Fokus ist an der Zeile zu sehen: Name in hellem Gold mit Raute, am Regler ein Rand
+	s.focus_entered.connect(func():
+		l.text = "◆ " + name
+		l.add_theme_color_override("font_color", Zier.GOLD_HELL)
+		s.queue_redraw())
+	s.focus_exited.connect(func():
+		l.text = name
+		l.add_theme_color_override("font_color", Hud.PARCH)
+		s.queue_redraw())
+	s.draw.connect(func():
+		if s.has_focus():
+			s.draw_style_box(Zier.fokus_rand(6, 2), Rect2(Vector2.ZERO, s.size)))
 	h.add_child(s)
 	h.add_child(wert)
 	add_child(h)
@@ -193,6 +217,8 @@ func _einstellungen() -> void:
 	_schalter("Ton", "Aus" if game.sfx.muted else "An", func(): game.sfx.set_muted(not game.sfx.muted))
 	_regler("Lautstärke gesamt", "laut")
 	_regler("Musik", "musik")
+	_regler("Geräusche", "gera")
+	_regler("Stimmen", "stimme")
 	_abschnitt("Bild")
 	_schalter("Grafik", game.GUETE_NAME[game.guete], func(): game.guete_von_hand((game.guete + 1) % 4))
 	if not game.touch:

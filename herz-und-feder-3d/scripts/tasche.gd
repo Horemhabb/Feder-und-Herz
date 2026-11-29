@@ -37,7 +37,7 @@ func _clear() -> void:
 func _knopf(text: String, main: bool, cb: Callable, enabled := true) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL   # Gamepad: Fokusrand aus Zier.knopf_stil
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.custom_minimum_size = Vector2(0, 44)
 	Zier.knopf_stil(b, "haupt" if main else "zweit", 15)
@@ -64,7 +64,7 @@ func _cell(it, cb: Callable, chosen: bool, caption := "") -> Control:
 	v.add_theme_constant_override("separation", 1)
 	v.mouse_filter = Control.MOUSE_FILTER_PASS
 	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL   # Gamepad: Steuerkreuz wählt das Feld, A öffnet es; der Rand wird unten gezeichnet
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.custom_minimum_size = Vector2(66, 66)
 	b.expand_icon = true
@@ -93,7 +93,11 @@ func _cell(it, cb: Callable, chosen: bool, caption := "") -> Control:
 			glow.shadow_color = Color(1.0, 0.8, 0.4, 0.5)
 			glow.shadow_size = 8
 			b.draw_style_box(glow, r.grow(1))
-		Zier.platz_zeichnen(b, r, Color(col, 0.9) if col.a > 0.0 else col, true))
+		Zier.platz_zeichnen(b, r, Color(col, 0.9) if col.a > 0.0 else col, true)
+		if b.has_focus():
+			b.draw_style_box(Zier.fokus_rand(8, 1), r))
+	b.focus_entered.connect(b.queue_redraw)
+	b.focus_exited.connect(b.queue_redraw)
 	b.pressed.connect(func():
 		game.sfx.play("ui", 0.1, -6.0)
 		cb.call())
@@ -132,6 +136,7 @@ func _platz(s: String) -> Control:
 	return _cell(Spiel.eq.get(s), func(): sel = {"eq": s}; render(), sel.get("eq", "") == s, Daten.SLOT[s].name)
 
 func render() -> void:
+	var fi := hud.fokus_index(self)   # Gamepad: nach dem Neuzeichnen derselbe Platz
 	_clear()
 	var S: Dictionary = Spiel.S
 	hud.fenster_kopf(self, "Werkstatt des Ptah" if werkstatt else "Ausrüstung", hud._taste("  Schließen  [Esc]  " if werkstatt else "  Schließen  [I]  "),
@@ -245,6 +250,8 @@ func render() -> void:
 		add_child(hud._label("Stunde wechseln und neue Figur: im Spielmenü (%s)." % ("Knopf „Menü“" if game.touch else "Esc"), 12, Hud.DIM))
 
 	hud._pass_all(self)
+	if hud.pad_aktiv and is_inside_tree():
+		hud.fokus_setze(self, fi)
 
 # Werte und Herzwaage auf einer schlanken dunklen Tafel neben der Figur
 func _werte(S: Dictionary) -> Control:

@@ -58,6 +58,7 @@ func _teppich(name: String) -> AudioStreamPlayer:
 	if s is AudioStreamOggVorbis:
 		s.loop = true
 	var p := AudioStreamPlayer.new()
+	p.bus = Sfx.BUS_GERAEUSCHE
 	p.stream = s
 	p.volume_db = -60.0
 	add_child(p)
@@ -93,6 +94,7 @@ func quelle(name: String, an: Node3D, weite := 14.0, hoehe := 1.0) -> AudioStrea
 	if s is AudioStreamOggVorbis:
 		s.loop = true
 	var p := AudioStreamPlayer3D.new()
+	p.bus = Sfx.BUS_GERAEUSCHE
 	p.stream = s
 	p.unit_size = 3.0
 	p.max_distance = weite
