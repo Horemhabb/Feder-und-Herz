@@ -2070,7 +2070,7 @@ func _class_card(c: String) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_ALL   # Gamepad: Steuerkreuz wählt die Klasse, A nimmt sie
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 96 if game.touch else 196)   # zwei mal zwei in der Tafel am Rand
+	b.custom_minimum_size = Vector2(0, 96 if game.touch else 172)   # zwei mal zwei in der Tafel am Rand
 	var sb: StyleBoxTexture = Zier.stil("platz", 8.0).duplicate()
 	var hov: StyleBoxTexture = sb.duplicate()
 	hov.modulate_color = Color(1.18, 1.1, 0.98)
@@ -2090,7 +2090,7 @@ func _class_card(c: String) -> Control:
 	tr.texture = Klassen.portrait(c)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if not game.touch else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 128)
+	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 108)
 	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not on:
@@ -2247,7 +2247,7 @@ func _intro_rest(v: VBoxContainer) -> void:
 	# zurück zum Vorhang (wie Esc und B)
 	var zurueck: Callable = secondary
 	btns.add_child(_button("  Zurück  ", false, zurueck))
-	v.add_child(btns)
+	(overlay.get_meta("fuss", v) as Control).add_child(btns)   # unten an der Tafel, ohne Rollen (titelbuehne.gd)
 	if not intro_new:
 		var nb := _button("  Neue Figur anlegen  ", false, func(): pass)
 		for c in nb.pressed.get_connections():

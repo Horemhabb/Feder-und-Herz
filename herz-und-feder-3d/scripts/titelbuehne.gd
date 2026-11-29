@@ -30,6 +30,7 @@ static func holen(h) -> Titelbuehne:
 	if b == null:
 		b = Titelbuehne.new()
 		b.hud = h
+		b.set_anchors_and_offsets_preset(PRESET_FULL_RECT)   # vor dem Einhängen, wie das Fenster: sonst bleibt sie 0 × 0
 		h.root.add_child(b)
 	# gleich unter das Fenster: über der Leiste und der Karte des Spiels, unter den Knöpfen des Titels
 	h.root.move_child(b, -1)
@@ -38,7 +39,6 @@ static func holen(h) -> Titelbuehne:
 
 func _ready() -> void:
 	name = "Titelbuehne"
-	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	process_mode = PROCESS_MODE_ALWAYS   # der Titel hält das Spiel an; das Video soll trotzdem laufen
 	var bild := TextureRect.new()
@@ -241,10 +241,21 @@ static func wahl(h, anim: bool) -> VBoxContainer:
 	tafel.offset_top = rand
 	tafel.offset_bottom = -rand - (10.0 if touch else 22.0)   # unten bleibt Platz für die Fassung
 	o.add_child(tafel)
+	var spalte := VBoxContainer.new()
+	spalte.add_theme_constant_override("separation", 8)
+	tafel.add_child(spalte)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = SIZE_EXPAND_FILL
 	sc.follow_focus = true   # Gamepad: der Fokus zieht die Spalte mit
-	tafel.add_child(sc)
+	spalte.add_child(sc)
+	# Fuß der Tafel: der Startknopf steht immer unten, ohne Rollen (hud.gd hängt ihn hier an)
+	var fuss := MarginContainer.new()
+	for s in ["left", "right"]:
+		fuss.add_theme_constant_override("margin_" + s, 6 if touch else 12)
+	fuss.add_theme_constant_override("margin_bottom", 4)
+	spalte.add_child(fuss)
+	o.set_meta("fuss", fuss)
 	var m := MarginContainer.new()
 	m.size_flags_horizontal = SIZE_EXPAND_FILL
 	for s in ["left", "right", "top", "bottom"]:
