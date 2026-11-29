@@ -475,12 +475,31 @@ func _fund(f: Dictionary, pos: Vector3) -> void:
 	gm.albedo_texture = _stern_tex()
 	gm.albedo_color = Color(1.0, 0.85, 0.5, 0.8)
 	glanz.material_override = gm
-	glanz.position = Vector3(0, 0.45, 0)
+	glanz.position = Vector3(0, 0.45 if not String(f.art) in Fundstuecke.ARTEN else 0.32, 0)
 	n.add_child(glanz)
+	# dazu ein warmer Schein im Sand darunter, der mit dem Glanz atmet (4.4): so liest man das Ding als Aufgabe
+	var schein := MeshInstance3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(1.3, 1.3)
+	sq.orientation = PlaneMesh.FACE_Y
+	schein.mesh = sq
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	sm.albedo_texture = _fleck_tex()
+	sm.albedo_color = Color(1.0, 0.75, 0.35, 0.3) if f.has("fuer") else Color(0.9, 0.8, 0.55, 0.18)
+	schein.material_override = sm
+	schein.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	schein.position = Vector3(0, 0.03, 0)
+	n.add_child(schein)
 	var e := f.duplicate()
 	e["n"] = n
 	e["pos"] = n.global_position
 	e["glanz"] = gm
+	e["schein"] = sm
+	e["schein_a"] = sm.albedo_color.a
 	e["done"] = false
 	e["v"] = randf() * TAU
 	funde.append(e)
@@ -510,7 +529,10 @@ func _funde_tick(d: float, hp: Vector3) -> void:
 		if not n.visible:
 			continue
 		var gm: StandardMaterial3D = f.glanz
-		gm.albedo_color.a = 0.35 + 0.45 * pow(maxf(0.0, sin(t * 2.2 + f.v)), 3.0)
+		var puls := pow(maxf(0.0, sin(t * 2.2 + f.v)), 3.0)
+		gm.albedo_color.a = 0.35 + 0.45 * puls
+		if f.has("schein"):
+			(f.schein as StandardMaterial3D).albedo_color.a = float(f.schein_a) * (0.6 + 0.6 * puls)
 		if dist < 1.4 and not game.hero.dead:
 			_aufheben(f)
 
@@ -539,6 +561,8 @@ func _aufheben(f: Dictionary) -> void:
 		game._level_up()
 
 func _fund_mesh(art: String) -> ArrayMesh:
+	if art in Fundstuecke.ARTEN:
+		return Fundstuecke.netz(art)   # die Dinge der Bitten haben seit 4.4 ihre eigene Gestalt
 	var key := "fund_" + art
 	if Deko.cache.has(key):
 		return Deko.cache[key]
@@ -562,16 +586,10 @@ func _fund_mesh(art: String) -> ArrayMesh:
 		"papyrus":
 			_ei(st, Vector3(0, 0.06, 0), Vector3(0.22, 0.055, 0.055))
 			col = Color(0.86, 0.78, 0.56)
-		"anch", "kamm", "kelle", "pinsel", "sistrum":
-			Deko.box(st, Vector3(0.06, 0.22, 0.04), Vector3(0, 0.02, 0))
-			Deko.box(st, Vector3(0.2, 0.05, 0.04), Vector3(0, 0.2, 0))
-			_ei(st, Vector3(0, 0.32, 0), Vector3(0.06, 0.08, 0.025))
-			col = Color(0.72, 0.5, 0.24)
-			glanz = 0.6
-		"salbe", "samen":
+		"salbe":
 			_ei(st, Vector3(0, 0.12, 0), Vector3(0.1, 0.12, 0.1))
 			_ei(st, Vector3(0, 0.26, 0), Vector3(0.05, 0.03, 0.05))
-			col = Color(0.92, 0.88, 0.8) if art == "salbe" else Color(0.6, 0.45, 0.28)
+			col = Color(0.92, 0.88, 0.8)
 		"spiegel":
 			_ei(st, Vector3(0, 0.26, 0), Vector3(0.13, 0.13, 0.02))
 			Deko.box(st, Vector3(0.04, 0.16, 0.04), Vector3(0, 0.0, 0))
@@ -639,7 +657,7 @@ func _tiere_tick(d: float, hp: Vector3) -> void:
 	for e: Tier in tiere:
 		var p := e.n.global_position
 		# nur in der Nähe des Helden: weiter weg steht alles still und wird nicht gezeichnet (Falken immer)
-		var nah := Vector2(p.x - hp.x, p.z - hp.z).length() < 24.0 or e.art == "falke"
+		var nah := Vector2(p.x - hp.x, p.z - hp.z).length() < 24.0 or e.art == "falke" or e.zustand == "heim"
 		if not nah:
 			e.n.visible = false
 			if e.kugel:

@@ -657,6 +657,9 @@ func _found(s: Dictionary) -> void:
 	else:
 		tw.tween_property(n, "scale", Vector3.ONE * 0.05, 0.4)
 	tw.tween_callback(func(): n.visible = false)
+	if s.vis.has("tierobj"):
+		tw.kill()   # 4.4: das Tier verschwindet nicht, es trottet zu seinem Hirten zurück (tier.gd › heimkehr)
+		s.vis.tierobj.heimkehr(helfer.pos if not helfer.is_empty() else game.start_pos)
 	_update_quests()
 	if quest("leute").done:
 		game.hud.banner("%s wartet am Eingang auf dich." % L.wer, "ALLE %s GEFUNDEN" % L.was.to_upper(), 4.5)
