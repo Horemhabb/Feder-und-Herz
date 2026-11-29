@@ -501,11 +501,24 @@ func _bildrect(pfad: String) -> TextureRect:
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
+func _video(pfad: String, schleife: bool) -> Control:
+	if game.get("low_gfx") == true:
+		return null
+	return Zier.video(pfad, schleife)
+
 func _bild(art: Array) -> void:
 	match art[0]:
 		"bild":
 			buehne.add_child(_bildrect(art[1]))
 			ebenen.append([buehne.get_child(-1), 1.0])
+			# bewegtes Bild (Zier.video, 4.3.4): läuft einmal über dem stehenden Bild und bleibt am Ende stehen. Die Kamera
+			# fährt dann nur noch ein wenig mit (Tiefe 0,3), das Video hat seine eigene Fahrt; die Lichter-Ebene entfällt.
+			var v := _video(art[1], false)
+			if v:
+				buehne.add_child(v)
+				ebenen[-1][1] = 0.3
+				ebenen.append([v, 0.3])
+				return
 			# Ebenen für Parallaxe: Figur auf Schwarz oder Staub, mit eigener Tiefe
 			for eb in e.get("ebenen", []):
 				var p := ORDNER % str(eb.get("bild", ""))
@@ -522,6 +535,10 @@ func _bild(art: Array) -> void:
 			# geliehenes breites Bild (Akttafel, Hüter, Titel): stärker verschleiert, damit es nicht wie die Tafel aussieht
 			buehne.add_child(_bildrect(art[1]))
 			ebenen.append([buehne.get_child(-1), 1.0])
+			var vb := _video(art[1], true)   # das Titelbild als Ersatz bewegt sich wie auf dem Titel
+			if vb:
+				buehne.add_child(vb)
+				ebenen.append([vb, 1.0])
 			var dunkel := ColorRect.new()
 			dunkel.color = Color(0.02, 0.02, 0.05, 0.42)
 			dunkel.set_anchors_preset(Control.PRESET_FULL_RECT)

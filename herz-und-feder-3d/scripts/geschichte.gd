@@ -271,6 +271,20 @@ static func fuell(v: Variant) -> Variant:
 static func gewaehlt(stunde: int) -> String:
 	return str(Spiel.wahl.get(str(stunde), ""))
 
+# Bild zur Entscheidung der Stunde n (1 bis 12): Pfad der Datei, auch wenn sie noch fehlt
+static func wahl_bild_pfad(n: int, w: String) -> String:
+	return "res://ui/szenen/wahl_%02d_%s.webp" % [n, w]
+
+# Bild des gewählten Ausgangs der Stunde n, oder "" (nicht entschieden oder Bild noch nicht gemalt: dann bleibt es beim Text).
+# w: ein anderer Ausgang als der gewählte ("maat" oder "isfet"), sonst der gewählte
+static func wahl_bild(n: int, w := "") -> String:
+	if w == "":
+		w = gewaehlt(n)
+	if w != "maat" and w != "isfet":
+		return ""
+	var p := wahl_bild_pfad(n, w)
+	return p if ResourceLoader.exists(p) else ""
+
 # Was die Figur der Stunde n über frühere Entscheidungen sagt (vor ihrem Gruß, beim ersten Gespräch)
 static func echo(n: int) -> Array:
 	var aus := []
@@ -304,6 +318,15 @@ static func ba_satz(stunde: int) -> String:
 	if wer == "Dein eigener Ba":
 		return fuell(h.get("ba_eigen", ""))
 	return fuell(h.get("ba", ""))
+
+# Bilder der gewählten Ausgänge der Stunden 1 bis 4 (nur die vorhandenen), für den Rückblick
+static func akt1_bilder() -> Array:
+	var b := []
+	for n in [1, 2, 3, 4]:
+		var p := wahl_bild(n)
+		if p != "":
+			b.append(p)
+	return b
 
 # Rückblick am Ende des ersten Aktes: was die Entscheidungen hinterlassen haben (Main › _aktende_lohn)
 const RUECKBLICK := {

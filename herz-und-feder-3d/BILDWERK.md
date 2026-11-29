@@ -74,6 +74,7 @@ Bewährt sind damit: Emblem (`aegypt`), Porträt nah, Hüter, Szene. Neu und ung
 | 3 `welt` | eigene Wände und Böden für die Stunden 6–12, zweite Wandart, Sand, Wasser, Himmel | stunden_flaechen, boden_neu, wand_varianten, wasser_himmel; Reserve stunden_flaechen_d, lebewesen | 78 (+53) | 6 h 50 (ohne Kacheln 4 h 00) | Sand sofort, Stunden nach Code |
 | 4 `boden_wand` | Abziehbilder, Wandbilder, Tore, Teppiche, Säulen | abziehbilder, wandbilder, tore, teppiche, saeulen; Reserve abziehbilder_d, wandbilder_d, vorlagen_mehr | 108 (+44) | 5 h 33 | nach Code |
 | 5 `erzaehlung` | Titel, Hüter 9–12, Ladebild je Stunde, Lexikon | titel, hueter_spaet, ladebilder, buchbilder; Reserve buchbilder_d, ladebilder_d, vorlagen_mehr | 110 (+50) | 4 h 41 | Titel sofort, Hüter fast sofort, Rest nach Code |
+| 6 `wahl` | ein Bild je Ausgang der zwölf Entscheidungen (24 Motive), acht Bilder für die Einführung | wahl, einfuehrung; Reserve wahl_d, lebewesen | 96 (+63) | 4 h 20 | nach Code (Entscheidungsfenster, Rückblick, Einführung); Einbau über `einbauen.bat szenen` nach `ui/szenen/` |
 
 **Warum diese Reihenfolge:** Die Szenen zuerst, weil die Geschichte neu ist und ihre 22 Sequenzen bis dahin Ersatzbilder zeigen; sie sind sofort im Spiel, ohne Code, und der Stil `szene` ist bewährt. Die gemalte Oberfläche läuft in derselben Nacht mit, weil sie klein ist und ebenfalls ohne Code wirkt. Danach die Dinge (sofort im Spiel), dann die Welt und Boden/Wand (brauchen Code), zuletzt die Erzählung (ihr Bestes, die Enden, steckt jetzt in den Szenen). Die Fellmuster der Tiere sind Reserve: Sie wirken erst, wenn Claude die Tafel neu rechnet, und ihre Felder sind klein.
 
@@ -153,6 +154,9 @@ Bewährt sind damit: Emblem (`aegypt`), Porträt nah, Hüter, Szene. Neu und ung
 | 58 | `zier_sterne` (nahtlos) | 3 | 16 min | **sofort** | `einbauen.bat zier` (512 px, nahtlos) |
 | 59 | Reserve `zier_ornamente` (Stil `ding`) | 12 | 21 min | **sofort** | `einbauen.bat zier` (freigestellt, Dateigröße wie die erzeugten) |
 | 60 | Reserve `lebewesen` (Stil `flaeche`, nahtlos) | 39 | 3 h 25 (ohne Kacheln 2 h) | nach Neurechnen der Tiertafel | `einbauen.bat lebewesen` → `bilder/lebewesen/`, dann `kleintiere_tafel.py` (Claude) |
+| 61 | `wahl` (Stil `szene`, 24 Motive `wahl_<stunde>_<maat\|isfet>`, wie `Geschichte.gewaehlt`) | 72 | 3 h 15 | nach Code | `einbauen.bat szenen` → `ui/szenen/wahl_01_maat.webp` … |
+| 62 | `einfuehrung` (Stil `szene`, acht Motive `lehr_*`) | 24 | 1 h 05 | nach Code | `einbauen.bat szenen` → `ui/szenen/lehr_*.webp` |
+| 63 | Reserve `wahl_d` | 24 | 1 h 05 | nach Code | wie `wahl` |
 
 ### Texturen im Einbau
 

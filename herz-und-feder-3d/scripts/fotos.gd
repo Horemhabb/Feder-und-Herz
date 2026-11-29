@@ -1,7 +1,7 @@
 class_name Fotos extends Node
 # Bildschirmfotos (Start mit „-- --neu --fotos --seed=1“, oder „--fotos=1,5,7“ für eine Auswahl, auch „--fotos=3-6“):
-# legt eine neue Figur an, besucht die gewählten Stunden und speichert nach test_out/fotos/ je Stunde zwei Bilder
-# (stunde_NN_start.png am Eingang, stunde_NN_rudel.png vor dem ersten Rudel), dazu Titelbild, Fähigkeitenbaum und Tasche.
+# legt eine neue Figur an, besucht die gewählten Stunden und speichert nach test_out/fotos/ je Stunde drei Bilder
+# (stunde_NN_start.png am Eingang, stunde_NN_rudel.png vor dem ersten Rudel, stunde_NN_hueter.png mit Pforte und Beute), dazu Titelbild, Fähigkeitenbaum und Tasche.
 # Gedacht für den Pull Request: Der Auftraggeber sieht alle Stunden, ohne zu spielen, und die Entwickler-KI sieht,
 # ob etwas kaputt aussieht. Braucht einen Bildschirm (unter Linux: xvfb-run -a … --rendering-driver opengl3).
 # Ein schwarzes oder leeres Bild zählt als Fehler. Ausgabe am Ende: „FOTOS: n Bilder“, Rückgabewert 0 oder 1.
@@ -191,6 +191,7 @@ func run() -> void:
 			freimachen(G)
 			ruhig(G)
 			shot("stunde_%02d_rudel" % h)
+		await hueter_foto(G, h)
 		print("  Stunde %d: %.1f s" % [h, (Time.get_ticks_msec() - t_h) / 1000.0])
 	# Fähigkeitenbaum und Tasche zuletzt: mit etwas Stufe, gelernten Fähigkeiten und Beute, damit sie nicht leer aussehen
 	G = g()
@@ -227,6 +228,41 @@ func run() -> void:
 	await wait(0.3)
 	await oberflaeche(g())
 	ende()
+
+# Nach dem Sieg über den Hüter: Pforte steht, Beute liegt am Boden, Kamera in normaler Spielsicht (B2).
+# Hier zeigte sich einmal, dass die Pforte die Namen der Beute verdeckte.
+func hueter_foto(G: Node, h: int) -> void:
+	if G.boss == null or G.boss.state == Foe.St.DEAD:
+		fehler("Stunde %d: kein Hüter zum Fällen" % h)
+		return
+	var lair: Vector3 = Welt.cell_pos(G.karte.lair)
+	# die Figur steht in einigem Abstand zur Arena, wie nach dem Kampf; die Pforte fragt erst in der Nähe
+	var wo := platz_vor(G, lair, 8.0)
+	if wo == Vector3.INF:
+		wo = G.arena_ort()
+	G.hero.global_position = wo
+	G.cam_pos = wo
+	ruhig(G)
+	await wait(0.5)
+	G.boss.hit(99999.0, G.hero.global_position)
+	# warten, bis die Pforte steht und der Torblick der Kamera vorbei ist (gate_cine_t läuft ab)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 25000 and (G.gate == null or G.gate_cine_t > 0.0):
+		await wait(0.2)
+	if G.gate == null:
+		fehler("Stunde %d: nach dem Hüter steht keine Pforte" % h)
+		return
+	G.cam_pos = G.hero.global_position
+	await wait(0.8)
+	freimachen(G)
+	ruhig(G)
+	var beute := 0
+	for b in G.loot:
+		if is_instance_valid(b):
+			beute += 1
+	if beute == 0:
+		fehler("Stunde %d: nach dem Hüter liegt keine Beute am Boden" % h)
+	shot("stunde_%02d_hueter" % h)
 
 # Nur die Oberfläche (Start mit „-- --neu --fotos=ui“): Titel, Tafel der ersten Stunde und jede Fläche einmal
 static func nur_ui() -> bool:
@@ -363,6 +399,51 @@ func oberflaeche(G: Node) -> void:
 	shot("ui_werkstatt")
 	H.close_bag()
 	await wait(0.3)
+	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand
+	H.pad_aktiv = true
+	G.toggle_menu()
+	await wait(0.5)
+	shot("ui_pad_menue")
+	H.menue.geh("einstellungen")
+	await wait(0.4)
+	H.fokus_setze(H.menue, 3)
+	await wait(0.3)
+	shot("ui_pad_einstellungen")
+	G.toggle_menu()
+	await wait(0.3)
+	G.toggle_bag()
+	await wait(0.5)
+	for t in H.overlay.find_children("*", "Tasche", true, false):
+		t.sel = {"bag": 0}
+		t.render()
+	await wait(0.4)
+	H.fokus_setze(H.overlay, 2)
+	await wait(0.3)
+	shot("ui_pad_tasche")
+	G.toggle_bag()
+	await wait(0.3)
+	get_tree().paused = true
+	H.show_dialog("EINE BITTE", "Merit, Tochter des Schreibers", "am Eingang der Stunde", ["„Mein Bruder ist vorausgegangen.“"],
+		[["„Ich halte die Augen offen.“", nichts], ["„Was steht auf dem Leinen?“", nichts], ["„Jetzt nicht.“", nichts]], "P01")
+	await wait(0.4)
+	H.fokus_setze(H.overlay, 1)
+	await wait(0.3)
+	shot("ui_pad_gespraech")
+	H.show_chest("PRUNKFUND", "Truhe eines Schreibers", [], "", nichts, nichts)
+	await wait(0.4)
+	H.fokus_setze(H.overlay, 1)
+	await wait(0.3)
+	shot("ui_pad_truhe")
+	H._close()
+	get_tree().paused = false
+	H.show_intro(true)
+	await wait(0.6)
+	H.fokus_setze(H.overlay, 1)
+	await wait(0.3)
+	shot("ui_pad_klassen")
+	H._close()
+	H.pad_aktiv = false
+	await wait(0.2)
 
 # Stimmt die Stunde? Name der Tafel gegen die Stunde, die verlangt war
 func check_stunde(G: Node, h: int) -> void:

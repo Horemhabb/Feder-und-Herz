@@ -1,6 +1,6 @@
 # Nachtschichten für ComfyUI
 
-Stand 26.11.2026, Bildwerk 5.4.0. Was der PC in den nächsten Nächten rechnet, und was du abends und morgens tust. Hintergrund und Regeln: `BILDWERK.md`.
+Stand 29.11.2026, Bildwerk 5.4.0 (Nacht 6 neu, nur der Plan hat sich geändert). Was der PC in den nächsten Nächten rechnet, und was du abends und morgens tust. Hintergrund und Regeln: `BILDWERK.md`.
 
 **Reihenfolge:** erst Nacht 0 (knapp eine Stunde, Proben). Die Tafeln schickst du Claude. Erst wenn Claude „trägt“ sagt, laufen die großen Nächte, zuerst die Szenen.
 
@@ -12,6 +12,7 @@ Stand 26.11.2026, Bildwerk 5.4.0. Was der PC in den nächsten Nächten rechnet, 
 | 3 Welt | eigene Wände und Böden für die Stunden 6 bis 12, zweite Wandart, neuer Sand, Wasser | 78 | 4 h (nahtlos 6 h 50) + Reserve | Sand sofort, Rest braucht Code |
 | 4 Boden und Wand | Risse, Sand, Blut, Scherben auf dem Boden; Reliefs, Tore, Teppiche, Säulen | 108 | 5 h 30 + Reserve | braucht Code |
 | 5 Erzählung | Titelbild, Hüter 9 bis 12, ein Bild je Stunde, Lexikon | 110 | 4 h 40 + Reserve | Titel sofort, Hüter fast sofort |
+| **6 Wahl** (neu) | ein Bild je Ausgang der zwölf Entscheidungen (24 Motive), acht Bilder für die Einführung | 96 | 4 h 20 + Reserve | braucht Code (Claude baut Entscheidungsfenster und Rückblick um) |
 
 Jede Nacht hört nach 7 Stunden 30 auf, neue Reserve-Bilder zu beginnen (Reserve sind u. a. die Fellmuster der Tiere). Fertige Bilder werden nie doppelt gerechnet: Bricht eine Nacht ab, startest du sie einfach noch einmal.
 
@@ -121,6 +122,33 @@ Nur nachsehen, ohne etwas zu schreiben:
 .\einbauen.bat pruefen
 ```
 
+## Nacht 6: Wahl (neu, 29.11.)
+
+**Warum:** Die Entscheidungen sind das Herz der Geschichte (Ruder, Garbe, Königsname, Sternenherz …), im Spiel aber nur zwei Zeilen Text. Nach dieser Nacht zeigt jede Wahl ihr Bild: im Fenster, in dem du dich entscheidest, und im Rückblick am Ende von Akt 1. Dazu acht kleine Bilder für die Einführung (Laterne, Trank, Seelenkrug, Schrein, Feuerschale, Pforte, Champion, Truhe), die als Nächstes gebaut wird.
+
+Nur der Plan ist neu, `bildwerk.bat` und `einbauen.bat` bleiben. Claude nennt dir den `<STAND>`. In **PowerShell**:
+```
+cd C:\CF
+```
+```
+curl.exe -L -o bildwerk_plan.json https://raw.githubusercontent.com/Horemhabb/Feder-und-Herz/<STAND>/herz-und-feder-3d/tools/bildwerk/bildwerk_plan.json
+```
+Erst ansehen, was kommt (es muss „Nacht 6: Wahl“ und 96 Bilder zeigen):
+```
+.\bildwerk.bat nacht 6 --trocken
+```
+Dann starten (ComfyUI muss laufen):
+```
+.\bildwerk.bat nacht 6
+```
+Rückfragen wie immer: Enter. Morgens die Tafeln aus der Zusammenfassung schicken (`wahl`, `einfuehrung`). Claude wählt vor, du bestätigst, dann:
+```
+.\einbauen.bat szenen
+```
+und bei der Frage nach `sync.bat` `j` und Enter. Sichtbar werden die Bilder erst, wenn Claude den Code dazu gebaut hat (Pull Request).
+
+**Worauf du auf den Tafeln achtest:** Ist die Figur von hinten und ohne Gesicht? Ist die Laterne die alte aus Bronze? Steht nirgends Schrift? Bei Stunde 6 (Nebet heimschicken oder bleiben lassen): Ist der Vogel mit Mädchenkopf zu erkennen?
+
 ## Schon heute möglich (ohne ComfyUI)
 
 Die Texturen der Stunden 6 bis 12 aus Stufe 4 sind gerechnet, aber nie gemessen worden. Das baut ihre Tafeln neu, 2 × 2 gekachelt und mit Messwerten:
@@ -167,5 +195,8 @@ Ohne Code: Szenenbilder (`ui/szenen/<name>.webp`, Namen wie `scripts/szenen.gd`,
 15. **Ladebilder** (`ui/laden/lade01` … `lade12.webp`): `Stunden.lade_bild(n)` wie `akt_bild`, bei `hud.show_chapter` in `main.gd`.
 16. **Lexikon** (`ui/lexikon/lx_<id>.webp`, `<id>` wie `lexikon.gd › W`): Lexikon-Seite im Menü.
 17. ~~Bodenzeichen, Effektbilder, Friese~~ eingebaut (`scripts/zierwelt.gd`): Zeichen des Hüters je Stunde (`Zierwelt.HUETER`), Zauberkreise, Feuerschalen und Seelenkrüge; Effektbilder in Lagerfeuer, Feuerschalen, Aufstieg, Truhen, Champions, Pforte, Sternmagie; Friese je Stunde (`Zierwelt.FRIES_STUNDE`). Neue Dateien dieser Ordner brauchen beim Import Mipmaps (siehe die vorhandenen `.import`).
+
+18. **Entscheidungsbilder** (`ui/szenen/wahl_<stunde>_<maat|isfet>.webp`, Nacht 6): im Entscheidungsfenster (`hud.gd`, wo `Geschichte.H[n].wahl` gezeigt wird) nach der Wahl das Bild des Ausgangs; im Rückblick am Ende von Akt 1 (`main.gd › _aktende_lohn`, `Geschichte.akt1_rueckblick`) die vier Bilder der Stunden 1 bis 4 nebeneinander. Fehlt eine Datei, bleibt es beim Text.
+19. **Einführung** (`ui/szenen/lehr_*.webp`, Nacht 6): neben den Hinweisen der Einführung (noch zu bauen, FAHRPLAN Etappe B).
 
 Die drei alten „Enden“ (Stufe `enden` aus dem ersten Entwurf) sind gestrichen: Die neue Geschichte hat eigene Schlussbilder (`sz_finale_leicht`, `sz_finale_schwebe`, `sz_finale_schwer`).

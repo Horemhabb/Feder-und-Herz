@@ -1353,6 +1353,61 @@
    "im_spiel": "nach einbauen.bat lebewesen rechnet Claude tools/figurenfabrik/kleintiere_tafel.py neu (models/tiere/tiere_tafel.webp)",
    "einbau": "lebewesen",
    "kachel": "xy"
+  },
+  "wahl": {
+   "titel": "Entscheidungen: ein Bild je Ausgang der zwölf Entscheidungen (Stil szene)",
+   "gruppen": [
+    "wahl"
+   ],
+   "stile": [
+    "szene"
+   ],
+   "varianten": [
+    "a",
+    "b",
+    "c"
+   ],
+   "ansichten": "szene",
+   "breite": 1280,
+   "hoehe": 720,
+   "im_spiel": "nach Code: Bild im Entscheidungsfenster und im Rückblick am Ende jedes Aktes (ui/szenen/wahl_<stunde>_<maat|isfet>.webp)",
+   "einbau": "szenen"
+  },
+  "einfuehrung": {
+   "titel": "Einführung: acht kleine Bilder für die ersten fünf Minuten (Laterne, Trank, Seelenkrug, Schrein, Feuer, Pforte, Champion, Truhe)",
+   "gruppen": [
+    "einfuehrung"
+   ],
+   "stile": [
+    "szene"
+   ],
+   "varianten": [
+    "a",
+    "b",
+    "c"
+   ],
+   "ansichten": "szene",
+   "breite": 1280,
+   "hoehe": 720,
+   "im_spiel": "nach Code: Bild neben dem Hinweis der Einführung (FAHRPLAN Etappe B)",
+   "einbau": "szenen"
+  },
+  "wahl_d": {
+   "titel": "Reserve: Entscheidungen, vierte Variante",
+   "gruppen": [
+    "wahl"
+   ],
+   "stile": [
+    "szene"
+   ],
+   "varianten": [
+    "d"
+   ],
+   "ansichten": "szene",
+   "breite": 1280,
+   "hoehe": 720,
+   "im_spiel": "wie wahl",
+   "einbau": "szenen"
   }
  },
  "motive": [
@@ -3864,6 +3919,230 @@
    "motiv": "cat fur, sandy tabby with faint darker stripes",
    "tex": "",
    "datei": "katze_fell"
+  },
+  {
+   "id": "wahl_01_maat",
+   "name": "Stunde 1: das Ruder für Mahaf aufgehoben",
+   "gruppe": "wahl",
+   "motiv": "{FIGUR}, tying a long wooden ferryman's oar onto their back on a dark riverbank, an empty reed ferry boat drifting away on black water",
+   "tex": "deep night blue and warm amber colors"
+  },
+  {
+   "id": "wahl_01_isfet",
+   "name": "Stunde 1: das Zedernholz in der Laterne verbrannt",
+   "gruppe": "wahl",
+   "motiv": "{LATERNE}, raised high on a dark riverbank, a tall white-gold flame leaping out of it, far away on the horizon the small warm windows of a desert town flicker",
+   "tex": "deep night blue and harsh white-gold colors"
+  },
+  {
+   "id": "wahl_02_maat",
+   "name": "Stunde 2: die erste Garbe geopfert",
+   "gruppe": "wahl",
+   "motiv": "a single golden sheaf of barley laid on a low stone offering table in dark underworld fields of tall barley, far off a farmer woman with a bronze sickle bows her head",
+   "tex": "deep night blue and dull gold colors"
+  },
+  {
+   "id": "wahl_02_isfet",
+   "name": "Stunde 2: das Korn selbst gegessen",
+   "gruppe": "wahl",
+   "motiv": "{FIGUR}, kneeling among dark barley stalks, a torn empty sheaf on the ground, small red clay jars hanging from a linen belt",
+   "tex": "deep night blue and dull gold colors"
+  },
+  {
+   "id": "wahl_03_maat",
+   "name": "Stunde 3: dem König seinen Namen zurückgegeben",
+   "gruppe": "wahl",
+   "motiv": "a mummified king in a golden headdress sitting up in his black stone sarcophagus in a dark hall of columns, before him stands {FIGUR}, holding up a small glowing blue faience shard",
+   "tex": "deep night blue and dull gold colors"
+  },
+  {
+   "id": "wahl_03_isfet",
+   "name": "Stunde 3: die Scherbe an Grabräuber verkauft",
+   "gruppe": "wahl",
+   "motiv": "hooded tomb robbers in a dark tomb corridor weighing a small glowing blue faience shard, a heavy linen pouch changing hands, behind them a sarcophagus lid lies broken",
+   "tex": "deep shadow and cold blue colors"
+  },
+  {
+   "id": "wahl_04_maat",
+   "name": "Stunde 4: das Herz dem Stern zurückgegeben",
+   "gruppe": "wahl",
+   "motiv": "a hunched dim man made of faded starlight sitting on dark dunes, cradling a small glowing white heart against his chest, lifting his head towards an empty dark place in the northern sky",
+   "tex": "deep night blue and silver colors"
+  },
+  {
+   "id": "wahl_04_isfet",
+   "name": "Stunde 4: das Herz in die Laterne gelegt",
+   "gruppe": "wahl",
+   "motiv": "{LATERNE}, its flame burning pure white, held over dark dunes, behind it a dim man made of faded starlight sinks his head onto his chest",
+   "tex": "deep night blue and cold white colors"
+  },
+  {
+   "id": "wahl_05_maat",
+   "name": "Stunde 5: den eigenen Krug zerschlagen",
+   "gruppe": "wahl",
+   "motiv": "a white alabaster jar with a sealed lid shattering on a dark cave floor, sharp white shards flying, a small white feather drifting down among them",
+   "tex": "deep violet and warm amber colors"
+  },
+  {
+   "id": "wahl_05_isfet",
+   "name": "Stunde 5: den eigenen Krug mitgenommen",
+   "gruppe": "wahl",
+   "motiv": "a small white alabaster jar with a feather seal tucked into the linen belt of {FIGUR}, in a vast dark cave full of sealed clay jars",
+   "tex": "deep violet and warm amber colors"
+  },
+  {
+   "id": "wahl_06_maat",
+   "name": "Stunde 6: Nebet heimgeschickt",
+   "gruppe": "wahl",
+   "motiv": "{BA} with a strip of white linen tied around her, rising upwards alone through deep darkness along a thin golden thread",
+   "tex": "deep night blue and pale gold colors"
+  },
+  {
+   "id": "wahl_06_isfet",
+   "name": "Stunde 6: Nebet bleibt",
+   "gruppe": "wahl",
+   "motiv": "{BA}, pale and half transparent, perched on the shoulder of {FIGUR}, a folded strip of white linen lying untouched on the ground",
+   "tex": "deep night blue and pale green colors"
+  },
+  {
+   "id": "wahl_07_maat",
+   "name": "Stunde 7: die Fessel der Göttin gebracht",
+   "gruppe": "wahl",
+   "motiv": "a scorpion resting on the head of a tall Egyptian goddess in white linen, she holds a knotted red cord and looks west across pale sand where something moves",
+   "tex": "deep night blue and blood red colors"
+  },
+  {
+   "id": "wahl_07_isfet",
+   "name": "Stunde 7: die Fessel um die eigene Waffe gewickelt",
+   "gruppe": "wahl",
+   "motiv": "a short bronze sword with a knotted red cord wound around its hilt, glowing like an ember, on the bow of a golden boat behind it stands a goddess with empty hands",
+   "tex": "deep night blue and blood red colors"
+  },
+  {
+   "id": "wahl_08_maat",
+   "name": "Stunde 8: die Wabe in die stumme Gruft gelegt",
+   "gruppe": "wahl",
+   "motiv": "a golden honeycomb laid before a sealed stone tomb door cut into a dark cliff, golden bees streaming out of the cracks in the stone",
+   "tex": "deep night blue and warm honey gold colors"
+  },
+  {
+   "id": "wahl_08_isfet",
+   "name": "Stunde 8: den Honig gegessen",
+   "gruppe": "wahl",
+   "motiv": "a broken honeycomb dripping golden honey on a dark stone ledge, beside it a sealed silent tomb door, cold and grey",
+   "tex": "deep night blue and faint turquoise colors"
+  },
+  {
+   "id": "wahl_09_maat",
+   "name": "Stunde 9: das Ruder auf die leere Bank gelegt",
+   "gruppe": "wahl",
+   "motiv": "a long wooden oar laid across an empty rowing bench of a golden boat on a black river, the ghostly rower beside it moving a little aside",
+   "tex": "deep night blue and gold colors"
+  },
+  {
+   "id": "wahl_09_isfet",
+   "name": "Stunde 9: das Ruder zerbrochen",
+   "gruppe": "wahl",
+   "motiv": "a wooden oar split lengthwise on the deck of a golden boat, tiny golden amulets and blue beads spilling out of the hollow wood",
+   "tex": "deep night blue and gold colors"
+  },
+  {
+   "id": "wahl_10_maat",
+   "name": "Stunde 10: den Namen über das Wasser gerufen",
+   "gruppe": "wahl",
+   "motiv": "{FIGUR}, standing at the edge of dark primeval water, the water parting, a weary pale figure wading slowly ashore",
+   "tex": "deep teal and pale silver colors"
+  },
+  {
+   "id": "wahl_10_isfet",
+   "name": "Stunde 10: das Siegel zu Staub zerrieben",
+   "gruppe": "wahl",
+   "motiv": "a small blue faience seal crushed to glittering blue dust on a flat dark stone, the dust blowing away over still dark water",
+   "tex": "deep teal and pale silver colors"
+  },
+  {
+   "id": "wahl_11_maat",
+   "name": "Stunde 11: das Papyrus des Sammlers zur Waage getragen",
+   "gruppe": "wahl",
+   "motiv": "{FIGUR}, carrying a heavy bundle of papyrus sheets bound with cord away from a pit of red fire, beside the pit stands {HAREMHAB}, his empty hands lowered",
+   "tex": "black and deep red colors"
+  },
+  {
+   "id": "wahl_11_isfet",
+   "name": "Stunde 11: Haremhab verbrennt es",
+   "gruppe": "wahl",
+   "motiv": "a bundle of papyrus sheets falling into a deep pit of fire that burns green, thousands of sparks rising into the black sky, at the edge stands {HAREMHAB}, very straight",
+   "tex": "black and poison green colors"
+  },
+  {
+   "id": "wahl_12_maat",
+   "name": "Stunde 12: die Feder zurück auf die Waage gelegt",
+   "gruppe": "wahl",
+   "motiv": "a single white ostrich feather lying on one golden pan of a giant balance scale in a dark hall of columns, both pans hanging perfectly level",
+   "tex": "deep night blue and gold colors"
+  },
+  {
+   "id": "wahl_12_isfet",
+   "name": "Stunde 12: Blei in den Kiel gedrückt",
+   "gruppe": "wahl",
+   "motiv": "close view of the golden beam of a giant balance scale, a tiny dull grey bead of lead pressed into it, far behind at a great gate a tall shadow of black smoke",
+   "tex": "deep night blue and dull grey colors"
+  },
+  {
+   "id": "lehr_laterne",
+   "name": "Einführung: die Laterne vertreibt das Dunkel",
+   "gruppe": "einfuehrung",
+   "motiv": "{FIGUR}, raising {LATERNE} in a dark tomb corridor, black shadowy creatures shrinking back from its warm amber glow",
+   "tex": "warm amber against deep night blue"
+  },
+  {
+   "id": "lehr_trank",
+   "name": "Einführung: Heiltrank",
+   "gruppe": "einfuehrung",
+   "motiv": "a small round red clay jar with a wax stopper standing on a dark stone step, a soft red glow inside it",
+   "tex": "warm red against deep night blue"
+  },
+  {
+   "id": "lehr_seelenkrug",
+   "name": "Einführung: Seelenkrug zerschlagen",
+   "gruppe": "einfuehrung",
+   "motiv": "a tall clay jar with a white feather seal bursting apart on a dark tomb floor, a small turquoise soul light rising out of the shards",
+   "tex": "deep night blue and turquoise colors"
+  },
+  {
+   "id": "lehr_schrein",
+   "name": "Einführung: Schrein des Thot",
+   "gruppe": "einfuehrung",
+   "motiv": "a small stone shrine with a statue of {THOT} holding a palette, a quiet pale blue glow around it in a dark hall",
+   "tex": "deep night blue and pale blue colors"
+  },
+  {
+   "id": "lehr_feuer",
+   "name": "Einführung: Feuerschale entzünden",
+   "gruppe": "einfuehrung",
+   "motiv": "a bronze fire bowl on a tall stand flaring into warm flame in a dark desert ruin, sparks rising",
+   "tex": "warm amber and ember red against deep night blue"
+  },
+  {
+   "id": "lehr_pforte",
+   "name": "Einführung: die Pforte nach dem Hüter",
+   "gruppe": "einfuehrung",
+   "motiv": "a great Egyptian pylon gate rising out of the desert sand, two jackal-headed guardian statues beside it, sand pouring from its stones",
+   "tex": "deep night blue and gold colors"
+  },
+  {
+   "id": "lehr_champion",
+   "name": "Einführung: Champion",
+   "gruppe": "einfuehrung",
+   "motiv": "a monstrous jackal warrior with a burning golden aura and a crown of red fire, larger than the others behind him in a dark tomb hall",
+   "tex": "deep night blue and fiery gold colors"
+  },
+  {
+   "id": "lehr_truhe",
+   "name": "Einführung: Truhe",
+   "gruppe": "einfuehrung",
+   "motiv": "an open painted wooden chest in a dark tomb chamber, golden jewellery and blue beads glittering inside",
+   "tex": "deep night blue and warm gold colors"
   }
  ],
  "einbau": {
@@ -4264,6 +4543,20 @@
    ],
    "stunden": 7.5,
    "danach": "Tafeln schicken; Titel und Hüter fast sofort, der Rest mit Code."
+  },
+  "wahl": {
+   "titel": "Nacht 6: Wahl (ein Bild je Ausgang der zwölf Entscheidungen, Bilder für die Einführung)",
+   "zweck": "Die Entscheidungen sind das Herz der Geschichte, aber heute nur Text. Danach zeigt jede Wahl ihr Bild, im Entscheidungsfenster und im Rückblick am Ende von Akt 1. Die Einführung bekommt acht kleine Bilder.",
+   "stufen": [
+    "wahl",
+    "einfuehrung"
+   ],
+   "fuellen": [
+    "wahl_d",
+    "lebewesen"
+   ],
+   "stunden": 7.5,
+   "danach": "Tafeln schicken; Claude wählt vor; einbauen.bat szenen (legt die Bilder nach ui/szenen/); sync.bat. Im Spiel erscheinen sie erst mit dem Code (Claude)."
   }
  },
  "hinweis_naechte": "Nächte: bildwerk.bat nacht <Nummer oder Name>, Nummern in dieser Reihenfolge ab 0. stufen in der Reihenfolge ihres Nutzens; fuellen: Reserve-Stufen, die nur laufen, solange der Zeitrahmen 'stunden' (ab Beginn) noch reicht. Die Lebewesen laufen als Reserve in den Nächten 1 bis 3.",
