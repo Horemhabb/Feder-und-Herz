@@ -388,6 +388,11 @@ func run() -> void:
 	var G := g()
 	check("Startbildschirm liegt über dem Spiel, Spiel steht", G.hud.overlay != null and get_tree().paused and not G.started)
 	check("ohne Spielstand: Startbildschirm im Modus „Neue Figur“", G.hud.intro_new and not Spiel.hat_stand)
+	# Titel (titelbuehne.gd): erst der Vorhang, E öffnet die Wahl der Figur, ein zweites E betritt die Nacht
+	check("Titel: zuerst nur der Vorhang über dem bewegten Bild", G.hud.intro_stufe == 0 and G.hud.root.get_node_or_null("Titelbuehne") != null)
+	await key(KEY_E)
+	await wait(0.4)
+	check("Titel: E öffnet die Wahl der Figur", G.hud.intro_stufe == 1 and G.hud.overlay != null and not G.started)
 	await key(KEY_E)
 	await wait(2.0)
 	G = g()
@@ -1077,6 +1082,7 @@ func run() -> void:
 	await pad_knopf(JOY_BUTTON_A)
 	check("Gamepad: Steuerkreuz rechts und A wählen die zweite Klasse (%s)" % G3.hud.intro_cls, G3.hud.intro_cls == Klassen.ORDER[1])
 	check("Gamepad: nach der Klassenwahl bleibt der Fokus auf der Karte", G3.hud.fokus_index(G3.hud.overlay) == 1)
+	await pruef_titel(G3)
 	G3.hud._close()
 	get_tree().paused = false
 	await pad_knopf(JOY_BUTTON_START)
@@ -1295,3 +1301,39 @@ func pruef_natur(G: Node) -> void:
 				break
 		check("Tiere: das gefundene Schaf trottet zum Hirten und bleibt sichtbar (%.1f m vor dem Ziel)" % schaf.n.global_position.distance_to(ziel), schaf.n.global_position.distance_to(ziel) < 2.6 and is_equal_approx(schaf.n.scale.x, gr) and schaf.sichtbar)
 	schaf.entfernen()
+# Titel und bewegte Bilder (Gruppe H, 4.4): die Bühne bleibt beim Neuzeichnen stehen, das Video läuft auf jeder Stufe
+# außer „Minimal“ (auf dem Titel auch dort), B führt von der Wahl zurück zum Vorhang, ohne Titel ist die Bühne fort.
+func pruef_titel(G3: Node) -> void:
+	var H = G3.hud
+	var b: Titelbuehne = H.root.get_node_or_null("Titelbuehne")
+	check("Titel: die Bühne liegt gleich unter dem Fenster", b != null and b.get_index() == H.overlay.get_index() - 1)
+	var vp: VideoStreamPlayer = b.spieler() if b else null
+	check("Titel: das Titelvideo läuft als Schleife", vp != null and vp.loop and vp.is_playing())
+	await wait(0.3)
+	var pos := vp.stream_position if vp else 0.0
+	H.intro_cls = Klassen.ORDER[2]
+	H._render_intro()
+	await wait(0.3)
+	var b2: Titelbuehne = H.root.get_node_or_null("Titelbuehne")
+	check("Titel: eine andere Klasse wählen lässt das Video weiterlaufen (%.2f s → %.2f s)" % [pos, vp.stream_position if vp else 0.0],
+		b2 == b and vp != null and is_instance_valid(vp) and vp.stream_position > pos)
+	await pad_knopf(JOY_BUTTON_B)
+	await wait(0.2)
+	check("Titel: B führt von der Wahl zurück zum Vorhang", H.intro_stufe == 0 and H.overlay != null and H.overlay.has_meta("titel"))
+	var g0 = G3.guete
+	G3.guete = 3
+	var aus := not Zier.videos_an(G3) and Zier.videos_an(G3, true)
+	G3.guete = 2
+	aus = aus and Zier.videos_an(G3)
+	G3.guete = g0
+	check("Bewegte Bilder: aus nur auf der Stufe „Minimal“, auf dem Titel immer", aus)
+	var vz := Zier.video("res://ui/szenen/sz_auftakt_4.webp", false)
+	var lang := (vz.get_child(0) as VideoStreamPlayer).get_stream_length() if vz else 0.0
+	check("Bewegte Bilder: das Tor des Auftakts trägt die Einstellung (%.1f s)" % lang, lang > 7.5)
+	if vz:
+		vz.free()
+	H._close()
+	await wait(0.1)
+	check("Titel: ohne Titel räumt die Bühne sich ab", H.root.get_node_or_null("Titelbuehne") == null)
+	H.show_intro(true)
+	await wait(0.3)

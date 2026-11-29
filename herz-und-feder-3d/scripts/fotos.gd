@@ -140,8 +140,14 @@ func run() -> void:
 		fehler("kein Startbildschirm da (Start ohne --neu?)")
 	await wait(1.0)
 	shot("00_titel")
+	# erst der Vorhang, dann die Wahl der Figur (titelbuehne.gd): zweimal drücken
 	if not G.hud.press_primary():
 		fehler("der Startknopf ließ sich nicht drücken")
+		return ende()
+	await wait(0.8)
+	shot("00_titel_wahl")
+	if not G.hud.press_primary():
+		fehler("der Startknopf der Wahl ließ sich nicht drücken")
 		return ende()
 	G = await auf_tafel(G)
 	if G == null:

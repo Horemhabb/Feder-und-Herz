@@ -198,3 +198,26 @@ Quellen: README und `nodes.py` von github.com/mikemojen/ComfyUI-seamless_latent_
 - **Größe der Webfassung:** Der Bildbogen der Gegenstände wächst von 672 auf 960 Pixel (etwa 300 KB mehr), Texturen je Stunde etwa 1,5 MB, Ladebilder je etwa 120 KB.
 - **GL Compatibility kennt keine Decal-Knoten:** Abziehbilder werden flache Vierecke mit Alpha über dem Boden.
 - `einbauen.bat` und `bildwerk.bat` sind hier mit der Attrappe und Probebildern in einem nachgebauten `C:\CF` getestet, nicht auf Windows.
+
+## 8. Bewegte Bilder (Videos aus MAGI-2)
+
+Aus einem gemalten Bild macht MAGI-2 ein kurzes Video (MP4, 1920 × 1080, 25 Bilder/s). Im Spiel läuft es über dem stehenden Bild, wenn unter `ui/videos/` eine Ogg-Theora-Datei mit demselben Namen liegt (`titel.ogv` zu `ui/titel.webp`, `sz_auftakt_4.ogv` zu `ui/szenen/sz_auftakt_4.webp`). Fehlt sie, bleibt das Bild stehen. Videos laufen auf jeder Grafikstufe außer „Minimal“, auf dem Titel immer (`Zier.videos_an`).
+
+**Welche Art Video wohin gehört**
+- **Schleife** (Titel, Hintergründe von Tafeln): Anfang und Ende müssen gleich sein. In MAGI-2 das Bild als erstes *und* letztes Bild vorgeben. Genau trifft das Ende den Anfang trotzdem selten: Die erste Zeile unten blendet die letzte halbe Sekunde weich in den Anfang über, dann gibt es keinen Ruck.
+- **Einmalige Fahrt** (eine Einstellung einer Zwischensequenz): läuft einmal und bleibt auf dem letzten Bild stehen. Kein Hin-und-zurück („Ping-Pong“): rückwärts gehende Figuren und rückwärts fliegende Lichter fallen sofort auf. Das Spiel passt das Tempo an die Länge der Einstellung an (höchstens ein Fünftel schneller oder langsamer, `szene.gd › _bild`). Ist das Video deutlich kürzer als die Einstellung (Sprechzeit der Zeilen plus 0,8 s), vorher mit Zwischenbildern verlangsamen (zweite Zeile). Die Einstellung zoomt zusätzlich (`fahrt`): darum 1600 × 900.
+
+**Die Zeilen** (`ffmpeg`; `X` ist der Name)
+```
+# Schleife: Naht weich machen (bei "offset" die Länge des Originals minus 0,8 s)
+ffmpeg -i X.mp4 -filter_complex "[0:v]split[a][b];[a]trim=start=0.4,setpts=PTS-STARTPTS[a1];[b]trim=end=0.4,setpts=PTS-STARTPTS[b1];[a1][b1]xfade=transition=fade:duration=0.4:offset=9.2,format=yuv420p" -c:v libx264 -crf 10 X_naht.mp4
+# einmalige Fahrt verlangsamen (0.62 = auf 62 % Tempo, mit errechneten Zwischenbildern; dauert einige Minuten)
+ffmpeg -i X.mp4 -vf "setpts=PTS/0.62,minterpolate=fps=25:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1" -c:v libx264 -crf 12 X_langsam.mp4
+# fürs Spiel: Schleife 1280 × 720 (-g 25: jede Sekunde ein Schlüsselbild, damit der Titel an jede Stelle springen kann), Fahrt 1600 × 900
+ffmpeg -i X_naht.mp4 -an -vf "scale=1280:720:flags=lanczos" -c:v libtheora -q:v 8 -g 25 ui/videos/X.ogv
+ffmpeg -i X_langsam.mp4 -an -vf "scale=1600:900:flags=lanczos" -c:v libtheora -q:v 7 -g 50 ui/videos/X.ogv
+# nur der Titel: dazu die Ladeseite der Webfassung (zusammen etwa 1,2 MB; bauen.yml legt sie neben die Seite)
+ffmpeg -i X_naht.mp4 -an -vf "scale=1280:720:flags=lanczos" -c:v libvpx-vp9 -b:v 0 -crf 32 -row-mt 1 web/titel.webm
+ffmpeg -i X_naht.mp4 -an -vf "scale=1280:720:flags=lanczos,format=yuv420p" -c:v libx264 -preset veryslow -crf 21 -movflags +faststart web/titel.mp4
+```
+Danach Godot einmal öffnen (oder `--import`), damit die neue `.ogv` eingelesen wird. Die Webfassung entschlüsselt Theora ohne Grafikkarte und ohne Threads: nicht mehr als 1600 × 900, je Video möglichst unter 3 MB.

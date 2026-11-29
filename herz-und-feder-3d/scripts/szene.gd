@@ -502,7 +502,7 @@ func _bildrect(pfad: String) -> TextureRect:
 	return r
 
 func _video(pfad: String, schleife: bool) -> Control:
-	if game.get("low_gfx") == true:
+	if not Zier.videos_an(game):
 		return null
 	return Zier.video(pfad, schleife)
 
@@ -511,13 +511,19 @@ func _bild(art: Array) -> void:
 		"bild":
 			buehne.add_child(_bildrect(art[1]))
 			ebenen.append([buehne.get_child(-1), 1.0])
-			# bewegtes Bild (Zier.video, 4.3.4): läuft einmal über dem stehenden Bild und bleibt am Ende stehen. Die Kamera
-			# fährt dann nur noch ein wenig mit (Tiefe 0,3), das Video hat seine eigene Fahrt; die Lichter-Ebene entfällt.
+			# bewegtes Bild (Zier.video, 4.3.4): läuft einmal über dem stehenden Bild und bleibt am Ende stehen. Das Video
+			# hat seine eigene Fahrt; die Kamera fährt nur halb so weit mit, die Lichter-Ebene entfällt. Damit es nicht
+			# vor der Zeit stehen bleibt (H3), läuft es so viel langsamer oder schneller, dass es mit der Einstellung
+			# endet (höchstens ein Fünftel); danach trägt die Fahrt das letzte Bild weiter.
 			var v := _video(art[1], false)
 			if v:
 				buehne.add_child(v)
-				ebenen[-1][1] = 0.3
-				ebenen.append([v, 0.3])
+				var vp: VideoStreamPlayer = v.get_child(0)
+				var lang := vp.get_stream_length()
+				if lang > 0.5:
+					vp.speed_scale = clampf(lang / maxf(1.0, dauer_e - 0.5), 0.8, 1.2)
+				ebenen[-1][1] = 0.5
+				ebenen.append([v, 0.5])
 				return
 			# Ebenen für Parallaxe: Figur auf Schwarz oder Staub, mit eigener Tiefe
 			for eb in e.get("ebenen", []):
