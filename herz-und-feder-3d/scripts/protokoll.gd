@@ -8,7 +8,7 @@ extends Node
 #   - jeder einzelne grobe Ruckler (über 120 ms) mit Zeitpunkt und Ort der Figur
 #   - alle Fehler und Warnungen der Engine und der Skripte (über einen eigenen Logger)
 # Lesen: auf dem Rechner im Menü › Einstellungen › „Protokoll öffnen“ (zeigt den Ordner), im Browser lädt derselbe
-# Knopf die Datei herunter. Taste F9 tut dasselbe.
+# Knopf die Datei herunter. Taste F10 tut dasselbe.
 
 const ORDNER := "user://protokoll"
 const BEHALTEN := 8
@@ -184,7 +184,7 @@ func ausgeben() -> String:
 	return "Protokoll: %s" % ProjectSettings.globalize_path(pfad)
 
 func _input(ev: InputEvent) -> void:
-	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F9:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F10:
 		var text := ausgeben()
 		var g := get_tree().current_scene
 		if g and "hud" in g and g.hud:

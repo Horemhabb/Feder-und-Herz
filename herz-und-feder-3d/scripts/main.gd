@@ -168,6 +168,7 @@ func _ready() -> void:
 	klang = Klang.new()
 	klang.game = self
 	add_child(klang)
+	Meldung.einhaengen(self)   # Meldetaste F9 (meldung.gd)
 	sfx.music("mus_titel")
 	get_tree().paused = true
 	if "--autotest" in OS.get_cmdline_user_args():

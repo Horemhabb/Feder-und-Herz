@@ -81,6 +81,7 @@ func _haupt() -> void:
 	v.add_child(_knopf(hud._taste("Weiterspielen  [Esc]"), true, func(): game.toggle_menu(), true, 360))
 	v.add_child(_knopf("Lexikon: Götter und Begriffe", false, func(): geh("lexikon"), true, 360))
 	v.add_child(_knopf("Steuerung", false, func(): geh("steuerung"), true, 360))
+	v.add_child(_knopf("Fehler melden", false, func(): Meldung.oeffnen(game), true, 360))
 	v.add_child(_knopf("Einstellungen", false, func(): geh("einstellungen"), true, 360))
 	if not Szene.erinnerungen().is_empty():   # 4.3: gesehene Zwischensequenzen noch einmal ansehen
 		v.add_child(_knopf("Erinnerungen", false, func(): game.toggle_menu(); Szene.erinnerungen_zeigen(game), true, 360))
@@ -149,6 +150,7 @@ func _steuerung() -> void:
 		_zeile("I oder Tab", "Tasche und Ausrüstung.")
 		_zeile("Esc", "Dieses Menü. Das Spiel steht, solange es offen ist.")
 		_zeile("M  G  V  F", "Ton, Grafik, Vollbild, Bildrate anzeigen.")
+		_zeile("F9", "Fehler melden: Foto und Angaben zur Stelle speichern (F10: Protokoll).")
 
 func _schalter(name: String, wert: String, cb: Callable) -> void:
 	var h := HBoxContainer.new()
@@ -210,7 +212,7 @@ func _einstellungen() -> void:
 	# Protokoll (4.0.1): was beim Spielen passiert, zum Nachlesen bei Fehlern und Ruckeln
 	_abschnitt("Protokoll")
 	_schalter("Protokoll", "Herunterladen" if OS.has_feature("web") else "Ordner öffnen", func(): hud.toast(Protokoll.ausgeben(), 6.0))
-	add_child(hud._para("Das Spiel schreibt Bildrate, Ruckler, Rechenzeit, Fehler und eine Bau-Prüfung jeder Stunde mit (Taste F9 geht auch). Die Datei kannst du weitergeben, wenn etwas nicht stimmt.", 13, Hud.DIM))
+	add_child(hud._para("Das Spiel schreibt Bildrate, Ruckler, Rechenzeit, Fehler und eine Bau-Prüfung jeder Stunde mit (Taste F10 geht auch). Die Datei kannst du weitergeben, wenn etwas nicht stimmt.", 13, Hud.DIM))
 	# Schwierigkeit nachträglich wechseln (4.0, G2): gilt ab der nächsten Stunde oder wenn man eine Stunde neu betritt
 	_abschnitt("Schwierigkeit")
 	var hf := HFlowContainer.new()

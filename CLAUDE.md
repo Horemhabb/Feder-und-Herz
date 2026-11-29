@@ -32,6 +32,8 @@ Erwartet: `SPIELTEST: … ok, 0 Fehler`, Rückgabewert 0, kein `SCRIPT ERROR` (e
 
 ## Regeln
 
+- Meldetaste: **F9** (oder Menü › „Fehler melden“) speichert Foto und Angaben zur Stelle (`scripts/meldung.gd`; PC: `user://meldungen/`, Web: Download). Das Protokoll liegt dafür auf F10.
+
 - Der Auftraggeber ist kein Programmierer und hat wenig Zeit: kleine Schritte, Deutsch, klare Anweisungen zum Ausprobieren.
 - Jede Änderung als Pull Request. `main` veröffentlicht sofort auf GitHub Pages.
 - Der Windows-PC lädt über `tools/sync.bat` auf den Zweig `mac-pc` hoch.
