@@ -1001,7 +1001,10 @@ func run() -> void:
 	check("Gamepad: der Fokusrand des Menüknopfs ist sichtbar (Goldrand, kein leerer Stil)", fo0 is Button and fo0.get_theme_stylebox("focus") is StyleBoxFlat and not (fo0.get_theme_stylebox("focus") as StyleBoxFlat).draw_center)
 	await pad_knopf(JOY_BUTTON_DPAD_DOWN)
 	check("Gamepad: Steuerkreuz unten bewegt den Fokus", get_viewport().gui_get_focus_owner() != fo0 and G3.hud.menue.is_ancestor_of(get_viewport().gui_get_focus_owner()))
-	for i in 2:
+	for i in 10:   # bis zum Knopf „Einstellungen“ (die Zahl der Knöpfe davor ändert sich mit dem Menü)
+		var fo_e := get_viewport().gui_get_focus_owner()
+		if fo_e is Button and "Einstellungen" in (fo_e as Button).text:
+			break
 		await pad_knopf(JOY_BUTTON_DPAD_DOWN)
 	await pad_knopf(JOY_BUTTON_A)
 	check("Gamepad: A öffnet die Einstellungen", G3.hud.menue.seite == "einstellungen")
@@ -1011,8 +1014,11 @@ func run() -> void:
 	var bm0: float = bus_db.call("Musik")
 	var bs0: float = bus_db.call("Stimmen")
 	var bw0 := AudioServer.get_bus_volume_db(0)
-	for i in 3:
-		await pad_knopf(JOY_BUTTON_DPAD_DOWN)   # Ton-Schalter, gesamt, Musik, Geräusche
+	for i in 12:   # bis zum Geräusche-Regler (Ton-Schalter, gesamt, Musik, Geräusche; davor stehen je nach Fassung weitere Zeilen)
+		var fo_r := get_viewport().gui_get_focus_owner()
+		if fo_r is HSlider and regler.find(fo_r) == 2:
+			break
+		await pad_knopf(JOY_BUTTON_DPAD_DOWN)
 	var fr := get_viewport().gui_get_focus_owner()
 	check("Gamepad: Fokus liegt auf dem Geräusche-Regler", fr is HSlider and regler.find(fr) == 2)
 	await pad_knopf(JOY_BUTTON_DPAD_LEFT)
