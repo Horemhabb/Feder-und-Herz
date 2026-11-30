@@ -28,7 +28,7 @@
 //    verschiedener Größe und Drehung gelesen: nichts wiederholt sich sichtbar.
 //  - Die Dünenhänge werden im Licht etwas steiler genommen als im Netz (relief): Licht- und Schattenseite der Dünen
 //    lesen sich auch unter dem hohen Mond.
-// Bei „Grafik niedrig“ (use_normal = false) ein Rippelfeld, eine Lage Verzerrung, ein Kornzugriff.
+// Bei „Grafik niedrig“ (use_normal = false) zwei Rippelfelder, ohne die nahe Lage Verzerrung, ein Kornzugriff.
 shader_type spatial;
 
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -185,7 +185,7 @@ void fragment() {
 			gz += v4.yz * 0.23 * 0.55;
 		}
 		vec2 wd = vec2(0.83, 0.56);
-		if (voll) {
+		{
 			// Kämme schlängeln sich (etwa zwei Meter): die Lage quer zu den Kämmen um bis zu einen halben Rippel versetzt
 			vec3 v5 = rauschen_d(vec2(dot(p, wd) * 0.35, dot(p, vec2(-wd.y, wd.x)) * 0.6) + 2.9);
 			vec2 g5 = (wd * v5.y * 0.35 + vec2(-wd.y, wd.x) * v5.z * 0.6) * 0.26;
@@ -197,11 +197,11 @@ void fragment() {
 		vec3 r = rippel(q, gx, gz, wd, 0.52, ph);
 		// in der Ferne verblassen: ganz da ab etwa vierzehn Bildpunkten je Rippel, fort unter fünf
 		float fern = 1.0 - smoothstep(0.07, 0.2, fwidth(ph) * 1.25);   // 1,25: das engste Feld (0,43 m)
+		// zweites Feld, etwas gedreht und weiter: wo die Felder wechseln, gabeln sich die Rippel
+		float ph2;
+		vec3 r2 = rippel(q, gx, gz, vec2(0.97, 0.22), 0.62, ph2);
+		r = mix(r, r2, smoothstep(0.32, 0.68, rauschen(p * 0.16 - 7.7)));
 		if (voll) {
-			// zweites Feld, etwas gedreht und weiter: wo die Felder wechseln, gabeln sich die Rippel
-			float ph2;
-			vec3 r2 = rippel(q, gx, gz, vec2(0.97, 0.22), 0.62, ph2);
-			r = mix(r, r2, smoothstep(0.32, 0.68, rauschen(p * 0.16 - 7.7)));
 			// drittes Feld, enger und andersherum gedreht: der Abstand der Kämme wechselt von Fleck zu Fleck
 			float ph3;
 			vec3 r3 = rippel(q, gx, gz, vec2(0.71, 0.70), 0.43, ph3);
