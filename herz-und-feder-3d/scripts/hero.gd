@@ -56,6 +56,9 @@ var lantern: OmniLight3D
 # Jetzt heller unter der Figur, dafür schneller abfallend (Abfall 2,0 wie echtes Licht), so entsteht ein Lichtkreis.
 const LATERNE := 4.0
 const LATERNE_WEITE := 11.0
+# ohne Schatten (ab „Grafik niedrig“) gibt ein Licht im Kompatibilitäts-Renderer sichtbar weniger her als mit
+# (main.gd › MOND_OHNE_SCHATTEN): dann brennt die Laterne kräftiger, damit der Lichtkreis gleich bleibt (4.6.2)
+const LATERNE_OHNE_SCHATTEN := 1.8
 var aura: OmniLight3D
 var laterne_faktor := 1.0       # Hüter und Sandsturm dimmen die Laterne (laterne_dimmen); apply_stats achtet darauf
 var laterne_kraft := 1.0        # im Lichtkreis der Grüfte heller (dunkel.gd)
@@ -268,7 +271,8 @@ func _physics_process_innen(delta: float) -> void:
 		mantra_t -= delta
 		hp = minf(max_hp, hp + max_hp * 0.04 * delta)
 	aura.light_energy = move_toward(aura.light_energy, 2.2 if oath_t > 0.0 or mantra_t > 0.0 else 0.0, delta * 6.0)
-	lantern.light_energy = (LATERNE + sin(Time.get_ticks_msec() * 0.011) * 0.12 + sin(Time.get_ticks_msec() * 0.023) * 0.06) * laterne_kraft
+	lantern.light_energy = (LATERNE + sin(Time.get_ticks_msec() * 0.011) * 0.12 + sin(Time.get_ticks_msec() * 0.023) * 0.06) * laterne_kraft \
+		* (1.0 if lantern.shadow_enabled else LATERNE_OHNE_SCHATTEN)
 	# geplante Treffer
 	for i in range(pending.size() - 1, -1, -1):
 		pending[i][0] -= delta

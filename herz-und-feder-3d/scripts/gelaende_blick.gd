@@ -3,6 +3,8 @@ extends Fotos
 # Spielsicht und mit einer eigenen Kamera aus der Nähe und flach über dem Boden. So lässt sich vorher und nachher
 # vergleichen, ob der Sand nach Wüste aussieht oder nach Teppich: Kachelgrenzen, Ränder an Pflaster und Becken,
 # Hügel im Streiflicht, das Ende der Karte. Bilder nach test_out/fotos/gelaende_NN_<stelle>_<blick>.png.
+# „--stufe=0,1,2,3“ fotografiert dieselben Stellen auf jeder Grafikstufe (Hoch, Niedrig, Sparsam, Minimal; 4.6.2),
+# „--stellen=frei,start“ nur diese Stellen. Name dann gelaende_NN_<stelle>_<blick>_s<stufe>.png.
 
 var cam2: Camera3D
 
@@ -10,8 +12,13 @@ func run() -> void:
 	t_start = Time.get_ticks_msec()
 	await wait(1.6)
 	var G := g()
+	# erst der Vorhang, dann die Wahl der Figur (titelbuehne.gd): zweimal drücken
 	if not G.hud.press_primary():
 		fehler("der Startknopf ließ sich nicht drücken")
+		return ende()
+	await wait(0.8)
+	if not G.hud.press_primary():
+		fehler("der Startknopf der Wahl ließ sich nicht drücken")
 		return ende()
 	G = await auf_tafel(G)
 	if G == null:
@@ -22,7 +29,6 @@ func run() -> void:
 			G = await auf_tafel(G)
 			if G == null:
 				return ende()
-		G.guete_von_hand(0)
 		Spiel.merke("akt_%d_n%d" % [Stunden.akt(Spiel.fall), Stunden.night_of(Spiel.fall)])
 		await wait(0.3)
 		G.hud.press_primary()
@@ -31,9 +37,28 @@ func run() -> void:
 		ruhig(G)
 		await wait(1.0)
 		freimachen(G)
-		for st in stellen(G):
-			await stelle(G, h, st[0], st[1])
+		for stufe in stufen():
+			G.guete_von_hand(stufe)
+			endung = "" if stufen().size() == 1 and stufe == 0 else "_s%d" % stufe
+			for st in stellen(G):
+				if nur_stellen().is_empty() or st[0] in nur_stellen():
+					await stelle(G, h, st[0], st[1])
+		G.guete_von_hand(-1)
 	ende()
+
+var endung := ""
+
+func stufen() -> Array:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--stufe="):
+			return Array(a.substr(8).split(",")).map(func(t): return int(t))
+	return [0]
+
+func nur_stellen() -> Array:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--stellen="):
+			return Array(a.substr(10).split(","))
+	return []
 
 # Stellen: Eingang, offenes Land, Oase, Mauerfuß, Kartenrand
 func stellen(G: Node) -> Array:
@@ -78,17 +103,40 @@ func stelle(G: Node, h: int, name: String, p: Vector3) -> void:
 	G.cam_pos = p
 	ruhig(G)
 	await wait(0.8)
-	shot("gelaende_%02d_%s_spiel" % [h, name])
+	shot("gelaende_%02d_%s_spiel%s" % [h, name, endung])
+	if "--lichtprobe" in OS.get_cmdline_user_args():
+		var e0: float = G.hero.lantern.light_energy
+		var ls0: bool = G.hero.lantern.shadow_enabled
+		for f in [[true, true], [false, true], [true, false], [false, false], [true, true, false], [false, true, false]]:
+			G.moon.shadow_enabled = f[0]
+			G.hero.lantern.light_energy = e0 if f[1] else 0.0
+			G.hero.lantern.shadow_enabled = f[2] if f.size() > 2 else ls0
+			await wait(0.4)
+			shot("probe_%s_s%d_mondschatten%d_laterne%d%s" % [name, G.guete, int(f[0]), int(f[1]), "_ohneschatten" if f.size() > 2 else ""])
+		G.hero.lantern.light_energy = e0
+		G.hero.lantern.shadow_enabled = ls0
+		G.moon.shadow_enabled = not G.low_gfx
+	# Lichter je Bodenstück in der Nähe (höchstens acht nimmt der Renderer, gelaende.gd › lichter_an)
+	var meist := 0
+	for c in G.get_children():
+		if c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.get_aabb().get_center().distance_to(p) < 30.0:
+			meist = maxi(meist, Gelaende.lichter_an(G, c.mesh.get_aabb()))
+	# Zeit je Bild an dieser Stelle (ohne Grafikkarte rechnet der Prozessor jeden Bildpunkt: ein grobes Maß für die
+	# Kosten der Shader, gut zum Vergleichen vorher und nachher)
+	var t0 := Time.get_ticks_usec()
+	for i in 30:
+		await get_tree().process_frame
+	print("FOTOS: %s Stufe %d: höchstens %d Lichter je Bodenstück, %.1f ms je Bild" % [name, G.guete, meist, (Time.get_ticks_usec() - t0) / 30000.0])
 	var fuss: Vector3 = G.hero.global_position
 	# nah und schräg: halb so weit wie die Spielkamera, flacher
 	await eigene(fuss + Vector3(5.0, 5.5, 7.0), fuss + Vector3(-1.0, 0.4, -1.5))
-	shot("gelaende_%02d_%s_nah" % [h, name])
+	shot("gelaende_%02d_%s_nah%s" % [h, name, endung])
 	# flach über dem Boden: Hügel, Rippel und Ränder im Streiflicht
 	await eigene(fuss + Vector3(9.0, 2.4, 11.0), fuss + Vector3(-8.0, 0.2, -10.0))
-	shot("gelaende_%02d_%s_flach" % [h, name])
+	shot("gelaende_%02d_%s_flach%s" % [h, name, endung])
 	if name == "frei":
 		await eigene(fuss + Vector3(28.0, 46.0, 28.0), fuss)
-		shot("gelaende_%02d_%s_hoch" % [h, name])
+		shot("gelaende_%02d_%s_hoch%s" % [h, name, endung])
 	cam2.queue_free()
 	cam2 = null
 	G.cam.make_current()

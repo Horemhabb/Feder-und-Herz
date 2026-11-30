@@ -106,6 +106,9 @@ static func schatten(g: Node) -> void:
 	g.moon.shadow_enabled = hoch and not dunkel
 	if g.hero != null and g.hero.lantern != null:
 		g.hero.lantern.shadow_enabled = hoch and (dunkel or LATERNE_DRAUSSEN)
+	# ohne Schatten gibt der Mond im Kompatibilitäts-Renderer sichtbar weniger Licht: dann die hellere Farbe (gelaende.gd,
+	# Helfer N); die Laterne gleicht hero.gd selbst aus (LATERNE_OHNE_SCHATTEN)
+	g.moon.light_color = g.MOND if g.moon.shadow_enabled else g.MOND_OHNE_SCHATTEN
 
 # 3D-Auflösung der Stufe setzen: im Browser höchstens so viele Bildpunkte, wie die Stufe erlaubt (die Oberfläche
 # bleibt scharf, nur die Welt wird hochgerechnet); auf dem Rechner wie bisher der Anteil der Stufe

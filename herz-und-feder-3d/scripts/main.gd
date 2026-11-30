@@ -582,6 +582,13 @@ const LICHT := {
 	"vault": {"amb": Color(0.5, 0.4, 0.68), "amb_e": 0.48, "moon": 0.25, "fog": Color(0.08, 0.05, 0.13), "fog_d": 0.009, "bg": Color(0.012, 0.008, 0.02)},
 }
 
+# Mondlicht (4.6.2): Im Kompatibilitäts-Renderer gibt der Mond mit Schatten deutlich mehr Licht als ohne, etwa so,
+# als käme ein fast weißes Licht dazu (gemessen auf dem Sand: hell +40 %, wärmer). Auf „Hoch“ ist alles darauf
+# abgestimmt; ohne Schatten (ab „Niedrig“) war die Nacht darum braungrau und matt. Ohne Schatten scheint der Mond
+# heller und weniger blau, dann sieht der Sand auf jeder Stufe gleich aus (gelaende_blick.gd, „--lichtprobe“).
+const MOND := Color(0.56, 0.70, 1.0)
+const MOND_OHNE_SCHATTEN := Color(0.75, 0.86, 1.1)
+
 func _build_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -605,7 +612,7 @@ func _build_env() -> void:
 	we.environment = env
 	add_child(we)
 	moon = DirectionalLight3D.new()
-	moon.light_color = Color(0.56, 0.70, 1.0)
+	moon.light_color = MOND
 	moon.rotation_degrees = Vector3(-52, -35, 0)
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 70.0
