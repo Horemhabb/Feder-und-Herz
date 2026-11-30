@@ -2034,9 +2034,9 @@ func pruef_gruft(G: Node) -> void:
 		truhe.open = true
 	var n_foes: int = G.foes.size()
 	var foes0: Array = G.foes.duplicate()
-	var kills0: int = G.kills
 	var karte0: Karte = G.karte
 	await wait(0.3)
+	var kills0: int = G.kills   # erst nach der Wartezeit: der Tod des Opfers zählt je nach Last ein Bild später (schwankte)
 	h.global_position = gr.eingang.vorn
 	await gr.hinab(false)
 	await wait(0.4)
