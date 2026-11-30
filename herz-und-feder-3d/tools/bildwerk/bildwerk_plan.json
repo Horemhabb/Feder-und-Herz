@@ -4453,7 +4453,9 @@
    "lehr_feuer": "bildwerk/einfuehrung/lehr_feuer_szene_a",
    "lehr_pforte": "bildwerk/einfuehrung/lehr_pforte_szene_c",
    "lehr_champion": "bildwerk/einfuehrung/lehr_champion_szene_b",
-   "lehr_truhe": "bildwerk/einfuehrung/lehr_truhe_szene_b"
+   "lehr_truhe": "bildwerk/einfuehrung/lehr_truhe_szene_b",
+   "wahl_10_isfet": "bildwerk/wahl_neu/wahl_10_isfet_szene_b",
+   "wahl_12_isfet": "bildwerk/wahl_neu/wahl_12_isfet_szene_a"
   },
   "zier": {
    "grund_dunkel": "bildwerk/zier_flaechen/u_grund_leder_zierflaeche_b",
@@ -4500,7 +4502,7 @@
   },
   "hinweis_szenen": "szenen: Name wie in scripts/szenen.gd (sz_...) -> Quelle; 1280 x 720 nach ui/szenen/. Namen unter szenen_add werden als Lichter-Ebene gebaut (RGB auf reinem Schwarz, additiv). zier: Zielname (grund_dunkel, karte_grund, sterne, papyrus, fluegelsonne, udjat, lotos, skarabaeus) -> Quelle, nach ui/zier/gemalt/. lebewesen: Dateiname wie in kleintiere_tafel.py -> Quelle, nahtlos nach bilder/lebewesen/; danach die Tafel neu rechnen (Claude). Porträts P25 bis P27 gehen über 'portraets'.",
   "hinweis_vorlagen": "Gegnervorlagen (Stufe gegner_vorlagen) ausgewählt am 27.11.: jeweils Variante a (Vorder- und Rückansicht sauber nebeneinander; b zeigt oft drei Figuren). Weg: GEGNERFABRIK.md, Abschnitt 8.",
-  "hinweis_wahl": "Nacht 6 (Auswahl 30.11.): wahl_10_isfet nicht eingebaut (das Modell malte eine Robbe: englisch seal), wahl_12_isfet nicht eingebaut (Kiel und Blei nicht zu erkennen); dort bleibt der Text. Neue Motive dafür in Stufe wahl_neu."
+  "hinweis_wahl": "Nacht 6 (Auswahl 30.11.): wahl_10_isfet und wahl_12_isfet aus dem zweiten Anlauf (Stufe wahl_neu); im ersten malte das Modell eine Robbe (englisch seal) und einen unkenntlichen Kiel."
  },
  "naechte": {
   "proben": {
