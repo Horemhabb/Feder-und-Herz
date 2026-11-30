@@ -85,6 +85,28 @@ $GODOT_HEAD_INCLUDE
 		<div id="status-notice"></div>
 	</div>
 </div>
+<script>
+// Ton (4.6.2): Browser lassen Klang erst nach einer Geste zu, und das Spiel baut seinen Klangkontext schon beim Laden,
+// meist vor jeder Geste: Dann schläft er („suspended“). Darum merkt sich diese Seite jeden Klangkontext (auch den des
+// Spiels) und weckt ihn bei jeder Berührung, jedem Klick und jeder Taste, gleich wo auf der Seite.
+(function () {
+	const A = window.AudioContext || window.webkitAudioContext;
+	if (!A) return;
+	const alle = [];
+	class Klangkontext extends A {
+		constructor(...a) { super(...a); alle.push(this); }
+	}
+	window.AudioContext = Klangkontext;
+	if (window.webkitAudioContext) window.webkitAudioContext = Klangkontext;
+	function wecken() {
+		for (const c of alle) {
+			if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+		}
+	}
+	['pointerdown', 'pointerup', 'mousedown', 'touchend', 'keydown', 'click'].forEach(art => window.addEventListener(art, wecken, { capture: true, passive: true }));
+	window.hfKlangZustand = () => alle.map(c => c.state).join(',');
+}());
+</script>
 <script src="$GODOT_URL"></script>
 <script>
 const GODOT_CONFIG = $GODOT_CONFIG;
@@ -183,10 +205,14 @@ const engine = new Engine(GODOT_CONFIG);
 		pegel.gain.linearRampToValueAtTime(0, ctx.currentTime + dauer);
 		setTimeout(() => { try { q.stop(); } catch (e) {} }, dauer * 1000 + 100);
 	}
-	['pointerdown', 'touchend', 'keydown', 'click'].forEach(art => document.addEventListener(art, starten, { capture: true, passive: true }));
+	// eine Geste irgendwo startet den Klang; der Knopf selbst entscheidet unten, was er tut
+	['pointerdown', 'touchend', 'keydown', 'click'].forEach(art => document.addEventListener(art, ev => { if (ev.target !== knopf) starten(); }, { capture: true, passive: true }));
 	knopf.addEventListener('click', ev => {
 		ev.stopPropagation();
-		an = !an;
+		// Ist noch nichts zu hören (der erste Druck auf der Seite überhaupt), schaltet der Knopf ein und nicht aus.
+		// Früher schaltete der erste Druck den Klang ab, und erst ein zweiter brachte ihn (4.6.2).
+		const hoerbar = quelle !== null && ctx !== null && ctx.state === 'running';
+		an = !(an && hoerbar);
 		try { localStorage.setItem('hf_ladeklang', an ? 'an' : 'aus'); } catch (e) {}
 		knopfZeigen();
 		if (an) starten(); else ausblenden(0.6);

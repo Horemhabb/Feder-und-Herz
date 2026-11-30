@@ -106,3 +106,4 @@ func _ablauf() -> void:
 	Protokoll.schreib(text)
 	if not OS.has_feature("web"):
 		get_tree().quit()
+
