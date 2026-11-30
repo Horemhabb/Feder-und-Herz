@@ -81,6 +81,7 @@ func bauen() -> void:
 	var auftraege := AUFTRAEGE.duplicate()
 	auftraege.shuffle()
 	for i in n_leute:
+		await Aufbau.atem(game)   # eine Gestalt nach der anderen (aufbau.gd)
 		var mit_auftrag := i % 5 == 2 and not auftraege.is_empty()
 		_mensch(_zelle_fern(k.start, 4.0), auftraege.pop_back() if mit_auftrag else {})
 	# Tiere je Landschaft (4.3): Skarabäen und Mäuse überall, wo Sand ist; in Gräbern Schwarzkäfer und Fledermäuse;
@@ -104,6 +105,7 @@ func bauen() -> void:
 			n = maxi(1, n / 2)
 		for i in n:
 			_tier(a, frei.pick_random())
+		await Aufbau.atem(game)
 	var ibisse := 0
 	for p in k.pools:
 		_becken(Welt.cell_pos(p.p), float(p.r) * Karte.CELL, 3 if wenig else 5, not drinnen and ibisse < 2)
@@ -112,8 +114,10 @@ func bauen() -> void:
 	for s in game.orte.sites:
 		if s.kind == "such" and s.vis.has("tierobj"):
 			tiere.append(s.vis.tierobj)
+	await Aufbau.atem(game)
 	_schatten_bauen()
 	_pflanzen(k, drinnen, wenig)
+	await Aufbau.atem(game)
 	# Fundstücke an stillen Orten: weit vom Eingang, nicht neben einem Rudel
 	var arten := FUNDE.duplicate()
 	arten.shuffle()

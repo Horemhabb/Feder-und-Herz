@@ -35,6 +35,7 @@ var t_z := 0.0
 var dauer_z := 0.0
 var ende_laeuft := false
 var halten := false              # Bilder der Sequenzen (szenenfotos.gd): nicht von selbst weiterschalten
+var wartet := false              # die nächste Einstellung spielt in der Welt, und die entsteht noch (aufbau.gd)
 var e: Dictionary = {}
 
 var wurzel: Control
@@ -309,8 +310,13 @@ func _schrift(t: String, groesse: int, farbe: Color, font: String) -> Label:   #
 
 # ---------------------------------------------------------------- Ablauf
 func _naechste_einstellung() -> void:
-	e_i += 1
 	var liste: Array = daten.get("einstellungen", [])
+	# Spielt die nächste Einstellung in der Welt, und die steht noch nicht (oder ist nicht vorgewärmt): Das jetzige Bild
+	# bleibt so lange stehen. Sonst stünde der Browser beim ersten Blick in die Welt still (aufbau.gd).
+	wartet = e_i + 1 < liste.size() and _bildart(liste[e_i + 1])[0] == "welt" and game.has_method("welt_bereit") and not game.welt_bereit()
+	if wartet:
+		return
+	e_i += 1
 	if e_i >= liste.size():
 		_ende()
 		return
@@ -366,6 +372,8 @@ func _naechste_zeile() -> void:
 		game.sfx.play(str(z.ton), 0.0)
 
 func _process(delta: float) -> void:
+	if wartet and not ende_laeuft:
+		_naechste_einstellung()
 	if ende_laeuft or e.is_empty():
 		return
 	t_e += delta
@@ -695,7 +703,8 @@ func _ende() -> void:
 
 func _aufraeumen() -> void:
 	_welt_zurueck()
-	get_viewport().disable_3d = false
+	# solange die Welt noch entsteht, bleibt sie ungezeichnet (aufbau.gd › Wacht)
+	get_viewport().disable_3d = game.has_method("welt_bereit") and not game.welt_bereit()
 	if game.get("hud") != null:
 		game.hud.root.visible = hud_vorher
 	if game.get("sfx") and game.sfx.mus_name != musik_vorher:
