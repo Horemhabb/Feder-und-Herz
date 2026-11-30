@@ -74,16 +74,22 @@ var arena_zeichen: MeshInstance3D   # gemaltes Bodenzeichen am Platz des Hüters
 var dunkel: Dunkel   # Lichtkreis in den Grüften (dunkel.gd, 4.6)
 var gruft: Gruft     # Nebengruft der Stunde (gruft.gd, 4.6)
 
+var aufbau_fertig := false   # die Stunde steht ganz (aufbau.gd): bis dahin rechnet main.gd nichts je Bild
+var vorgewaermt := false     # die Shader der Stunde sind übersetzt (Aufbau.vorwaermen): erst dann zeigt sich die Welt
+var _saat := -1              # „--seed=“ der Prüfläufe
+
 func _ready() -> void:
 	if ("--schau" in OS.get_cmdline_user_args() or Spiel.web_frage("schau")) and not Spiel.schau_gesehen:
 		# Werkstatt: der Schaukasten mit den Figuren aus der Figurenfabrik
 		Spiel.schau_gesehen = true
 		get_tree().change_scene_to_file.call_deferred("res://schau.tscn")
 		return
+	Aufbau.beginn()
 	randomize()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			seed(int(a.substr(7)))   # Tests und Bildvergleiche: dieselbe Karte noch einmal
+			_saat = int(a.substr(7))
 	# Zwischenbilder (Physik-Interpolation): Die Physik rechnet 60-mal je Sekunde, viele Bildschirme zeigen 120 Bilder.
 	# Ohne Zwischenbilder ruckelt jede Bewegung. Eingeschaltet ist sie nur für das, was die Physik bewegt
 	# (Figur, Gegner, Geschosse, Fuchs); alles andere bewegt sich ohnehin je Bild.
@@ -99,24 +105,97 @@ func _ready() -> void:
 		AudioServer.add_bus_effect(0, lim)
 	Spiel.pots = mini(Daten.POTS, Spiel.pots + 2)
 	hdef = Stunden.def(Spiel.fall)
+	touch = "--touch" in OS.get_cmdline_user_args() or OS.has_feature("web_android") or OS.has_feature("web_ios") \
+		or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
+	if touch:
+		get_window().content_scale_factor = 1.5   # Schrift und Knöpfe anderthalbmal so groß: mit dem Finger treffbar
+	var standalone := false
+	if OS.has_feature("web"):
+		can_fullscreen = bool(JavaScriptBridge.eval("!!(document.fullscreenEnabled || document.webkitFullscreenEnabled)"))
+		standalone = bool(JavaScriptBridge.eval("(window.navigator.standalone === true) || window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches"))
+	# die Figur gleich zu Beginn (auch unter dem Titel): Die Leiste der Anzeige zeigt ihre Fähigkeiten (hud.gd).
+	# Ihren Platz bekommt sie, wenn die Welt steht.
+	hero = Hero.new()
+	hero.game = self
+	add_child(hero)
+	hud = Hud.new()
+	hud.game = self
+	if OS.has_feature("web") and not can_fullscreen and not standalone:
+		hud.chapter_note = "Vollbild auf dem iPhone: unten auf Teilen tippen, „Zum Home-Bildschirm“ wählen und das Spiel von dort starten."
+	add_child(hud)
+	sfx.loop("amb_wind")
+	sfx.music("mus_titel")
+	get_tree().paused = true   # während des Aufbaus steht alles: Gegner rechnen erst, wenn die Figur da ist
+	Aufbau.mark("rest:anzeige")
+	var auto := "--autotest" in OS.get_cmdline_user_args()
+	if not Spiel.skip_intro and not auto:
+		# Titel (4.6.2): ohne Welt dahinter. Die Stunde entsteht erst, wenn die Wahl getroffen ist (die Szene lädt
+		# dann ohnehin neu); so steht der Titel nach dem Laden sofort und reagiert ohne Verzug.
+		get_viewport().disable_3d = true
+		Meldung.einhaengen(self)   # Meldetaste F9 (meldung.gd)
+		hud.show_intro(Spiel.force_new)
+		Spiel.force_new = false
+		Protokoll.schreib("TITEL nach %.0f ms (ohne Welt)" % ((Time.get_ticks_usec() - Aufbau.t_start) / 1000.0))
+		_pruefer_einhaengen()
+		return
+	# bis die Welt steht und vorgewärmt ist, bleibt die 3D-Welt ungezeichnet (aufbau.gd › Wacht)
+	get_viewport().disable_3d = true
+	Aufbau.wacht(self)
+	if not auto:
+		# zu Beginn eines Aktes (Stunde 1, 5, 9) steht die Tafel der Stunde vor dem Bild des Aktes, wenn es eingebaut ist.
+		# Tafel und Auftakt kommen sofort; die Welt entsteht derweil in Schritten dahinter (aufbau.gd), und der Knopf
+		# „Eintreten“ zeigt den Fortschritt, bis sie steht.
+		var akt_start := Stunden.hour_of(Spiel.fall) in [1, 5, 9]
+		var tafel := func():
+			hud.show_chapter(Stunden.case_no(Spiel.fall), hdef.name, hdef.lead, hdef.brief, "Eintreten", func(): begin(),
+				Stunden.akt_bild(Stunden.akt(Spiel.fall)) if akt_start else "")
+			Aufbau.knopf_warten(self)
+			sprich("vo_chapter")
+		# vor der ersten Stunde der ersten Nacht: der Auftakt (4.3, Zwischensequenz; einmal je Spielstand)
+		if Spiel.fall == 1:
+			Szene.spielen(self, "auftakt", tafel)
+		else:
+			tafel.call()
+	await _welt_bauen()
+	if auto:
+		autotest = load("res://scripts/autotest.gd").new()
+		autotest.game = self
+		add_child(autotest)
+	_pruefer_einhaengen()
+
+# Die Stunde in Schritten bauen (aufbau.gd): zwischen zwei Schritten gibt Aufbau.atem ein Bild frei, sobald das
+# jetzige lange genug gerechnet hat. In Prüfläufen geschieht alles in einem Zug.
+func _welt_bauen() -> void:
+	await Aufbau.atem(self)   # erst Tafel oder Auftakt zeigen, dann bauen
+	if _saat >= 0:
+		seed(_saat)   # Figur, Anzeige und Tafel kommen jetzt vor der Karte: dieselbe Saat gibt dieselbe Karte wie bisher
 	orte = Orte.new()
 	orte.game = self
 	add_child(orte)
 	_build_env()
-	_build_world()
+	Aufbau.mark("rest:licht")
+	await _build_world()
+	await Aufbau.atem(self)
 	orte.setup()
+	Aufbau.mark("orte")
+	await Aufbau.atem(self)
 	leben = Leben.new()
 	leben.game = self
 	add_child(leben)
-	leben.bauen()
+	await leben.bauen()
+	Aufbau.mark("leben")
+	await Aufbau.atem(self)
 	Gelaende.auf_boden(self)   # Freiland: alles Platzierte auf die Höhe des Geländes (gelaende.gd)
+	Aufbau.mark("gelaende")
+	await Aufbau.atem(self)
 	gruft = Gruft.einhaengen(self)   # Grabeingang zur Nebengruft (gruft.gd, 4.6)
+	Aufbau.mark("rest:gruft")
+	await Aufbau.atem(self)
 	bau_pruefung()
+	Aufbau.mark("rest:pruefung")
 	for l in find_children("*", "OmniLight3D", true, false):
-		lichter.append(l)
-	hero = Hero.new()
-	hero.game = self
-	add_child(hero)
+		if not hero.is_ancestor_of(l):   # die Laterne der Figur brennt immer
+			lichter.append(l)
 	hero.global_position = start_pos
 	hero.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	lvl_seen = Spiel.lvl
@@ -129,22 +208,12 @@ func _ready() -> void:
 	cam_pos = hero.global_position
 	_place_cam(0.0, true)
 	cam.make_current()
+	Aufbau.mark("rest:figur")
+	await Aufbau.atem(self)
 	_build_staub()
 	dunkel = Dunkel.einhaengen(self)
 	dunkel.setzen(Dunkel.stufe_der(karte))
-	touch = "--touch" in OS.get_cmdline_user_args() or OS.has_feature("web_android") or OS.has_feature("web_ios") \
-		or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
-	if touch:
-		get_window().content_scale_factor = 1.5   # Schrift und Knöpfe anderthalbmal so groß: mit dem Finger treffbar
-	var standalone := false
-	if OS.has_feature("web"):
-		can_fullscreen = bool(JavaScriptBridge.eval("!!(document.fullscreenEnabled || document.webkitFullscreenEnabled)"))
-		standalone = bool(JavaScriptBridge.eval("(window.navigator.standalone === true) || window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches"))
-	hud = Hud.new()
-	hud.game = self
-	if OS.has_feature("web") and not can_fullscreen and not standalone:
-		hud.chapter_note = "Vollbild auf dem iPhone: unten auf Teilen tippen, „Zum Home-Bildschirm“ wählen und das Spiel von dort starten."
-	add_child(hud)
+	Bildrate.einhaengen(self)   # Schatten und Auflösung sparsam (bildrate.gd, 4.6.2)
 	# Karte der Stunde oben rechts, mit Kartennebel im Dungeon
 	karte_ui = KarteAnzeige.new()
 	karte_ui.setup(self, karte)
@@ -158,6 +227,7 @@ func _ready() -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			toggle_karte())
 	hud.root.add_child(karte_ui)
+	Aufbau.mark("rest:karte")
 	# Grafikstufe: von Hand Gewähltes gilt (gespeichert, guete.gd); von selbst Gesenktes nur bis zum Ende der Sitzung
 	var hand := Guete.hand_laden()
 	if hand >= 0:
@@ -180,7 +250,6 @@ func _ready() -> void:
 		guete_setzen(Protokoll.guete, "aus der vorigen Stunde übernommen")
 	elif touch:
 		guete_setzen(1, "Handy oder Tablet")
-	sfx.loop("amb_wind")
 	klang = Klang.new()
 	klang.game = self
 	add_child(klang)
@@ -188,70 +257,76 @@ func _ready() -> void:
 	einf = Einfuehrung.new()   # Hinweise der ersten Minuten (einfuehrung.gd)
 	einf.game = self
 	add_child(einf)
-	sfx.music("mus_titel")
-	get_tree().paused = true
-	if "--autotest" in OS.get_cmdline_user_args():
-		autotest = load("res://scripts/autotest.gd").new()
-		autotest.game = self
-		add_child(autotest)
-	elif not Spiel.skip_intro:
-		hud.show_intro(Spiel.force_new)
-		Spiel.force_new = false
-	else:
-		# zu Beginn eines Aktes (Stunde 1, 5, 9) steht die Tafel der Stunde vor dem Bild des Aktes, wenn es eingebaut ist
-		var akt_start := Stunden.hour_of(Spiel.fall) in [1, 5, 9]
-		var tafel := func():
-			hud.show_chapter(Stunden.case_no(Spiel.fall), hdef.name, hdef.lead, hdef.brief, "Eintreten", func(): begin(),
-				Stunden.akt_bild(Stunden.akt(Spiel.fall)) if akt_start else "")
-			sprich("vo_chapter")
-		# vor der ersten Stunde der ersten Nacht: der Auftakt (4.3, Zwischensequenz; einmal je Spielstand)
-		if Spiel.fall == 1:
-			Szene.spielen(self, "auftakt", tafel)
-		else:
-			tafel.call()
-	if autotest == null:
-		if "--klassentest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Klassentest"):
-			var kt: Node = load("res://scripts/klassentest.gd").new()
-			kt.name = "Klassentest"
-			get_tree().root.add_child.call_deferred(kt)
-		if "--mess" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Mess"):
-			var ms: Node = load("res://scripts/messung.gd").new()
-			ms.name = "Mess"
-			get_tree().root.add_child.call_deferred(ms)
-		if "--beutemessung" in OS.get_cmdline_user_args():
+	Aufbau.mark("rest:klang")
+	aufbau_fertig = true
+	Protokoll.schreib(Aufbau.ende())
+	print(Aufbau.letzter_bericht)
+	# Shader der Stunde übersetzen, bevor die Welt zum ersten Mal gezeigt wird (aufbau.gd): sonst steht der Browser
+	# beim ersten Bild der Welt viele Sekunden still
+	await Aufbau.vorwaermen(self)
+	vorgewaermt = true
+
+# Fertig zum Zeigen: gebaut und vorgewärmt (die Szene wartet darauf vor einer Einstellung in der Welt)
+func welt_bereit() -> bool:
+	return aufbau_fertig and vorgewaermt
+
+# Prüfläufe und Messungen hängen sich an die Wurzel (sie überleben das Neuladen der Szene)
+func _pruefer_einhaengen() -> void:
+	if autotest != null:
+		return
+	if "--klassentest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Klassentest"):
+		var kt: Node = load("res://scripts/klassentest.gd").new()
+		kt.name = "Klassentest"
+		get_tree().root.add_child.call_deferred(kt)
+	if "--mess" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Mess"):
+		var ms: Node = load("res://scripts/messung.gd").new()
+		ms.name = "Mess"
+		get_tree().root.add_child.call_deferred(ms)
+	if "--beutemessung" in OS.get_cmdline_user_args():
+		if aufbau_fertig:
 			Beuteplan.messen.call_deferred(self)   # Beutemengen der Stunden 1 bis 4 (beuteplan.gd)
-		if "--bosstest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Bosstest"):
-			var bt: Node = load("res://scripts/bosstest.gd").new()
-			bt.name = "Bosstest"
-			get_tree().root.add_child.call_deferred(bt)
-		if Fotos.laeuft() and not get_tree().root.has_node("Fotos"):
-			var ft: Node = load("res://scripts/gelaende_blick.gd" if "--gelaende" in OS.get_cmdline_user_args() else "res://scripts/fotos.gd").new()
-			ft.name = "Fotos"
-			get_tree().root.add_child.call_deferred(ft)
-		if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--baufotos")) and not get_tree().root.has_node("Baufotos"):
-			var bf: Node = load("res://scripts/baufotos.gd").new()   # Nahaufnahmen von Mauern, Häusern, Säulen (4.5)
-			bf.name = "Baufotos"
-			get_tree().root.add_child.call_deferred(bf)
-		if "--playtest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Playtest"):
-			var pt: Node = load("res://scripts/playtest.gd").new()
-			pt.name = "Playtest"
-			get_tree().root.add_child.call_deferred(pt)
-		if "--szenenfotos" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Szenenfotos"):
-			var sf: Node = load("res://scripts/szenenfotos.gd").new()   # Bilder jeder Zwischensequenz (4.3)
-			sf.name = "Szenenfotos"
-			get_tree().root.add_child.call_deferred(sf)
-		if "--naturfotos" in " ".join(OS.get_cmdline_user_args()) and not get_tree().root.has_node("Naturfotos"):
-			var nf: Node = load("res://scripts/naturfotos.gd").new()   # Nahaufnahmen von Natur und Requisiten (4.4)
-			nf.name = "Naturfotos"
-			get_tree().root.add_child.call_deferred(nf)
-		if " ".join(OS.get_cmdline_user_args()).contains("--gruftfotos") and not get_tree().root.has_node("Gruftfotos"):
-			var gf: Node = load("res://scripts/gruftfotos.gd").new()   # Nebengrüfte und Lichtkreis (4.6)
-			gf.name = "Gruftfotos"
-			get_tree().root.add_child.call_deferred(gf)
-		if " ".join(OS.get_cmdline_user_args()).contains("--wirkfotos=") and not get_tree().root.has_node("Wirkfotos"):
-			var wf: Node = load("res://scripts/wirkfotos.gd").new()   # Nahaufnahmen der Kampfwirkungen (4.4)
-			wf.name = "Wirkfotos"
-			get_tree().root.add_child.call_deferred(wf)
+		else:
+			restart.call_deferred(true)   # auf dem Titel steht keine Welt: gleich in die Stunde
+	if "--bosstest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Bosstest"):
+		var bt: Node = load("res://scripts/bosstest.gd").new()
+		bt.name = "Bosstest"
+		get_tree().root.add_child.call_deferred(bt)
+	if Fotos.laeuft() and not get_tree().root.has_node("Fotos"):
+		var ft: Node = load("res://scripts/gelaende_blick.gd" if "--gelaende" in OS.get_cmdline_user_args() else "res://scripts/fotos.gd").new()
+		ft.name = "Fotos"
+		get_tree().root.add_child.call_deferred(ft)
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--baufotos")) and not get_tree().root.has_node("Baufotos"):
+		var bf: Node = load("res://scripts/baufotos.gd").new()   # Nahaufnahmen von Mauern, Häusern, Säulen (4.5)
+		bf.name = "Baufotos"
+		get_tree().root.add_child.call_deferred(bf)
+	if ("--startmessung" in OS.get_cmdline_user_args() or "--titelfotos" in OS.get_cmdline_user_args() or Spiel.web_frage("startmessung")) and not get_tree().root.has_node("Startmessung"):
+		var sm: Node = load("res://scripts/startmessung.gd").new()   # Start Bild für Bild messen (aufbau.gd, 4.6.2)
+		sm.name = "Startmessung"
+		get_tree().root.add_child.call_deferred(sm)
+	if "--playtest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Playtest"):
+		var pt: Node = load("res://scripts/playtest.gd").new()
+		pt.name = "Playtest"
+		get_tree().root.add_child.call_deferred(pt)
+	if "--szenenfotos" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Szenenfotos"):
+		var sf: Node = load("res://scripts/szenenfotos.gd").new()   # Bilder jeder Zwischensequenz (4.3)
+		sf.name = "Szenenfotos"
+		get_tree().root.add_child.call_deferred(sf)
+	if "--naturfotos" in " ".join(OS.get_cmdline_user_args()) and not get_tree().root.has_node("Naturfotos"):
+		var nf: Node = load("res://scripts/naturfotos.gd").new()   # Nahaufnahmen von Natur und Requisiten (4.4)
+		nf.name = "Naturfotos"
+		get_tree().root.add_child.call_deferred(nf)
+	if " ".join(OS.get_cmdline_user_args()).contains("--gruftfotos") and not get_tree().root.has_node("Gruftfotos"):
+		var gf: Node = load("res://scripts/gruftfotos.gd").new()   # Nebengrüfte und Lichtkreis (4.6)
+		gf.name = "Gruftfotos"
+		get_tree().root.add_child.call_deferred(gf)
+	if Leistung.laeuft() and not get_tree().root.has_node("Leistung"):
+		var lm: Node = Leistung.new()   # Messlauf der Bildrate (leistung.gd, 4.6.2)
+		lm.name = "Leistung"
+		get_tree().root.add_child.call_deferred(lm)
+	if " ".join(OS.get_cmdline_user_args()).contains("--wirkfotos=") and not get_tree().root.has_node("Wirkfotos"):
+		var wf: Node = load("res://scripts/wirkfotos.gd").new()   # Nahaufnahmen der Kampfwirkungen (4.4)
+		wf.name = "Wirkfotos"
+		get_tree().root.add_child.call_deferred(wf)
 
 # Erzählerstimme (3.0): Es gibt vier Aufnahmen, und sie klangen in jeder Stunde gleich. Jede spielt jetzt nur noch
 # ein einziges Mal je Figur; danach erzählt allein der Text, der in jeder Stunde ein anderer ist.
@@ -272,6 +347,8 @@ func sprich(name: String) -> void:
 	sfx.say(name)
 
 func begin() -> void:
+	if not aufbau_fertig:
+		return   # der Knopf wartet auf die Welt (aufbau.gd › Wacht); hier nur zur Sicherheit
 	# der Knopf „Eintreten“ ist die Berührung, die der Browser für Vollbild verlangt
 	if OS.has_feature("web") and can_fullscreen:
 		set_fullscreen(true)
@@ -288,7 +365,7 @@ func begin() -> void:
 		var A: Dictionary = Stunden.AKTE[Stunden.akt(Spiel.fall)]
 		hud.announce(null, A.nr, A.name, A.txt + " " + A.eigen, 8.0, Stunden.akt_bild(Stunden.akt(Spiel.fall)))
 	# noch nichts gelernt (neue Figur): der Fähigkeitenbaum öffnet sich von selbst, sonst stünde man ohne alles da
-	var test := autotest != null or "--playtest" in OS.get_cmdline_user_args() or "--klassentest" in OS.get_cmdline_user_args() or "--bosstest" in OS.get_cmdline_user_args() or Fotos.laeuft()
+	var test := autotest != null or "--playtest" in OS.get_cmdline_user_args() or "--klassentest" in OS.get_cmdline_user_args() or "--bosstest" in OS.get_cmdline_user_args() or Fotos.laeuft() or Leistung.laeuft()
 	if not test and Spiel.tree_points() > 0 and not hero.ORDER.any(func(i): return i != "potion" and Spiel.gelernt(i)):
 		get_tree().create_timer(1.4).timeout.connect(func():
 			if hud.overlay == null and not get_tree().paused and not hero.dead:
@@ -577,6 +654,13 @@ const LICHT := {
 	"vault": {"amb": Color(0.5, 0.4, 0.68), "amb_e": 0.48, "moon": 0.25, "fog": Color(0.08, 0.05, 0.13), "fog_d": 0.009, "bg": Color(0.012, 0.008, 0.02)},
 }
 
+# Mondlicht (4.6.2): Im Kompatibilitäts-Renderer gibt der Mond mit Schatten deutlich mehr Licht als ohne, etwa so,
+# als käme ein fast weißes Licht dazu (gemessen auf dem Sand: hell +40 %, wärmer). Auf „Hoch“ ist alles darauf
+# abgestimmt; ohne Schatten (ab „Niedrig“) war die Nacht darum braungrau und matt. Ohne Schatten scheint der Mond
+# heller und weniger blau, dann sieht der Sand auf jeder Stufe gleich aus (gelaende_blick.gd, „--lichtprobe“).
+const MOND := Color(0.56, 0.70, 1.0)
+const MOND_OHNE_SCHATTEN := Color(0.75, 0.86, 1.1)
+
 func _build_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -600,7 +684,7 @@ func _build_env() -> void:
 	we.environment = env
 	add_child(we)
 	moon = DirectionalLight3D.new()
-	moon.light_color = Color(0.56, 0.70, 1.0)
+	moon.light_color = MOND
 	moon.rotation_degrees = Vector3(-52, -35, 0)
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 70.0
@@ -635,7 +719,9 @@ func _build_world() -> void:
 	else:
 		karte.gen_outdoor(hdef.mix)
 	var _u1 := Time.get_ticks_usec()
-	Welt.new(self, karte).bauen()
+	Aufbau.mark("plan")
+	await Aufbau.atem(self)
+	await Welt.new(self, karte).bauen()
 	Protokoll.schreib("STUNDE %d (%s) · %s · Karte %d × %d · Plan %.0f ms · Bau %.0f ms" % [Spiel.fall, hdef.name, "Dungeon " + karte.kind if karte.indoor else "Freiland", Karte.GW, Karte.GH, (_u1 - _u0) / 1000.0, (Time.get_ticks_usec() - _u1) / 1000.0])
 	# Prüfbilder: „-- --zeig=hohl“ stellt drei Gegner dieser Art neben den Eingang
 	for a in OS.get_cmdline_user_args():
@@ -2420,7 +2506,7 @@ func _guete_tick(delta: float) -> void:
 		return
 	var fps := Engine.get_frames_per_second()
 	var alt := guete
-	var n := guete_auto.schritt(fps, delta)
+	var n := guete_auto.schritt(fps, delta, delta)
 	if n == alt:
 		return
 	if n > alt:
@@ -2440,7 +2526,7 @@ func guete_setzen(n: int, warum: String, von_selbst := false) -> void:
 	Protokoll.guete = guete
 	if (guete >= 1) != low_gfx:
 		set_low(guete >= 1, true)
-	get_viewport().scaling_3d_scale = GUETE_3D[guete] * (0.85 if touch and guete >= 1 else 1.0)
+	Bildrate.aufloesung_setzen(self)   # im Browser mit Grenze der Bildpunkte je Stufe (bildrate.gd)
 	env.adjustment_enabled = guete < 2
 	Protokoll.dichte_senken(guete >= 2)
 	Protokoll.schreib("GRAFIK Stufe %d (%s, 3D %d %%, %d Lichter): %s" % [guete, GUETE_NAME[guete], int(get_viewport().scaling_3d_scale * 100.0), GUETE_LICHTER[guete], warum])
@@ -2482,7 +2568,7 @@ func guete_text() -> String:
 # Prüfläufe speichern keine Grafikwahl (sonst begänne der nächste Lauf auf einer anderen Stufe)
 func _prueflauf() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos") or a.begins_with("--gruftfotos"):
+		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos") or a.begins_with("--gruftfotos") or a.begins_with("--leistung"):
 			return true
 	return false
 
@@ -2494,8 +2580,7 @@ func set_low(low: bool, still := false) -> void:
 		guete = 1
 	Protokoll.guete = guete
 	env.adjustment_enabled = guete < 2
-	hero.lantern.shadow_enabled = not low
-	moon.shadow_enabled = not low
+	Bildrate.schatten(self)   # höchstens ein Licht mit Schatten, nur auf „Hoch“ (bildrate.gd)
 	env.glow_enabled = not low
 	if staub:
 		staub.emitting = not low
@@ -2523,7 +2608,7 @@ func _physics_process(delta: float) -> void:
 	Protokoll.zeit("welt-physik", _u)
 
 func _physics_process_innen(delta: float) -> void:
-	if not started:
+	if not started or not aufbau_fertig:
 		return
 	clock += delta
 	shot_gap -= delta
@@ -2659,6 +2744,7 @@ func _physics_process_innen(delta: float) -> void:
 # Sparen: Lichter jenseits des Bildes abschalten (alle 0,3 s), schlafende Gegner weit weg anhalten (auch ihre Animation)
 func _spar_tick() -> void:
 	sfx.schleifen_sparen(hero.global_position)
+	Bildrate.ferne(self)   # Teilchen fern vom Bild ruhen (bildrate.gd)
 	var c := cam_pos
 	# Lichter: nur die nächsten brennen (je nach Grafikstufe 14, 8, 5 oder 3). Im Kompatibilitäts-Renderer rechnet jeder
 	# Bildpunkt einer Fläche alle Lichter durch, die sie erreichen; viele Lichter sind dort das Teuerste überhaupt.
@@ -2691,6 +2777,8 @@ func _process(delta: float) -> void:
 	Protokoll.zeit("kamera+sparen", _u)
 
 func _process_innen(delta: float) -> void:
+	if not aufbau_fertig:
+		return   # Titel ohne Welt, oder die Stunde entsteht noch (aufbau.gd)
 	spar_t -= delta
 	if spar_t <= 0.0 and hero:
 		spar_t = 0.3
@@ -2702,6 +2790,8 @@ func _process_innen(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("cut_hero", hero.global_position)
 	var t := Time.get_ticks_msec() * 0.001
 	for tc in torches:
+		if not tc.l.visible:
+			continue   # abgeschaltet (_spar_tick): nicht flackern lassen, jedes Setzen geht an die Grafik
 		tc.l.light_energy = tc.get("e", 1.9) * (1.0 + sin(t * 9.0 + tc.ph) * 0.11 + sin(t * 23.0 + tc.ph * 2.0) * 0.06)
 	for w in wisps:
 		var n: Node3D = w.n
@@ -2711,7 +2801,9 @@ func _process_innen(delta: float) -> void:
 		if n.position.x < 2.0:
 			n.position.x = W * CELL - 2.0
 	if started:
+		var _ul := Time.get_ticks_usec()
 		hud.refresh()
+		Protokoll.zeit("leiste", _ul)
 	_guete_tick(delta)
 	# hinter einem fast dunklen Fenster (Startbild, Tafel, Tasche, Baum …) muss die 3D-Welt nicht gezeichnet werden
 	var verdeckt: bool = get_tree().paused and hud.overlay != null and hud.overlay.color.a >= 0.8

@@ -26,6 +26,8 @@ var tafel: PanelContainer
 var l_satz: Label
 var satz_tw: Tween
 var t := 0.0
+var gezeichnet := Vector4.INF   # Stand beim letzten Zeichnen
+var zeichnungen := 0            # so oft gezeichnet (Spieltest)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(150, HOEHE + 20.0)
@@ -82,7 +84,11 @@ func _process(delta: float) -> void:
 	leuchten = maxf(0.0, leuchten - delta * 0.6)
 	tipp_t = maxf(0.0, tipp_t - delta)
 	_tafel_zeigen(ueber or tipp_t > 0.0)
-	queue_redraw()
+	# nur neu zeichnen, wenn sich etwas bewegt (4.6.2): in Ruhe steht die Waage still und kostet nichts
+	var stand := Vector4(snappedf(winkel, 0.0005), leuchten, 1.0 if ueber else 0.0, Spiel.herz)
+	if stand != gezeichnet:
+		gezeichnet = stand
+		queue_redraw()
 
 # die Waage hat sich bewegt (d > 0: leichter)
 func bewegt(d: float) -> void:
@@ -104,6 +110,7 @@ func bewegt(d: float) -> void:
 	satz_tw.tween_property(l_satz, "modulate:a", 0.0, 0.8)
 
 func _draw() -> void:
+	zeichnungen += 1
 	var sz := Vector2(size.x, HOEHE)
 	var c := Vector2(sz.x / 2.0, 11.0)
 	var arm := sz.x * 0.3

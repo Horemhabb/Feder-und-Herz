@@ -549,9 +549,9 @@ func run() -> void:
 	G.auto_low_done = true
 	G.set_low(false, true)
 	await key(KEY_G)
-	check("G schaltet auf niedrige Grafik", G.low_gfx and not h.lantern.shadow_enabled)
+	check("G schaltet auf niedrige Grafik", G.low_gfx and not h.lantern.shadow_enabled and not G.moon.shadow_enabled)
 	await key(KEY_G)
-	check("G schaltet zurück", not G.low_gfx and h.lantern.shadow_enabled)
+	check("G schaltet zurück", not G.low_gfx and (G.moon.shadow_enabled or h.lantern.shadow_enabled))   # ein Licht mit Schatten (bildrate.gd)
 	check("Musik der ersten Stunde läuft (Thema des ersten Aktes, Grund und Melodie)", G.sfx.satz == "mus_a1" and G.sfx.schicht_spielt("grund") and G.sfx.lage_name in ["erkunden", "spannung", "kampf", "stille"])
 	await key(KEY_M)
 	check("M schaltet den Ton aus", G.sfx.muted)
@@ -1186,8 +1186,11 @@ func run() -> void:
 	await pruef_wirtschaft()
 	await pruef_kampfbild(G3)
 	await pruef_gelaende(G3)
+	await pruef_sand(G3)
 	await pruef_feinschliff(G3)
+	await pruef_leistung(G3)
 	await pruef_gruft(G3)
+	await pruef_start()
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
@@ -2193,3 +2196,249 @@ func pruef_gruft(G: Node) -> void:
 	if get_tree().paused:
 		await key(KEY_E)
 		await wait(0.4)
+
+# Bildrate (4.6.2, bildrate.gd): höchstens ein Licht mit Schatten, kurzer Mondschatten, Wirkungen ohne Schatten,
+# Teilchen fern vom Bild ruhen, die Karte malt nur bei Neuem, die Waage zeichnet nur, wenn sie sich bewegt,
+# im Browser eine Grenze der 3D-Bildpunkte je Stufe. (Zeichenaufrufe zählt nur der Messlauf mit Bild: --leistung.)
+func pruef_leistung(G: Node) -> void:
+	if get_tree().paused:
+		G.hud._close()
+		get_tree().paused = false
+	var vor: bool = G.low_gfx
+	G.auto_low_done = true
+	G.set_low(false, true)
+	var schattig := func() -> int:
+		return G.find_children("*", "Light3D", true, false).filter(func(l): return l.is_visible_in_tree() and l.shadow_enabled).size()
+	check("Bildrate: draußen wirft nur der Mond Schatten (%d Lichter mit Schatten)" % schattig.call(), Bildrate.LATERNE_DRAUSSEN or (schattig.call() == 1 and G.moon.shadow_enabled and not G.hero.lantern.shadow_enabled))
+	check("Bildrate: der Mondschatten reicht so weit wie das Bild (%.0f m)" % G.moon.directional_shadow_max_distance, G.moon.directional_shadow_max_distance <= 50.0)
+	G.dunkel.setzen("gruft")
+	check("Bildrate: in der Gruft wirft nur die Laterne Schatten", schattig.call() == 1 and G.hero.lantern.shadow_enabled and not G.moon.shadow_enabled)
+	G.dunkel.setzen("")
+	check("Bildrate: zurück im Freiland wieder der Mond", G.moon.shadow_enabled and G.hero.lantern.shadow_enabled == Bildrate.LATERNE_DRAUSSEN)
+	G.set_low(true, true)
+	check("Bildrate: auf niedriger Stufe kein Schatten", schattig.call() == 0)
+	G.set_low(false, true)
+	# was im Kampf entsteht, wirft keinen Schatten
+	var probe := [CPUParticles3D.new(), Label3D.new(), Sprite3D.new()]
+	var leucht := MeshInstance3D.new()
+	leucht.mesh = SphereMesh.new()
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	leucht.material_override = lm
+	probe.append(leucht)
+	var fest := MeshInstance3D.new()
+	fest.mesh = BoxMesh.new()
+	probe.append(fest)
+	for n in probe:
+		G.add_child(n)
+	check("Bildrate: Teilchen, Schilder, Bildtafeln und Leuchtendes ohne Schatten, Festes mit", probe.slice(0, 4).all(func(n): return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) and fest.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	for n in probe:
+		n.queue_free()
+	var boden: Array = G.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.get_meta("gelaende_fest", false))
+	check("Bildrate: das Gelände wirft keinen Schatten (%d Stücke), was darauf steht, schon" % boden.size(),
+		not boden.is_empty() and boden.all(func(n): return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
+	# Teilchen der Welt: fern vom Bild ruhen sie, nah laufen sie
+	var feuer := CPUParticles3D.new()
+	G.add_child(feuer)
+	feuer.global_position = G.cam_pos + Vector3(80, 0, 0)
+	Bildrate._teilchen.append(feuer)
+	Bildrate.ferne(G)
+	var fern_ruht: bool = feuer.process_mode == Node.PROCESS_MODE_DISABLED
+	feuer.global_position = G.cam_pos + Vector3(3, 0, 0)
+	Bildrate.ferne(G)
+	check("Bildrate: Teilchen fern vom Bild ruhen, nahe laufen", fern_ruht and feuer.process_mode == Node.PROCESS_MODE_INHERIT)
+	feuer.queue_free()
+	# Karte und Waage: in Ruhe kein neues Malen
+	var ku: KarteAnzeige = G.karte_ui
+	var m0: int = ku.malzahl
+	var w: Herzwaage = G.hud.herzwaage
+	await wait(0.6)
+	var z0: int = w.zeichnungen
+	await wait(1.0)
+	check("Bildrate: die Karte malt ihr Bild in Ruhe nicht neu (%d mal)" % (ku.malzahl - m0), ku.malzahl - m0 <= 1)
+	check("Bildrate: die Waage zeichnet in Ruhe nicht neu (%d mal in 1 s)" % (w.zeichnungen - z0), w.zeichnungen - z0 <= 2)
+	ku.seen[0] = 1 - ku.seen[0]
+	await wait(0.5)
+	check("Bildrate: deckt sich etwas auf, malt die Karte neu", ku.malzahl > m0)
+	ku.seen[0] = 1 - ku.seen[0]
+	# Browser: große Bildschirme rechnen die 3D-Welt mit begrenzten Bildpunkten, jede Stufe mit weniger
+	var px := 3440.0 * 1440.0
+	var mp := []
+	for st in 4:
+		var a: float = Bildrate.anteil(st, G.GUETE_3D[st], px, true)
+		mp.append(px * a * a / 1000000.0)
+	check("Bildrate: im Browser bei 3440 × 1440 je Stufe weniger 3D-Bildpunkte (%s Mio.)" % ", ".join(mp.map(func(x): return "%.1f" % x)),
+		mp[0] <= 2.9 and mp[1] < mp[0] * 0.6 and mp[2] < mp[1] and mp[3] < mp[2] and is_equal_approx(Bildrate.anteil(0, 1.0, 1280.0 * 720.0, true), 1.0) and is_equal_approx(Bildrate.anteil(0, 1.0, px, false), 1.0))
+	# Automatik: ruckelt es (jedes dritte Bild über 40 ms), obwohl die Rate im Mittel noch über 30 liegt, senkt sie
+	var q := Guete.new()
+	q.basis = 0
+	q.setze(0)
+	var bilder := [0.016, 0.016, 0.06]
+	var t := 0.0
+	var i := 0
+	while t < 7.0:
+		var b: float = bilder[i % 3]
+		q.schritt(36.0, b, b)
+		t += b
+		i += 1
+	var ruckelnd := q.stufe
+	var q2 := Guete.new()
+	q2.basis = 0
+	q2.setze(0)
+	t = 0.0
+	while t < 7.0:
+		q2.schritt(36.0, 0.028, 0.028)
+		t += 0.028
+	check("Bildrate: die Automatik senkt auch bei Ruckeln mit ordentlicher Rate (Stufe %d), gleichmäßige 36 Bilder/s bleiben (Stufe %d)" % [ruckelnd, q2.stufe], ruckelnd == 1 and q2.stufe == 0)
+	G.set_low(vor, true)
+# Sand ohne Kanten (4.6.2): glatte Normalen über das ganze Netz, auch über Stückgrenzen; jede Ecke von ihren Dreiecken
+# geteilt (keine flache Schattierung); Rippel und Korn im Shader statt des wiederholten Sandfotos; Korn mit Mipmaps;
+# warme Farbe; auf jeder Grafikstufe derselbe Sand-Weg; Rechenzeit des Aufbaus gemessen.
+func pruef_sand(G: Node) -> void:
+	if G == null or G.karte.indoor:
+		return
+	var mat: ShaderMaterial = G.boden_mat("sand_aussen", true)
+	var netze := []
+	for c in G.get_children():
+		if c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.surface_get_material(0) == mat:
+			netze.append(c.mesh)
+	# Normalen: an jeder Ecke wie aus dem Höhenraster, an Nähten in beiden Stücken gleich; keine doppelten Ecken
+	var gesehen := {}
+	var naht := 0
+	var naht_schief := 0
+	var doppelt := 0
+	var falsch := 0
+	var ecken := 0
+	for am in netze:
+		var arr: Array = am.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		ecken += v.size()
+		var hier := {}
+		for i in v.size():
+			var key := Vector2i(roundi(v[i].x), roundi(v[i].z))
+			if hier.has(key):
+				doppelt += 1
+			hier[key] = true
+			if gesehen.has(key):
+				naht += 1
+				if (gesehen[key] as Vector3).dot(nr[i]) < 0.9999:
+					naht_schief += 1
+			else:
+				gesehen[key] = nr[i]
+			var innen: bool = v[i].x > Gelaende.x0 + 1.5 and v[i].z > Gelaende.z0 + 1.5 and v[i].x < Gelaende.x0 + Gelaende.nx - 2.5 and v[i].z < Gelaende.z0 + Gelaende.nz - 2.5
+			if innen and nr[i].dot(Gelaende.normale(v[i].x, v[i].z)) < 0.995:
+				falsch += 1
+		if idx.size() < v.size() * 3:   # ein Gitter teilt jede innere Ecke unter sechs Dreiecken
+			doppelt += 1
+	check("Sand: Bodennetz da (%d Stücke, %d Ecken)" % [netze.size(), ecken], netze.size() > 10 and ecken == Gelaende.ecken)
+	# Lichter je Stück: Der Kompatibilitäts-Renderer nimmt höchstens acht Lichter je Ding; mehr fallen weg, und das
+	# Licht endet dann als gerade Kante an der Stückgrenze. Gezählt wird um den Eingang (Feuerschalen, Werkstatt).
+	var lichter_max := 0
+	var c0: Vector3 = G.start_pos
+	for c in G.get_children():
+		if not (c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.surface_get_material(0) == mat):
+			continue
+		var bx: AABB = c.mesh.get_aabb()
+		if bx.get_center().distance_to(c0) > 30.0:
+			continue
+		lichter_max = maxi(lichter_max, Gelaende.lichter_an(G, bx))
+	check("Sand: höchstens acht Lichter je Stück um den Eingang (%d)" % lichter_max, lichter_max <= 8)
+	check("Sand: Normalen an den Stücknähten gleich (%d Nahtecken, %d abweichend)" % [naht, naht_schief], naht > 100 and naht_schief == 0)
+	check("Sand: geteilte Ecken, keine flache Schattierung (%d doppelt), Normalen wie das Gelände (%d abweichend)" % [doppelt, falsch], doppelt == 0 and falsch == 0)
+	# Shader: Rippel und Korn selbst gerechnet, Korn mit Mipmaps und linearer Filterung, keine nächste-Nachbar-Filter
+	var code: String = mat.shader.code
+	var korn: Texture2D = mat.get_shader_parameter("tex_korn")
+	var imp := ConfigFile.new()
+	var mip := imp.load("res://textures/sandkorn.png.import") == OK and bool(imp.get_value("params", "mipmaps/generate", false))
+	check("Sand: Rippel im Shader, Korn mit Mipmaps (%s)" % ("ja" if mip else "nein"),
+		mat.get_shader_parameter("gelaende") == true and korn != null and mip and "rippel(" in code and "fwidth(" in code
+		and "uniform sampler2D tex_korn : filter_linear_mipmap" in code and not "filter_nearest" in code)
+	# Farbe: warm (rot vor grün vor blau) und hell genug für die Nacht
+	var sf: Color = mat.get_shader_parameter("sand_farbe")
+	check("Sand: warme Farbe %s" % str(sf), sf.r > sf.g and sf.g > sf.b and sf.b > 0.3 and sf.get_luminance() > 0.6)
+	# jede Grafikstufe: derselbe Sand-Weg, das Netz bleibt (keine gröbere Schattierung), nur der Aufwand sinkt
+	var von_hand: bool = Protokoll.guete_von_hand
+	var stufe0: int = G.guete
+	var stufen_ok := true
+	for st in 4:
+		G.guete_von_hand(st)
+		await wait(0.1)
+		var ecken_jetzt := 0
+		for c in G.get_children():
+			if c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.surface_get_material(0) == mat:
+				ecken_jetzt += c.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+		stufen_ok = stufen_ok and ecken_jetzt == ecken and mat.get_shader_parameter("gelaende") == true and mat.get_shader_parameter("use_normal") == (st == 0)
+		# ohne Schatten scheint der Mond heller (main.gd › MOND_OHNE_SCHATTEN), sonst wäre der Sand braungrau
+		stufen_ok = stufen_ok and G.moon.light_color == (G.MOND if st == 0 else G.MOND_OHNE_SCHATTEN)
+	if von_hand:
+		G.guete_von_hand(stufe0)
+	else:
+		G.guete_von_hand(-1)
+	check("Sand: auf jeder Grafikstufe dasselbe Netz, derselbe Sand-Weg und der Mond ausgeglichen", stufen_ok)
+	var z: Dictionary = Gelaende.zeiten
+	var summe := 0.0
+	for t in z.values():
+		summe += t
+	check("Sand: Aufbau in Schritten gemessen (%.0f ms: %s)" % [summe, str(z)], z.size() == Gelaende.SCHRITTE.size() and summe < 4000.0)
+# Start und Laden (4.6.2, Helfer M): Die Stunde entsteht in Schritten hinter der Tafel (aufbau.gd), der Knopf wartet
+# auf die Welt, das Überspringen des Auftakts führt sofort zurück, die Porträts behalten auf breiten Karten das Gesicht.
+func pruef_start() -> void:
+	# a) Aufbau in Schritten: dieselbe Stunde noch einmal, diesmal so, wie sie im Spiel entsteht
+	var alt := g()
+	var fall := Spiel.fall
+	Aufbau.gestuft_erzwingen = true
+	alt.go_hour(fall)
+	var G: Node = null
+	for i in 200:
+		await get_tree().process_frame
+		G = g()
+		if G != null and G != alt and G.get("hud") != null and G.hud.overlay != null:
+			break
+	var frueh: bool = G != null and G != alt and not G.aufbau_fertig
+	var knopf_frueh: Button = G.hud.primary_btn if G != null and G.get("hud") != null else null
+	var text_frueh := knopf_frueh.text if knopf_frueh else ""
+	check("Start: die Tafel steht, bevor die Welt fertig ist (%s)" % ("ja" if frueh else "nein"), frueh and G.hud.overlay != null)
+	check("Start: der Knopf wartet und zeigt den Fortschritt („%s“)" % text_frueh.strip_edges(), knopf_frueh != null and knopf_frueh.disabled and "entsteht" in text_frueh)
+	check("Start: „Eintreten“ geht nicht, solange die Welt entsteht", frueh and not G.hud.press_primary() and not G.started)
+	var t0 := Time.get_ticks_msec()
+	while G != null and not G.welt_bereit() and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	Aufbau.gestuft_erzwingen = false
+	check("Start: die Welt steht nach %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0), G != null and G.welt_bereit())
+	# Jedes Bild des Aufbaus bleibt kurz; nur der Sand (gelaende.gd, eigenes Revier) rechnet noch am Stück.
+	# Die Grenze ist großzügig (unter Last rechnen mehrere Läufe zugleich): Vorher stand alles in einem einzigen Bild.
+	var laengstes := 0.0
+	var wo := ""
+	for b in Aufbau.bild_zeiten:
+		if b[1] != "boden" and b[0] > laengstes:
+			laengstes = b[0]
+			wo = b[1]
+	check("Start: Aufbau in %d Bildern, das längste ohne den Sand %.0f ms (bei %s)" % [Aufbau.bild_zeiten.size(), laengstes, wo], Aufbau.bild_zeiten.size() >= 8 and laengstes < 400.0)
+	await wait(1.2)
+	var knopf: Button = G.hud.primary_btn
+	check("Start: danach ist „Eintreten“ frei und heißt wieder so", knopf != null and not knopf.disabled and "Eintreten" in knopf.text)
+	check("Start: dieselbe Karte wie im Zug gebaut (Gegner %d, Truhen %d)" % [G.foes.size(), G.chests.size()], G.foes.size() > 10 and G.chests.size() > 0 and G.karte != null)
+	# b) Überspringen: Esc beendet den Auftakt sofort (Ausblenden 0,45 s), danach steht wieder die Tafel
+	var fertig := [false]
+	Szene.spielen(G, "auftakt", func(): fertig[0] = true, true)
+	await wait(1.5)
+	var t1 := Time.get_ticks_msec()
+	await key(KEY_ESCAPE)
+	while not fertig[0] and Time.get_ticks_msec() - t1 < 5000:
+		await get_tree().process_frame
+	var dauer := (Time.get_ticks_msec() - t1) / 1000.0
+	check("Start: Überspringen des Auftakts ist nach %.2f s durch" % dauer, fertig[0] and dauer < 1.2 and not Szene.laeuft())
+	check("Start: nach dem Überspringen steht die Tafel, das Spiel wartet", G.hud.overlay != null and not G.started)
+	await key(KEY_E)
+	await wait(0.5)
+	check("Start: E betritt die Stunde", G.started and not get_tree().paused)
+	# c) Porträts: breite Karte (Ultrabreitbild) und schmale; der Ausschnitt beginnt über dem Kopf und schließt die Augen ein
+	var ts := Vector2(540, 723)
+	for karte in [Vector2(260, 108), Vector2(200, 108), Vector2(240, 150)]:
+		var r := Titelbuehne.teil(ts, karte, Titelbuehne.PORTRAET_FOKUS)
+		var oben := r.position.y / ts.y
+		var unten := r.end.y / ts.y
+		check("Titel: Porträt auf %dx%d zeigt Kopf und Augen (Bild %.0f–%.0f %% der Höhe)" % [karte.x, karte.y, oben * 100.0, unten * 100.0], oben <= 0.12 and unten >= 0.36)

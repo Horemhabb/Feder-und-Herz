@@ -44,16 +44,32 @@ func bauen() -> void:
 		for x in Karte.GW:
 			if k.wall(x, y):
 				g.astar.set_point_solid(Vector2i(x, y), true)
-	_ground()
+	Aufbau.mark("plan:wegenetz")
+	await Aufbau.atem(g)
+	await _ground()
+	Aufbau.mark("boden")
+	await Aufbau.atem(g)
 	_floors()
-	_walls()
-	_baukunst()
+	Aufbau.mark("boden:flaechen")
+	await Aufbau.atem(g)
+	await _walls()
+	Aufbau.mark("mauern")
+	await Aufbau.atem(g)
+	await _baukunst()
+	Aufbau.mark("baukunst")
+	await Aufbau.atem(g)
 	_friese()
 	_edges()
 	_rugs()
-	_obstacles()
-	_deko()
+	Aufbau.mark("dinge:raender")
+	await Aufbau.atem(g)
+	await _obstacles()
+	Aufbau.mark("dinge:hindernisse")
+	await Aufbau.atem(g)
+	await _deko()
 	_sconces()
+	Aufbau.mark("dinge:deko")
+	await Aufbau.atem(g)
 	for c in k.chests:
 		g._chest(cell_pos(c.p), c.tier)
 	for p in k.casks:
@@ -63,10 +79,17 @@ func bauen() -> void:
 		g.astar.set_point_solid(g._sub(pos), true)
 		g.breakables.append({"n": n, "body": body, "sub": g._sub(pos), "pos": pos})
 	g.start_pos = cell_pos(k.start)
+	Aufbau.mark("dinge:truhen")
+	await Aufbau.atem(g)
 	_stimmung()
 	for st in k.sites:
 		g.add_site(st.kind, cell_pos(st.p), st.v)
-	_packs()
+		await Aufbau.atem(g)
+	Aufbau.mark("dinge:orte")
+	await Aufbau.atem(g)
+	await _packs()
+	Aufbau.mark("rudel")
+	await Aufbau.atem(g)
 	g.boss = g._spawn("boss", cell_pos(k.lair), 99, "", g.hdef)
 	g.boss.home_face = atan2(k.start.x - k.lair.x, k.start.y - k.lair.y)
 	# der Platz des Hüters: ein Bannkreis glüht auf dem Boden. Liegt das gemalte Zeichen seiner Geschichte vor
@@ -84,7 +107,11 @@ func _ground() -> void:
 	# Freiland (4.4): Dünen, Senken und Wälle aus gelaende.gd; Pflaster und Wege liegen dort im selben Netz
 	# und gehen weich in den Sand über (boden.gdshader). Im Dungeon bleibt der Boden eben.
 	if not k.indoor:
-		Gelaende.bauen(g, k)
+		# in vier Schritten (Raster, Abstand, Höhe, Netz), dazwischen darf ein Bild durch (aufbau.gd, 4.6.2)
+		for i in Gelaende.SCHRITTE.size():
+			Gelaende.schritt(g, k, i)
+			Aufbau.mark("boden:" + str(Gelaende.SCHRITTE[i]))
+			await Aufbau.atem(g)
 		return
 	Gelaende.aus()
 	# Gelände als Gitter mit Farbflecken (hellere Verwehungen, dunklere Senken): der Sand wirkt nicht wie eine Tapete.
@@ -211,11 +238,12 @@ func _visible_wall(x: int, y: int) -> bool:
 
 func _walls() -> void:
 	if not k.indoor:
-		_walls_freiland()
+		await _walls_freiland()
 		return
 	var name: String = look.wall
 	var per: float = g.surf(name).get_meta("period")
 	for y in Karte.GH:
+		await Aufbau.atem(g)   # Zeile für Zeile (aufbau.gd)
 		for x in Karte.GW:
 			if not k.wall(x, y) or not _visible_wall(x, y):
 				continue
@@ -237,6 +265,7 @@ func _walls() -> void:
 			if h >= 3.5 and hpx != Karte.TOWER:
 				_glieder(x, y, per)
 	for key in merge:
+		await Aufbau.atem(g)
 		var mi := MeshInstance3D.new()
 		mi.mesh = merge[key][0].commit()
 		mi.material_override = g.cut_mat(merge[key][1])
@@ -288,6 +317,7 @@ func _walls_freiland() -> void:
 			teile[key] = [st, surf_name]
 		return teile[key][0]
 	for y in Karte.GH:
+		await Aufbau.atem(g)   # Zeile für Zeile (aufbau.gd)
 		for x in Karte.GW:
 			if not k.wall(x, y):
 				continue
@@ -304,6 +334,7 @@ func _walls_freiland() -> void:
 	for t in k.towers:
 		Baukunst.turm(holen.call("sandstein", t.x + 2, t.y + 2), t.x * C, t.y * C, g.surf("sandstein").get_meta("period"))
 	for key in teile:
+		await Aufbau.atem(g)
 		var st: SurfaceTool = teile[key][0]
 		st.generate_tangents()
 		var mi := MeshInstance3D.new()
@@ -334,8 +365,10 @@ func _baukunst() -> void:
 			g.add_child(mi)
 	for h in k.hausrat:
 		Baukunst.hausrat(g, h)
+		await Aufbau.atem(g)
 	for v in k.vordaecher:
 		Baukunst.vordach(g, v)
+		await Aufbau.atem(g)
 
 # Friese (4.3): bemalte Bänder aus ComfyUI (textures/fries/) an Mauern, die zu einem Raum zeigen und lang genug
 # sind, dass man das Band liest. Nur Flächen, die der Kamera zugewandt sind (sie schaut immer von +X/+Z herab), nur
@@ -503,6 +536,7 @@ func _rugs() -> void:
 # ---------------------------------------------------------------- Hindernisse
 func _obstacles() -> void:
 	for o in k.obst:
+		await Aufbau.atem(g)   # ein Hindernis nach dem anderen (aufbau.gd)
 		var pos := cell_pos(o.p)
 		var r: float = o.r * C
 		match o.kind:
@@ -547,6 +581,7 @@ func _rock_tint() -> Color:
 # Kulisse mit Körper (Obelisken, Wächter, Palmen) und die Becken der Oase
 func _deko() -> void:
 	for d in k.deko:
+		await Aufbau.atem(g)
 		var pos := cell_pos(d.p)
 		var size := Vector3(1.2, 3.0, 1.2)
 		match d.kind:
@@ -565,6 +600,7 @@ func _deko() -> void:
 		body.collision_layer = LOW_LAYER if d.kind == "palme" else 1
 		g.mark_solid(pos, size)
 	for p in k.pools:
+		await Aufbau.atem(g)
 		var pos := cell_pos(p.p)
 		var r: float = p.r * C
 		Deko.becken(g, pos, r)
@@ -638,6 +674,7 @@ func _packs() -> void:
 	var D := Spiel.D()
 	var pid := 0
 	for sp in k.spots:
+		await Aufbau.atem(g)   # ein Rudel nach dem anderen (aufbau.gd)
 		if sp.get("extra", false) and float(D.pack) < 0.8:
 			continue
 		var c := cell_pos(sp.p)

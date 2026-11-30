@@ -13,6 +13,8 @@ var gross := false   # große Karte (3.4): Zeichen doppelt so groß, dazu Thot u
 # Dünne Mauern des Freilands (Feinschliff 4.5): als Linien wie im Spiel (baukunst.gd › zelle), Türen bleiben Lücken.
 # Je Strich [von, bis (in Zellen), Zelle, niedrig, von in der Mitte, bis in der Mitte]; gezeichnet nach dem Bild, damit ein Nebel darüber liegen kann.
 var striche: Array = []
+var gemalt := 0   # Stand von „seen“ beim letzten Malen des Bildes
+var malzahl := 0  # so oft wurde das Bild gemalt (Spieltest)
 
 func setup(g: Node, k: Karte) -> void:
 	game = g
@@ -42,7 +44,12 @@ func _process_innen(delta: float) -> void:
 	t = 0.2
 	if karte.indoor and game.hero and not gross:
 		_reveal()
-	_paint()
+	# das Bild der Karte nur neu malen, wenn sich etwas aufgedeckt hat (4.6.2: alle 0,2 s jede Zelle in GDScript
+	# kostete im Browser spürbar; die Zeichen darauf kommen weiter aus _draw)
+	var stand := hash(seen) ^ karte.get_instance_id()
+	if stand != gemalt:
+		gemalt = stand
+		_paint()
 	queue_redraw()
 
 func _reveal() -> void:
@@ -69,6 +76,7 @@ func reveal_around(pos: Vector3, rad: int) -> void:
 				seen[Karte.gi(c.x + dx, c.y + dy)] = 1
 
 func _paint() -> void:
+	malzahl += 1
 	for y in Karte.GH:
 		for x in Karte.GW:
 			var i := Karte.gi(x, y)

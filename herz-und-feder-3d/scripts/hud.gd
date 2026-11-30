@@ -727,6 +727,8 @@ func _process_innen(_d: float) -> void:
 func mouse_over_ui() -> bool:
 	return overlay != null or get_viewport().gui_get_hovered_control() != null
 
+var leiste_stand := []   # Stand der Leiste beim letzten Ordnen (refresh)
+
 func refresh() -> void:
 	var h: Hero = game.hero
 	orb_hp.value = h.hp / h.max_hp
@@ -739,24 +741,32 @@ func refresh() -> void:
 		_quests()
 	herz_alt = Spiel.herz
 	erfahrung.pruefen(Spiel.tree_points())
-	l_lvl.text = "Stufe %d" % Spiel.lvl
-	if tasche_btn:
-		tasche_btn.add_theme_color_override("font_color", GOLD if Spiel.neu > 0 else PARCH)
-	if tree_btn:
-		tree_btn.add_theme_color_override("font_color", GOLD if Spiel.tree_points() > 0 else PARCH)
+	# Abklingen und Kraft jedes Bild; Sperren, Schilder und Knöpfe nur, wenn sich Stufe, Punkte, Tränke oder Neues
+	# in der Tasche ändern (4.6.2: das lief jedes Bild für alle sechs Plätze, mit Suche im Fähigkeitenbaum)
 	var pts: int = Spiel.tree_points()
-	punkt_btn.visible = pts > 0 and overlay == null
-	if pts > 0:
-		punkt_btn.text = ("◆ %d Fähigkeitenpunkt%s frei" % [pts, "" if pts == 1 else "e"]) + ("" if game.touch else " · K")
+	var stand := [Spiel.lvl, pts, h.pots, Spiel.neu, overlay == null, Spiel.cls]
+	var neu_ordnen: bool = stand != leiste_stand
+	leiste_stand = stand
+	if neu_ordnen:
+		l_lvl.text = "Stufe %d" % Spiel.lvl
+		if tasche_btn:
+			Bildrate.schriftfarbe(tasche_btn, GOLD if Spiel.neu > 0 else PARCH)
+		if tree_btn:
+			Bildrate.schriftfarbe(tree_btn, GOLD if pts > 0 else PARCH)
+		punkt_btn.visible = pts > 0 and overlay == null
+		if pts > 0:
+			punkt_btn.text = ("◆ %d Fähigkeitenpunkt%s frei" % [pts, "" if pts == 1 else "e"]) + ("" if game.touch else " · K")
 	for id in h.ORDER:
 		var S: Dictionary = h.SK[id]
 		var u: Dictionary = skill_ui[id]
 		u.cd.wert = clampf(h.cd[id] / h.cd_of(id), 0.0, 1.0)
-		if id != "potion" and S.cost > 0:
-			u.sub.text = str(int(round(h.cost_of(id))))
-		var poor: bool = (h.pots <= 0) if id == "potion" else h.en < h.cost_of(id)
 		var locked: bool = not Spiel.gelernt(id)
+		var poor: bool = (h.pots <= 0) if id == "potion" else h.en < h.cost_of(id)
 		u.panel.modulate = Color(1, 1, 1, 0.45) if poor and not locked else Color.WHITE
+		if id != "potion" and S.cost > 0 and not locked:
+			u.sub.text = str(int(round(h.cost_of(id))))
+		if not neu_ordnen:
+			continue
 		# seit 4.0.5: gesperrt wie verblasste Farbe auf altem Putz (grau, hell genug, um das Bild zu erkennen)
 		var mat: Material = _grau() if locked else null
 		if u.icon.material != mat:
@@ -766,7 +776,7 @@ func refresh() -> void:
 		# seit 3.3: auf der Stufe, aber im Baum noch kein Weg dorthin
 		var weg: bool = Spiel.nachbar_gelernt("s:" + id) if locked and id != "potion" else true
 		u.lock.text = "" if not locked else ("AB STUFE %d" % u.need if u.need > Spiel.lvl else ("LERNEN" if weg else "WEG FEHLT"))
-		u.lock.add_theme_color_override("font_color", GOLD if pts > 0 and u.need <= Spiel.lvl and weg else DIM)
+		Bildrate.schriftfarbe(u.lock, GOLD if pts > 0 and u.need <= Spiel.lvl and weg else DIM)
 		u.name.modulate.a = 0.45 if locked else 1.0
 		if locked:
 			u.sub.text = ""
@@ -2081,10 +2091,14 @@ func _class_card(c: String) -> Control:
 	box.offset_bottom = -9
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 6)
-	var tr := TextureRect.new()
-	tr.texture = Klassen.portrait(c)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if not game.touch else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var tr: Control
+	if game.touch:
+		tr = TextureRect.new()
+		tr.texture = Klassen.portrait(c)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	else:
+		tr = Titelbuehne.portraet(Klassen.portrait(c))   # Ausschnitt oben bündig: das Gesicht bleibt ganz (4.6.2)
 	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 108)
 	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE

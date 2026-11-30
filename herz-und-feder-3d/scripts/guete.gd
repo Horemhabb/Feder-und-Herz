@@ -23,15 +23,33 @@ var gut_t := 0.0
 var warte := 3.0             # nach dem Laden und nach jedem Schritt erst kurz abwarten
 var ruhe := RUHE_START
 var seit_hoch := 1e9         # Sekunden seit dem letzten Heraufstellen
+# Ruckeln trotz ordentlicher Bildrate (4.6.2): Liegt in einer Sekunde mehr als ein Viertel der Bilder über 40 ms,
+# zählt das wie eine zu niedrige Bildrate. Im Browser zeigte die Rate im Mittel noch über 30, und es ruckelte doch.
+const ZACKIG_MS := 0.040
+var _fenster_t := 0.0
+var _fenster_n := 0
+var _fenster_lang := 0
+var zackig := false
 
 # ein Takt der Messung; Rückgabe: die neue Stufe (gleich der alten, wenn nichts zu tun ist)
-func schritt(fps: float, delta: float) -> int:
+# bild: Dauer dieses einen Bildes in Sekunden (−1: unbekannt, dann zählt nur die Bildrate)
+func schritt(fps: float, delta: float, bild := -1.0) -> int:
 	seit_hoch += delta
 	warte -= delta
+	if bild >= 0.0:
+		_fenster_t += bild
+		_fenster_n += 1
+		if bild > ZACKIG_MS:
+			_fenster_lang += 1
+	if _fenster_t >= 1.0:
+		zackig = _fenster_lang * 4 > _fenster_n
+		_fenster_t = 0.0
+		_fenster_n = 0
+		_fenster_lang = 0
 	if warte > 0.0:
 		return stufe
-	schlecht_t = schlecht_t + delta if fps < LANGSAM else maxf(0.0, schlecht_t - delta)
-	gut_t = gut_t + delta if fps >= FLUESSIG else 0.0
+	schlecht_t = schlecht_t + delta if (fps < LANGSAM or zackig) else maxf(0.0, schlecht_t - delta)
+	gut_t = gut_t + delta if fps >= FLUESSIG and not zackig else 0.0
 	if schlecht_t > SENKEN_NACH and stufe < 3:
 		if seit_hoch < PENDEL:
 			ruhe = minf(RUHE_MAX, ruhe * 2.0)   # zu früh heraufgestellt: das nächste Mal länger warten
@@ -43,6 +61,10 @@ func schritt(fps: float, delta: float) -> int:
 
 func _neu(n: int) -> int:
 	stufe = clampi(n, 0, 3)
+	zackig = false
+	_fenster_t = 0.0
+	_fenster_n = 0
+	_fenster_lang = 0
 	schlecht_t = 0.0
 	gut_t = 0.0
 	warte = 3.0

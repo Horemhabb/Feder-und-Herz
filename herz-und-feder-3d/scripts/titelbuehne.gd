@@ -13,6 +13,14 @@ extends Control
 # blendet die Ladeseite aus, und der Wechsel fällt nicht auf.
 
 const BILD := "res://ui/titel.webp"
+# Ausschnitt des Titelbilds, wenn das Fenster eine andere Form hat als das Bild (4.6.2): wie object-position in CSS
+# (0 = oben/links bündig, 0,5 = Mitte). Auf Ultrabreit bleibt so der Kopf der Waage im Bild, die Treppe unten wird
+# beschnitten; im Hochformat (Handy) bleiben die Gestalt mit der Laterne und die Waage zu sehen. Die Ladeseite
+# (web/huelle.html › #film) schneidet ihr Video genauso zu, damit der Wechsel nicht springt.
+const BILD_FOKUS := Vector2(0.25, 0.15)
+# Porträts der Klassen: Die Gesichter sitzen im oberen Drittel. Mittig zugeschnitten fehlte auf breiten Karten die
+# Stirn (Befund 4.6.1 am Ultrabreitbild); so beginnt der Ausschnitt knapp über dem Kopf.
+const PORTRAET_FOKUS := Vector2(0.5, 0.15)
 
 var hud                       # Hud (untypisiert wie überall: die Skripte kennen einander zur Laufzeit)
 var unten: TextureRect        # Schleier unten: trägt Schriftzug und Knöpfe
@@ -41,15 +49,19 @@ func _ready() -> void:
 	name = "Titelbuehne"
 	mouse_filter = MOUSE_FILTER_IGNORE
 	process_mode = PROCESS_MODE_ALWAYS   # der Titel hält das Spiel an; das Video soll trotzdem laufen
-	var bild := TextureRect.new()
-	bild.texture = load(BILD)
-	bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bild.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var bild := Ausschnitt.neu(load(BILD), BILD_FOKUS)
 	bild.set_anchors_preset(PRESET_FULL_RECT)
-	bild.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bild)
-	video = Zier.video(BILD, true, _web_zeit()) if Zier.videos_an(hud.game if hud else null, true) else null
-	if video:
+	var rahmen: Control = Zier.video(BILD, true, _web_zeit()) if Zier.videos_an(hud.game if hud else null, true) else null
+	if rahmen:
+		# das Video im selben Ausschnitt wie das Bild darunter
+		video = Deckend.new()
+		video.fokus = BILD_FOKUS
+		video.set_anchors_preset(PRESET_FULL_RECT)
+		var vp: Control = rahmen.get_child(0)
+		rahmen.remove_child(vp)
+		rahmen.free()
+		video.add_child(vp)
 		add_child(video)
 	# unten: frei bis zur Mitte, dann zur Schrift hin dunkler; oben ein Hauch für die Fassung
 	unten = _verlauf(Vector2(0, 0), Vector2(0, 1), [0.0, 0.12, 0.5, 0.78, 1.0], [0.16, 0.0, 0.0, 0.5, 0.8])
@@ -292,3 +304,50 @@ static func wahl(h, anim: bool) -> VBoxContainer:
 			h.intro_new = false   # „Neue Figur anlegen“ war nur ein Blick: der Vorhang bietet wieder „Weiterspielen“
 		h._render_intro()
 	return v
+
+# ---------------------------------------------------------------- Ausschnitt mit Blickpunkt
+# Bildfüllend wie STRETCH_KEEP_ASPECT_COVERED, aber der Überstand wird nach „fokus“ verteilt statt halbiert
+# (wie object-position in CSS). Für das Titelbild und die Porträts der Klassen.
+class Ausschnitt extends Control:
+	var tex: Texture2D
+	var fokus := Vector2(0.5, 0.5)
+
+	static func neu(t: Texture2D, f: Vector2) -> Ausschnitt:
+		var a := Ausschnitt.new()
+		a.tex = t
+		a.fokus = f
+		a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		a.clip_contents = true
+		a.resized.connect(a.queue_redraw)
+		return a
+
+	func _draw() -> void:
+		if tex == null or size.x < 1.0 or size.y < 1.0:
+			return
+		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), Titelbuehne.teil(tex.get_size(), size, fokus))
+
+# Welcher Teil eines Bildes der Größe ts füllt eine Fläche der Größe flaeche, mit dem Überstand nach fokus verteilt?
+static func teil(ts: Vector2, flaeche: Vector2, fokus: Vector2) -> Rect2:
+	var k := maxf(flaeche.x / ts.x, flaeche.y / ts.y)
+	var t := flaeche / k                      # so viel vom Bild passt hinein (in Bildpunkten)
+	return Rect2((ts - t) * fokus, t)
+
+# Behälter, der sein Kind (das Video) bildfüllend in 16:9 legt, mit demselben Blickpunkt
+class Deckend extends Container:
+	var fokus := Vector2(0.5, 0.5)
+	var form := 16.0 / 9.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_SORT_CHILDREN:
+			var g := Vector2(maxf(size.x, size.y * form), maxf(size.y, size.x / form))
+			for c in get_children():
+				if c is Control:
+					fit_child_in_rect(c, Rect2((size - g) * fokus, g))
+
+# Porträt einer Klasse für die Karten der Wahl (hud.gd › _class_card)
+static func portraet(t: Texture2D) -> Control:
+	return Ausschnitt.neu(t, PORTRAET_FOKUS)

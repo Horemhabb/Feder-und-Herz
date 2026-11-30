@@ -354,8 +354,9 @@ func hinab(blende := true) -> void:
 		await get_tree().create_timer(0.1, true, false, true).timeout
 	get_tree().paused = true
 	draussen = _einpacken()
+	var neu := not gebaut
 	if not gebaut:
-		_bauen()
+		await _bauen()   # in Schritten hinter der Blende (aufbau.gd): der Browser friert nicht ein
 	else:
 		_auspacken(drinnen)
 		drinnen = {}
@@ -380,6 +381,8 @@ func hinab(blende := true) -> void:
 	# der Abstieg: Die Kamera kommt von den Stufen herab und weitet sich langsam (main.gd › _place_cam gleitet nach)
 	game.cam_pos = h.global_position + Vector3(karte.plan.treppe.dir.x, 0, karte.plan.treppe.dir.y) * 3.0 + Vector3(0, 3.5, 0)
 	game.cam.fov = 22.0
+	if neu:
+		await Aufbau.vorwaermen(game)   # Shader der Gruft hinter Schwarz übersetzen, Stoff für Stoff (aufbau.gd)
 	weg_von_treppe = false
 	raus_gefragt = false
 	Spiel.merke("gruft_betreten")
@@ -464,6 +467,7 @@ func _klang(rein: bool) -> void:
 # ---------------------------------------------------------------- Bau der Gruft
 func _bauen() -> void:
 	gebaut = true
+	Aufbau.beginn()
 	Karte.GW = Karte.GRUFT_W
 	Karte.GH = Karte.GRUFT_H
 	Gelaende.aus()
@@ -491,14 +495,23 @@ func _bauen() -> void:
 		for x in Karte.GW:
 			if k.wall(x, y):
 				game.astar.set_point_solid(Vector2i(x, y), true)
+	Aufbau.mark("plan")
+	await Aufbau.atem(game)
 	w._ground()
 	w._floors()
-	w._walls()
+	Aufbau.mark("boden")
+	await Aufbau.atem(game)
+	await w._walls()
 	w._friese()
 	w._edges()
 	w._sconces()
+	Aufbau.mark("mauern")
+	await Aufbau.atem(game)
 	Bauwerk.bauen(self, k)
+	Aufbau.mark("dinge:bauwerk")
+	await Aufbau.atem(game)
 	_rudel()
+	Aufbau.mark("rudel")
 	game.total = game.foes.size()
 	# feste Lichter der Gruft (ohne Laterne und Leuchten der Gegner) für das Abschalten in der Ferne
 	for l in game.find_children("*", "OmniLight3D", true, false):
@@ -506,6 +519,7 @@ func _bauen() -> void:
 			game.lichter.append(l)
 	game.karte_ui.setup(game, k)
 	randomize()
+	Protokoll.schreib("GRUFT " + Aufbau.ende())
 
 # Rudel: Komposition aus den Rudeln der Stunde, in der Gruft etwas kleiner; Champion und Krugträger
 func _rudel() -> void:
