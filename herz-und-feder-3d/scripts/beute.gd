@@ -255,7 +255,10 @@ func _process_innen(delta: float) -> void:
 	if age == 0.0:
 		_start()
 	age += delta
-	position.y = Gelaende.hoehe(position.x, position.z)   # liegt auf dem Gelände (gelaende.gd)
+	# liegt auf dem Gelände (gelaende.gd); nur setzen, wenn es sich ändert: jedes Setzen rückt alle Teile darunter neu
+	var hy := Gelaende.hoehe(position.x, position.z)
+	if absf(position.y - hy) > 0.0005:
+		position.y = hy
 	var t := Time.get_ticks_msec() * 0.001
 	if not gelandet:
 		var k := clampf(age / maxf(flug, 0.001), 0.0, 1.0) if flug > 0.0 else 1.0
@@ -282,8 +285,10 @@ func _process_innen(delta: float) -> void:
 	if schimmer:
 		var m: StandardMaterial3D = schimmer.material_override
 		m.albedo_color.a = (0.5 if kind == "item" and item.rar >= 2 else 0.32) * (0.8 + 0.2 * sin(t * 2.4 + t0))
-	if schild:
-		schild.offset.y = lerpf(schild.offset.y, schild_ziel, 1.0 - exp(-delta * 12.0))
+	if schild and schild.offset.y != schild_ziel:
+		# am Ziel einrasten: jede Verschiebung baut das Schild neu (4.6.2: vorher kroch es ewig in kleinsten Schritten)
+		var oy := lerpf(schild.offset.y, schild_ziel, 1.0 - exp(-delta * 12.0))
+		schild.offset.y = schild_ziel if absf(oy - schild_ziel) < 0.25 else oy
 	# die Schilder rücken auseinander: einmal je 0,15 s für alle zusammen
 	if Time.get_ticks_msec() - ordnung_zuletzt > 150:
 		ordnung_zuletzt = Time.get_ticks_msec()

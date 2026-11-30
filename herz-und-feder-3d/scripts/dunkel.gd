@@ -55,6 +55,7 @@ func setzen(s: String) -> void:
 	stufe = s
 	if s == "":
 		_schleier_an(false)
+		Bildrate.schatten(game)
 		return
 	var env: Environment = game.env
 	var moon: DirectionalLight3D = game.moon
@@ -76,6 +77,7 @@ func setzen(s: String) -> void:
 	_fill_setzen(vorher.fill * (0.4 if gruft else 0.6))
 	_laterne(true)
 	_schleier_an(not game.low_gfx)
+	Bildrate.schatten(game)   # in der Gruft wirft nur die Laterne Schatten (bildrate.gd)
 
 func _zurueck() -> void:
 	var env: Environment = game.env
@@ -91,6 +93,7 @@ func _zurueck() -> void:
 	_fill_setzen(vorher.fill)
 	_laterne(false)
 	vorher = {}
+	Bildrate.schatten(game)
 
 # die Aufhellung von der Kameraseite (main.gd › _build_env, ohne Namen): das zweite Richtungslicht
 func _fill() -> DirectionalLight3D:

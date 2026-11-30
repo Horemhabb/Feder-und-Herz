@@ -549,9 +549,9 @@ func run() -> void:
 	G.auto_low_done = true
 	G.set_low(false, true)
 	await key(KEY_G)
-	check("G schaltet auf niedrige Grafik", G.low_gfx and not h.lantern.shadow_enabled)
+	check("G schaltet auf niedrige Grafik", G.low_gfx and not h.lantern.shadow_enabled and not G.moon.shadow_enabled)
 	await key(KEY_G)
-	check("G schaltet zurück", not G.low_gfx and h.lantern.shadow_enabled)
+	check("G schaltet zurück", not G.low_gfx and (G.moon.shadow_enabled or h.lantern.shadow_enabled))   # ein Licht mit Schatten (bildrate.gd)
 	check("Musik der ersten Stunde läuft (Thema des ersten Aktes, Grund und Melodie)", G.sfx.satz == "mus_a1" and G.sfx.schicht_spielt("grund") and G.sfx.lage_name in ["erkunden", "spannung", "kampf", "stille"])
 	await key(KEY_M)
 	check("M schaltet den Ton aus", G.sfx.muted)
@@ -1187,6 +1187,7 @@ func run() -> void:
 	await pruef_kampfbild(G3)
 	await pruef_gelaende(G3)
 	await pruef_feinschliff(G3)
+	await pruef_leistung(G3)
 	await pruef_gruft(G3)
 	await geschichte()
 	await zwischensequenzen()
@@ -2193,3 +2194,95 @@ func pruef_gruft(G: Node) -> void:
 	if get_tree().paused:
 		await key(KEY_E)
 		await wait(0.4)
+
+# Bildrate (4.6.2, bildrate.gd): höchstens ein Licht mit Schatten, kurzer Mondschatten, Wirkungen ohne Schatten,
+# Teilchen fern vom Bild ruhen, die Karte malt nur bei Neuem, die Waage zeichnet nur, wenn sie sich bewegt,
+# im Browser eine Grenze der 3D-Bildpunkte je Stufe. (Zeichenaufrufe zählt nur der Messlauf mit Bild: --leistung.)
+func pruef_leistung(G: Node) -> void:
+	if get_tree().paused:
+		G.hud._close()
+		get_tree().paused = false
+	var vor: bool = G.low_gfx
+	G.auto_low_done = true
+	G.set_low(false, true)
+	var schattig := func() -> int:
+		return G.find_children("*", "Light3D", true, false).filter(func(l): return l.is_visible_in_tree() and l.shadow_enabled).size()
+	check("Bildrate: draußen wirft nur der Mond Schatten (%d Lichter mit Schatten)" % schattig.call(), schattig.call() == 1 and G.moon.shadow_enabled and not G.hero.lantern.shadow_enabled)
+	check("Bildrate: der Mondschatten reicht so weit wie das Bild (%.0f m)" % G.moon.directional_shadow_max_distance, G.moon.directional_shadow_max_distance <= 50.0)
+	G.dunkel.setzen("gruft")
+	check("Bildrate: in der Gruft wirft nur die Laterne Schatten", schattig.call() == 1 and G.hero.lantern.shadow_enabled and not G.moon.shadow_enabled)
+	G.dunkel.setzen("")
+	check("Bildrate: zurück im Freiland wieder der Mond", G.moon.shadow_enabled and not G.hero.lantern.shadow_enabled)
+	G.set_low(true, true)
+	check("Bildrate: auf niedriger Stufe kein Schatten", schattig.call() == 0)
+	G.set_low(false, true)
+	# was im Kampf entsteht, wirft keinen Schatten
+	var probe := [CPUParticles3D.new(), Label3D.new(), Sprite3D.new()]
+	var leucht := MeshInstance3D.new()
+	leucht.mesh = SphereMesh.new()
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	leucht.material_override = lm
+	probe.append(leucht)
+	var fest := MeshInstance3D.new()
+	fest.mesh = BoxMesh.new()
+	probe.append(fest)
+	for n in probe:
+		G.add_child(n)
+	check("Bildrate: Teilchen, Schilder, Bildtafeln und Leuchtendes ohne Schatten, Festes mit", probe.slice(0, 4).all(func(n): return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) and fest.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	for n in probe:
+		n.queue_free()
+	# Teilchen der Welt: fern vom Bild ruhen sie, nah laufen sie
+	var feuer := CPUParticles3D.new()
+	G.add_child(feuer)
+	feuer.global_position = G.cam_pos + Vector3(80, 0, 0)
+	Bildrate._teilchen.append(feuer)
+	Bildrate.ferne(G)
+	var fern_ruht: bool = feuer.process_mode == Node.PROCESS_MODE_DISABLED
+	feuer.global_position = G.cam_pos + Vector3(3, 0, 0)
+	Bildrate.ferne(G)
+	check("Bildrate: Teilchen fern vom Bild ruhen, nahe laufen", fern_ruht and feuer.process_mode == Node.PROCESS_MODE_INHERIT)
+	feuer.queue_free()
+	# Karte und Waage: in Ruhe kein neues Malen
+	var ku: KarteAnzeige = G.karte_ui
+	var m0: int = ku.malzahl
+	var w: Herzwaage = G.hud.herzwaage
+	await wait(0.6)
+	var z0: int = w.zeichnungen
+	await wait(1.0)
+	check("Bildrate: die Karte malt ihr Bild in Ruhe nicht neu (%d mal)" % (ku.malzahl - m0), ku.malzahl - m0 <= 1)
+	check("Bildrate: die Waage zeichnet in Ruhe nicht neu (%d mal in 1 s)" % (w.zeichnungen - z0), w.zeichnungen - z0 <= 2)
+	ku.seen[0] = 1 - ku.seen[0]
+	await wait(0.5)
+	check("Bildrate: deckt sich etwas auf, malt die Karte neu", ku.malzahl > m0)
+	ku.seen[0] = 1 - ku.seen[0]
+	# Browser: große Bildschirme rechnen die 3D-Welt mit begrenzten Bildpunkten, jede Stufe mit weniger
+	var px := 3440.0 * 1440.0
+	var mp := []
+	for st in 4:
+		var a: float = Bildrate.anteil(st, G.GUETE_3D[st], px, true)
+		mp.append(px * a * a / 1000000.0)
+	check("Bildrate: im Browser bei 3440 × 1440 je Stufe weniger 3D-Bildpunkte (%s Mio.)" % ", ".join(mp.map(func(x): return "%.1f" % x)),
+		mp[0] <= 2.9 and mp[1] < mp[0] * 0.6 and mp[2] < mp[1] and mp[3] < mp[2] and is_equal_approx(Bildrate.anteil(0, 1.0, 1280.0 * 720.0, true), 1.0) and is_equal_approx(Bildrate.anteil(0, 1.0, px, false), 1.0))
+	# Automatik: ruckelt es (jedes dritte Bild über 40 ms), obwohl die Rate im Mittel noch über 30 liegt, senkt sie
+	var q := Guete.new()
+	q.basis = 0
+	q.setze(0)
+	var bilder := [0.016, 0.016, 0.06]
+	var t := 0.0
+	var i := 0
+	while t < 7.0:
+		var b: float = bilder[i % 3]
+		q.schritt(36.0, b, b)
+		t += b
+		i += 1
+	var ruckelnd := q.stufe
+	var q2 := Guete.new()
+	q2.basis = 0
+	q2.setze(0)
+	t = 0.0
+	while t < 7.0:
+		q2.schritt(36.0, 0.028, 0.028)
+		t += 0.028
+	check("Bildrate: die Automatik senkt auch bei Ruckeln mit ordentlicher Rate (Stufe %d), gleichmäßige 36 Bilder/s bleiben (Stufe %d)" % [ruckelnd, q2.stufe], ruckelnd == 1 and q2.stufe == 0)
+	G.set_low(vor, true)

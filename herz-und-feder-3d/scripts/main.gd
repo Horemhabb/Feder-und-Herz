@@ -132,6 +132,7 @@ func _ready() -> void:
 	_build_staub()
 	dunkel = Dunkel.einhaengen(self)
 	dunkel.setzen(Dunkel.stufe_der(karte))
+	Bildrate.einhaengen(self)   # Schatten und Auflösung sparsam (bildrate.gd, 4.6.2)
 	touch = "--touch" in OS.get_cmdline_user_args() or OS.has_feature("web_android") or OS.has_feature("web_ios") \
 		or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
 	if touch:
@@ -248,6 +249,10 @@ func _ready() -> void:
 			var gf: Node = load("res://scripts/gruftfotos.gd").new()   # Nebengrüfte und Lichtkreis (4.6)
 			gf.name = "Gruftfotos"
 			get_tree().root.add_child.call_deferred(gf)
+		if Leistung.laeuft() and not get_tree().root.has_node("Leistung"):
+			var lm: Node = Leistung.new()   # Messlauf der Bildrate (leistung.gd, 4.6.2)
+			lm.name = "Leistung"
+			get_tree().root.add_child.call_deferred(lm)
 		if " ".join(OS.get_cmdline_user_args()).contains("--wirkfotos=") and not get_tree().root.has_node("Wirkfotos"):
 			var wf: Node = load("res://scripts/wirkfotos.gd").new()   # Nahaufnahmen der Kampfwirkungen (4.4)
 			wf.name = "Wirkfotos"
@@ -288,7 +293,7 @@ func begin() -> void:
 		var A: Dictionary = Stunden.AKTE[Stunden.akt(Spiel.fall)]
 		hud.announce(null, A.nr, A.name, A.txt + " " + A.eigen, 8.0, Stunden.akt_bild(Stunden.akt(Spiel.fall)))
 	# noch nichts gelernt (neue Figur): der Fähigkeitenbaum öffnet sich von selbst, sonst stünde man ohne alles da
-	var test := autotest != null or "--playtest" in OS.get_cmdline_user_args() or "--klassentest" in OS.get_cmdline_user_args() or "--bosstest" in OS.get_cmdline_user_args() or Fotos.laeuft()
+	var test := autotest != null or "--playtest" in OS.get_cmdline_user_args() or "--klassentest" in OS.get_cmdline_user_args() or "--bosstest" in OS.get_cmdline_user_args() or Fotos.laeuft() or Leistung.laeuft()
 	if not test and Spiel.tree_points() > 0 and not hero.ORDER.any(func(i): return i != "potion" and Spiel.gelernt(i)):
 		get_tree().create_timer(1.4).timeout.connect(func():
 			if hud.overlay == null and not get_tree().paused and not hero.dead:
@@ -2420,7 +2425,7 @@ func _guete_tick(delta: float) -> void:
 		return
 	var fps := Engine.get_frames_per_second()
 	var alt := guete
-	var n := guete_auto.schritt(fps, delta)
+	var n := guete_auto.schritt(fps, delta, delta)
 	if n == alt:
 		return
 	if n > alt:
@@ -2440,7 +2445,7 @@ func guete_setzen(n: int, warum: String, von_selbst := false) -> void:
 	Protokoll.guete = guete
 	if (guete >= 1) != low_gfx:
 		set_low(guete >= 1, true)
-	get_viewport().scaling_3d_scale = GUETE_3D[guete] * (0.85 if touch and guete >= 1 else 1.0)
+	Bildrate.aufloesung_setzen(self)   # im Browser mit Grenze der Bildpunkte je Stufe (bildrate.gd)
 	env.adjustment_enabled = guete < 2
 	Protokoll.dichte_senken(guete >= 2)
 	Protokoll.schreib("GRAFIK Stufe %d (%s, 3D %d %%, %d Lichter): %s" % [guete, GUETE_NAME[guete], int(get_viewport().scaling_3d_scale * 100.0), GUETE_LICHTER[guete], warum])
@@ -2482,7 +2487,7 @@ func guete_text() -> String:
 # Prüfläufe speichern keine Grafikwahl (sonst begänne der nächste Lauf auf einer anderen Stufe)
 func _prueflauf() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos") or a.begins_with("--gruftfotos"):
+		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos") or a.begins_with("--gruftfotos") or a.begins_with("--leistung"):
 			return true
 	return false
 
@@ -2494,8 +2499,7 @@ func set_low(low: bool, still := false) -> void:
 		guete = 1
 	Protokoll.guete = guete
 	env.adjustment_enabled = guete < 2
-	hero.lantern.shadow_enabled = not low
-	moon.shadow_enabled = not low
+	Bildrate.schatten(self)   # höchstens ein Licht mit Schatten, nur auf „Hoch“ (bildrate.gd)
 	env.glow_enabled = not low
 	if staub:
 		staub.emitting = not low
@@ -2659,6 +2663,7 @@ func _physics_process_innen(delta: float) -> void:
 # Sparen: Lichter jenseits des Bildes abschalten (alle 0,3 s), schlafende Gegner weit weg anhalten (auch ihre Animation)
 func _spar_tick() -> void:
 	sfx.schleifen_sparen(hero.global_position)
+	Bildrate.ferne(self)   # Teilchen fern vom Bild ruhen (bildrate.gd)
 	var c := cam_pos
 	# Lichter: nur die nächsten brennen (je nach Grafikstufe 14, 8, 5 oder 3). Im Kompatibilitäts-Renderer rechnet jeder
 	# Bildpunkt einer Fläche alle Lichter durch, die sie erreichen; viele Lichter sind dort das Teuerste überhaupt.
@@ -2711,7 +2716,9 @@ func _process_innen(delta: float) -> void:
 		if n.position.x < 2.0:
 			n.position.x = W * CELL - 2.0
 	if started:
+		var _ul := Time.get_ticks_usec()
 		hud.refresh()
+		Protokoll.zeit("leiste", _ul)
 	_guete_tick(delta)
 	# hinter einem fast dunklen Fenster (Startbild, Tafel, Tasche, Baum …) muss die 3D-Welt nicht gezeichnet werden
 	var verdeckt: bool = get_tree().paused and hud.overlay != null and hud.overlay.color.a >= 0.8

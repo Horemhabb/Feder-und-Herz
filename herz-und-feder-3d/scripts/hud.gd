@@ -741,9 +741,9 @@ func refresh() -> void:
 	erfahrung.pruefen(Spiel.tree_points())
 	l_lvl.text = "Stufe %d" % Spiel.lvl
 	if tasche_btn:
-		tasche_btn.add_theme_color_override("font_color", GOLD if Spiel.neu > 0 else PARCH)
+		Bildrate.schriftfarbe(tasche_btn, GOLD if Spiel.neu > 0 else PARCH)
 	if tree_btn:
-		tree_btn.add_theme_color_override("font_color", GOLD if Spiel.tree_points() > 0 else PARCH)
+		Bildrate.schriftfarbe(tree_btn, GOLD if Spiel.tree_points() > 0 else PARCH)
 	var pts: int = Spiel.tree_points()
 	punkt_btn.visible = pts > 0 and overlay == null
 	if pts > 0:
@@ -766,7 +766,7 @@ func refresh() -> void:
 		# seit 3.3: auf der Stufe, aber im Baum noch kein Weg dorthin
 		var weg: bool = Spiel.nachbar_gelernt("s:" + id) if locked and id != "potion" else true
 		u.lock.text = "" if not locked else ("AB STUFE %d" % u.need if u.need > Spiel.lvl else ("LERNEN" if weg else "WEG FEHLT"))
-		u.lock.add_theme_color_override("font_color", GOLD if pts > 0 and u.need <= Spiel.lvl and weg else DIM)
+		Bildrate.schriftfarbe(u.lock, GOLD if pts > 0 and u.need <= Spiel.lvl and weg else DIM)
 		u.name.modulate.a = 0.45 if locked else 1.0
 		if locked:
 			u.sub.text = ""
