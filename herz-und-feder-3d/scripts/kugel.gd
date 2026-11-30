@@ -34,8 +34,10 @@ static var shader: Shader
 var value := 1.0:
 	set(v):
 		value = clampf(v, 0.0, 1.0)
-		if mat:
+		if mat and value != _fill_gesetzt:   # die Leiste setzt jedes Bild; unverändert muss nichts an die Grafik (4.6.2)
+			_fill_gesetzt = value
 			mat.set_shader_parameter("fill", value)
+var _fill_gesetzt := -1.0
 var text := "":
 	set(v):
 		if v != text:

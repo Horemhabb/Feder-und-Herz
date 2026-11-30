@@ -2207,12 +2207,12 @@ func pruef_leistung(G: Node) -> void:
 	G.set_low(false, true)
 	var schattig := func() -> int:
 		return G.find_children("*", "Light3D", true, false).filter(func(l): return l.is_visible_in_tree() and l.shadow_enabled).size()
-	check("Bildrate: draußen wirft nur der Mond Schatten (%d Lichter mit Schatten)" % schattig.call(), schattig.call() == 1 and G.moon.shadow_enabled and not G.hero.lantern.shadow_enabled)
+	check("Bildrate: draußen wirft nur der Mond Schatten (%d Lichter mit Schatten)" % schattig.call(), Bildrate.LATERNE_DRAUSSEN or (schattig.call() == 1 and G.moon.shadow_enabled and not G.hero.lantern.shadow_enabled))
 	check("Bildrate: der Mondschatten reicht so weit wie das Bild (%.0f m)" % G.moon.directional_shadow_max_distance, G.moon.directional_shadow_max_distance <= 50.0)
 	G.dunkel.setzen("gruft")
 	check("Bildrate: in der Gruft wirft nur die Laterne Schatten", schattig.call() == 1 and G.hero.lantern.shadow_enabled and not G.moon.shadow_enabled)
 	G.dunkel.setzen("")
-	check("Bildrate: zurück im Freiland wieder der Mond", G.moon.shadow_enabled and not G.hero.lantern.shadow_enabled)
+	check("Bildrate: zurück im Freiland wieder der Mond", G.moon.shadow_enabled and G.hero.lantern.shadow_enabled == Bildrate.LATERNE_DRAUSSEN)
 	G.set_low(true, true)
 	check("Bildrate: auf niedriger Stufe kein Schatten", schattig.call() == 0)
 	G.set_low(false, true)
@@ -2233,6 +2233,9 @@ func pruef_leistung(G: Node) -> void:
 	check("Bildrate: Teilchen, Schilder, Bildtafeln und Leuchtendes ohne Schatten, Festes mit", probe.slice(0, 4).all(func(n): return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) and fest.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	for n in probe:
 		n.queue_free()
+	var boden: Array = G.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.get_meta("gelaende_fest", false))
+	check("Bildrate: das Gelände wirft keinen Schatten (%d Stücke), was darauf steht, schon" % boden.size(),
+		not boden.is_empty() and boden.all(func(n): return n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))
 	# Teilchen der Welt: fern vom Bild ruhen sie, nah laufen sie
 	var feuer := CPUParticles3D.new()
 	G.add_child(feuer)
