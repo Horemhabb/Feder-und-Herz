@@ -56,6 +56,7 @@ var tueren: Array = []       # Türöffnungen: {p (Mitte auf der Mauerlinie, Zel
 var hausrat: Array = []      # Einrichtung: {p (Zellen), art, rot, r (Zellen, 0 = ohne Körper), fest (versperrt auch Sicht)}
 var vordaecher: Array = []   # Mattendächer auf Pfosten: {a, b (Mauerlinie, Zellen), n (ins Haus)}
 var frei := {}               # Zellen, die frei bleiben müssen (vor, in und hinter Türen): Vector2i → true
+var plan := {}               # Nebengruft (gen_gruft, gruft.gd): Kammern, Türen, Fallen, Sarkophage, Schatz, Kleinhüter
 
 static func gi(cx: int, cy: int) -> int:
 	return cy * GW + cx
@@ -1044,3 +1045,361 @@ func flood(tx: int, ty: int, block := PackedByteArray()) -> PackedInt32Array:
 				f[n] = f[c] + 1
 				q.append(n)
 	return f
+
+# ---------------------------------------------------------------- Nebengruft (4.6, Befund G1)
+# Eine Folge von Räumen, die sich steigert: Vorraum mit der Treppe nach oben, Halle, Kammer, die versiegelte Tür
+# (der Hebel liegt in einer Seitenkammer), die Fallenstrecke, die Schatzkammer, die Kammer des Kleinhüters mit dem
+# Schacht nach oben. Dazu Seitenkammern, eine Grabkammer mit Sarkophagen, ein Schrein, Sackgassen und eine Nische
+# hinter brüchiger Mauer. Die Räume liegen in einer Kette; jeder hängt an seinem Vorgänger über einen geraden Gang,
+# so führt der einzige Weg zum Schatz durch die Siegeltür und die Fallen.
+# Bauarten: „fels“ (Felsengrab, lange Gänge), „katakombe“ (viele Nischen mit Schläfern), „flut“ (Kammern unter Wasser).
+# Zufall aus dem globalen Würfel: gruft.gd setzt vorher den Samen aus Spielstand und Stunde (gleiche Gruft je Spielstand).
+const GRUFT_W := 54
+const GRUFT_H := 42
+
+func gen_gruft(art: String) -> bool:
+	for versuch in 60:
+		if _gruft_versuch(art):
+			return true
+	return false
+
+static func _dot(a: Vector2i, b: Vector2i) -> int:
+	return a.x * b.x + a.y * b.y
+
+func _gruft_versuch(art: String) -> bool:
+	_new_grid(true)
+	indoor = true
+	kind = "vault" if art == "fels" else "tomb"
+	pools = []
+	deko = []
+	sites = []
+	var lang := art == "fels"
+	plan = {"art": art, "raeume": [], "gaenge": [], "tueren": [], "fallen": [], "sarg": [], "nischen": [], "rudel": [],
+		"schalen": [], "sack": [], "wasser": [], "kruege": []}
+	# die Kette: Vorraum, Halle, Kammer, (Siegeltür) Fallenstrecke, Schatzkammer, Kammer des Kleinhüters
+	var r0 := {"x": randi_range(3, 8), "y": randi_range(GH / 2 - 8, GH / 2 + 2), "w": 6, "h": 6, "rolle": "vorraum"}
+	_gr_carve(r0)
+	var kette := [r0]
+	var masse := [["halle", 9, 12, 7, 9], ["kammer", 7, 10, 6, 8], ["fallen", 0, 0, 0, 0], ["schatz", 6, 7, 6, 7], ["hueter", 10, 12, 9, 10]]
+	var luecke := [4, 8] if lang else [2, 5]
+	for m in masse:
+		var von: Dictionary = kette[-1]
+		var r := {}
+		for t in 60:
+			var w: int = randi_range(m[1], m[2])
+			var h: int = randi_range(m[3], m[4])
+			var gap: Array = luecke
+			var wd := 2
+			var fest := Vector2i.ZERO
+			if m[0] == "fallen":
+				w = randi_range(11, 14)
+				h = 3
+				gap = [2, 3]   # hier sitzt die Siegeltür
+			elif m[0] == "schatz":
+				gap = [1, 2]
+				wd = 3
+				fest = von.d   # die Schatzkammer liegt am Ende der Fallenstrecke, nicht an ihrer Seite
+			r = _gr_platz(von, w, h, gap, wd, m[0] == "fallen", fest)
+			if not r.is_empty():
+				break
+		if r.is_empty():
+			return false
+		r["rolle"] = m[0]
+		_gr_carve(r)
+		kette.append(r)
+	# Seitenkammern: Hebel (vor der Siegeltür), Grabkammer, Schrein, dazu Sackgassen
+	var seiten := [["hebel", [kette[1], kette[2]]], ["grab", [kette[1], kette[2], kette[4]]], ["schrein", [kette[1], kette[2], kette[4]]]]
+	if art == "katakombe":
+		seiten.append(["grab", [kette[1], kette[2]]])
+	for sd in seiten:
+		var ok := false
+		for t in 50:
+			var von: Dictionary = sd[1].pick_random()
+			var w := randi_range(5, 6) if sd[0] != "schrein" else 4
+			var h := randi_range(5, 6) if sd[0] != "schrein" else 4
+			var r := _gr_platz(von, w, h, [2, 6] if not lang else [3, 8], 2, false, Vector2i.ZERO)
+			if not r.is_empty():
+				r["rolle"] = sd[0]
+				_gr_carve(r)
+				ok = true
+				break
+		if not ok and sd[0] != "grab":
+			return false
+	for i in randi_range(1, 2):
+		for t in 30:
+			var von: Dictionary = [kette[1], kette[2], kette[4]].pick_random()
+			var g := _gr_sackgasse(von, randi_range(4, 7))
+			if not g.is_empty():
+				plan.sack.append(g)
+				break
+	_gr_inhalt(kette, art)
+	start = plan.start
+	lair = plan.hueter
+	return true
+
+# einen Raum der Größe w × h neben „von“ finden, mit geradem Gang dazwischen (Breite wd); leer, wenn nichts passt
+func _gr_platz(von: Dictionary, w: int, h: int, gap: Array, wd: int, gang_raum: bool, fest: Vector2i) -> Dictionary:
+	var dirs := [Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0)]
+	for t in 24:
+		var d: Vector2i = fest if fest != Vector2i.ZERO else dirs.pick_random()
+		var ww := w
+		var hh := h
+		if gang_raum and d.y != 0:
+			ww = h
+			hh = w
+		var g: int = randi_range(gap[0], gap[1])
+		var x: int
+		var y: int
+		if d.x != 0:
+			x = von.x + von.w + g if d.x > 0 else von.x - g - ww
+			y = randi_range(von.y - hh + 3, von.y + von.h - 3)
+		else:
+			y = von.y + von.h + g if d.y > 0 else von.y - g - hh
+			x = randi_range(von.x - ww + 3, von.x + von.w - 3)
+		if x < 2 or y < 2 or x + ww > GW - 2 or y + hh > GH - 2:
+			continue
+		if not _gr_fest(x - 1, y - 1, ww + 2, hh + 2):
+			continue
+		# Gang: im Überlappungsband, quer zur Richtung
+		var lo: int
+		var hi: int
+		if d.x != 0:
+			lo = maxi(von.y, y)
+			hi = mini(von.y + von.h, y + hh)
+		else:
+			lo = maxi(von.x, x)
+			hi = mini(von.x + von.w, x + ww)
+		var b := mini(wd, hi - lo)
+		if b < 2:
+			continue
+		var m := randi_range(lo, hi - b)
+		# die Zellen zwischen den Räumen (und eine Zelle Rand daneben) müssen noch Fels sein
+		var gx: int
+		var gy: int
+		var gw: int
+		var gh: int
+		if d.x != 0:
+			gx = von.x + von.w if d.x > 0 else x + ww
+			gw = g
+			gy = m
+			gh = b
+		else:
+			gy = von.y + von.h if d.y > 0 else y + hh
+			gh = g
+			gx = m
+			gw = b
+		if not _gr_fest(gx - (1 if d.y != 0 else 0), gy - (1 if d.x != 0 else 0), gw + (2 if d.y != 0 else 0), gh + (2 if d.x != 0 else 0)):
+			continue
+		var r := {"x": x, "y": y, "w": ww, "h": hh, "cx": x + ww / 2.0, "cy": y + hh / 2.0, "d": d}
+		var gang := {"x": gx, "y": gy, "w": gw, "h": gh, "achse": 0 if d.x != 0 else 1, "breite": b}
+		r["gang"] = gang
+		for yy in range(gy, gy + gh):
+			for xx in range(gx, gx + gw):
+				_open(xx, yy, 1)
+		plan.gaenge.append(gang)
+		return r
+	return {}
+
+func _gr_fest(x: int, y: int, w: int, h: int) -> bool:
+	for yy in range(y, y + h):
+		for xx in range(x, x + w):
+			if not in_grid(xx, yy) or grid[gi(xx, yy)] == 0:
+				return false
+	return true
+
+func _gr_carve(r: Dictionary) -> void:
+	r["cx"] = r.x + r.w / 2.0
+	r["cy"] = r.y + r.h / 2.0
+	r["kind"] = r.get("rolle", "")
+	for y in range(r.y, r.y + r.h):
+		for x in range(r.x, r.x + r.w):
+			_open(x, y, 0)
+	rooms.append(r)
+	plan.raeume.append(r)
+
+# Sackgasse: ein Gang ins Leere, am Ende eine kleine Weitung
+func _gr_sackgasse(von: Dictionary, n: int) -> Dictionary:
+	var d: Vector2i = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].pick_random()
+	var a: Vector2i
+	if d.x != 0:
+		a = Vector2i(von.x + von.w if d.x > 0 else von.x - 1, randi_range(von.y + 1, von.y + von.h - 3))
+	else:
+		a = Vector2i(randi_range(von.x + 1, von.x + von.w - 3), von.y + von.h if d.y > 0 else von.y - 1)
+	var q := Vector2i(d.y, d.x).abs()
+	var zellen := []
+	for i in n + 1:
+		for k in 2:
+			zellen.append(a + d * i + q * k)
+	var ende := a + d * (n + 1)
+	for yy in range(-1, 2):
+		for xx in range(-1, 2):
+			zellen.append(ende + Vector2i(xx, yy))
+	for c in zellen:
+		if not in_grid(c.x, c.y) or c.x < 2 or c.y < 2 or c.x > GW - 3 or c.y > GH - 3:
+			return {}
+		if _dot(c - a, d) <= 0:
+			continue   # am Anfang grenzt der Gang an den Raum
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var nb: Vector2i = c + Vector2i(dx, dy)
+				if not zellen.has(nb) and in_grid(nb.x, nb.y) and grid[gi(nb.x, nb.y)] == 0 and _dot(nb - a, d) > 0:
+					return {}
+	for c in zellen:
+		_open(c.x, c.y, 1)
+	return {"p": cc(ende.x, ende.y), "von": von}
+
+# Was in den Räumen steht: Treppe, Türen, Hebel, Fallen, Sarkophage, Schrein, Schalen, Rudel, Schatz und Hüter
+func _gr_inhalt(kette: Array, art: String) -> void:
+	var r0: Dictionary = kette[0]
+	var raus: Vector2i = kette[1].d
+	# Treppe nach oben an der Mauer gegenüber dem Ausgang; die Figur steht an ihrem Fuß
+	var mitte := Vector2(r0.cx, r0.cy)
+	var hinten := -Vector2(raus)
+	var rand: Vector2 = mitte + hinten * (r0.w / 2.0 if raus.x != 0 else r0.h / 2.0)
+	plan["treppe"] = {"p": rand - hinten * 1.0, "dir": hinten}
+	plan["start"] = rand - hinten * 2.7
+	# Türen: Holz vor der Kammer, das Siegel vor der Fallenstrecke, das Tor des Hüters
+	for i in range(1, kette.size()):
+		var r: Dictionary = kette[i]
+		var gg: Dictionary = r.gang
+		var art_t := ""
+		match r.rolle:
+			"fallen":
+				art_t = "siegel"
+			"hueter":
+				art_t = "hueter"
+			"kammer":
+				art_t = "holz"
+		if art_t == "":
+			continue
+		var zellen := []
+		if gg.achse == 0:
+			var x: int = gg.x + gg.w / 2
+			for y in range(gg.y, gg.y + gg.h):
+				zellen.append(Vector2i(x, y))
+		else:
+			var y: int = gg.y + gg.h / 2
+			for x in range(gg.x, gg.x + gg.w):
+				zellen.append(Vector2i(x, y))
+		var c := Vector2.ZERO
+		for z in zellen:
+			c += cc(z.x, z.y)
+		plan.tueren.append({"art": art_t, "zellen": zellen, "p": c / zellen.size(), "achse": gg.achse})
+		for z in zellen:
+			frei[z] = true
+	# Seitenräume
+	for r in plan.raeume:
+		var c := Vector2(r.cx, r.cy)
+		match r.rolle:
+			"hebel":
+				var d: Vector2i = r.d
+				plan["hebel"] = {"p": c + Vector2(d) * ((r.w if d.x != 0 else r.h) / 2.0 - 0.75), "dir": Vector2(d)}
+				plan.rudel.append({"p": c - Vector2(d) * 0.8, "n": 2, "stil": "wache"})
+			"grab":
+				var lang_x: bool = r.w >= r.h
+				var n := 3 if (r.w if lang_x else r.h) >= 6 else 2
+				for i in n:
+					var t := (i + 0.5) / n
+					var p := Vector2(r.x + r.w * t, r.cy) if lang_x else Vector2(r.cx, r.y + r.h * t)
+					plan.sarg.append({"p": p, "rot": 0.0 if lang_x else PI / 2})
+			"schrein":
+				plan["schrein"] = {"p": c + Vector2(r.d) * 0.6}
+	# Fallenstrecke: Speerreihen, die nacheinander aus dem Boden fahren, dazu ein Flammenspeier aus der Seitenwand
+	var fg: Dictionary = kette[3]
+	var entlang := Vector2(fg.d)
+	var quer := Vector2(absf(entlang.y), absf(entlang.x))
+	var lg: int = fg.w if fg.d.x != 0 else fg.h
+	var anfang := Vector2(fg.cx, fg.cy) - entlang * (lg / 2.0)
+	var reihe := 0
+	var mitte_i := lg / 2
+	for i in range(1, lg - 1, 2):
+		if absi(i - mitte_i) <= 1:
+			continue   # dort speit die Flamme
+		plan.fallen.append({"art": "speer", "p": anfang + entlang * (i + 0.5), "quer": quer, "breite": 3.0, "phase": reihe * 0.6})
+		reihe += 1
+	plan.fallen.append({"art": "flamme", "p": anfang + entlang * (mitte_i + 0.5) - quer * 1.5, "dir": quer, "laenge": 3.0})
+	# Druckplatte mit Pfeilen im Gang zur Halle, Einsturz in der Halle
+	var g1: Dictionary = kette[1].gang
+	var gc := Vector2(g1.x + g1.w / 2.0, g1.y + g1.h / 2.0)
+	plan.fallen.append({"art": "pfeil", "p": gc, "dir": Vector2(0, 1) if g1.achse == 0 else Vector2(1, 0), "breite": float(g1.breite)})
+	var ha: Dictionary = kette[1]
+	plan.fallen.append({"art": "einsturz", "p": Vector2(ha.cx + randf_range(-1.5, 1.5), ha.cy + randf_range(-1.0, 1.0)), "r": 1.7})
+	# Schalen, Rudel, Schatz, Hüter
+	var sk: Dictionary = kette[4]
+	var hk: Dictionary = kette[5]
+	plan.schalen.append(Vector2(r0.x + 1.0, r0.y + 1.0))
+	plan.schalen.append(Vector2(ha.x + 1.2, ha.y + 1.2))
+	plan.schalen.append(Vector2(sk.x + 1.0, sk.y + 1.0))
+	plan.schalen.append(Vector2(hk.x + 1.2, hk.y + 1.2))
+	plan.schalen.append(Vector2(hk.x + hk.w - 1.2, hk.y + hk.h - 1.2))
+	plan.rudel.append({"p": Vector2(ha.cx, ha.cy), "n": 4, "stil": "lager"})
+	plan.rudel.append({"p": Vector2(kette[2].cx, kette[2].cy), "n": 3, "stil": "wache"})
+	for sg in plan.sack:
+		plan.rudel.append({"p": sg.p, "n": 2, "stil": "hinterhalt"})
+	plan["schatz"] = Vector2(sk.cx, sk.cy) + Vector2(sk.d) * 1.2
+	plan["champion"] = Vector2(sk.cx, sk.cy) - Vector2(sk.d) * 1.0
+	plan["hueter"] = Vector2(hk.cx, hk.cy)
+	# Schacht in der hinteren Ecke, Krüge an der hinteren Mauer
+	var hd: Vector2 = Vector2(hk.d)
+	var hq := Vector2(absf(hd.y), absf(hd.x))
+	var halb: float = (hk.w if hk.d.x != 0 else hk.h) / 2.0
+	var quer_halb: float = (hk.h if hk.d.x != 0 else hk.w) / 2.0
+	plan["schacht"] = Vector2(hk.cx, hk.cy) + hd * (halb - 1.4) + hq * (quer_halb - 1.6)
+	for i in 3:
+		plan.kruege.append(Vector2(hk.cx, hk.cy) + hd * (halb - 0.9) - hq * (1.5 * i + 0.2))
+	# brüchige Mauer mit Versteck dahinter, dazu Nischen (Katakombe: viele, mit Schläfern)
+	var kand := []
+	for r in plan.raeume:
+		if r.rolle in ["vorraum", "fallen", "hueter", "schatz"]:
+			continue
+		for y in range(r.y, r.y + r.h):
+			for x in range(r.x, r.x + r.w):
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var wz: Vector2i = Vector2i(x, y) + d
+					if _gr_nische_ok(wz, d, 1):
+						kand.append([wz, d, r])
+	kand.shuffle()
+	for k in kand:
+		if k[2].rolle in ["halle", "kammer", "grab"] and _gr_nische_ok(k[0], k[1], 3):
+			var wz: Vector2i = k[0]
+			var d: Vector2i = k[1]
+			for i in 3:
+				_open(wz.x + d.x * i, wz.y + d.y * i, 0)
+			plan["bruch"] = {"wand": wz, "dir": Vector2(d), "versteck": cc(wz.x + d.x * 2, wz.y + d.y * 2)}
+			frei[wz] = true
+			break
+	var n_nischen := 12 if art == "katakombe" else 3
+	var genommen := []
+	for k in kand:
+		if plan.nischen.size() >= n_nischen:
+			break
+		var wz: Vector2i = k[0]
+		if not _gr_nische_ok(wz, k[1], 1) or frei.has(wz) or genommen.any(func(o): return absi(o.x - wz.x) + absi(o.y - wz.y) < 3):
+			continue
+		_open(wz.x, wz.y, 0)
+		genommen.append(wz)
+		plan.nischen.append({"p": cc(wz.x, wz.y), "dir": Vector2(k[1]), "schlaefer": art == "katakombe" and plan.nischen.size() % 3 == 1})
+	# Flut: einige Kammern stehen knietief unter Wasser
+	if art == "flut":
+		for r in plan.raeume:
+			if r.rolle in ["halle", "kammer", "grab", "schatz"] and randf() < 0.75:
+				plan.wasser.append(Rect2(r.x, r.y, r.w, r.h))
+	_dress_walls(9)
+	sconces = sconces.filter(func(s): return not frei.has(Vector2i(int(s.p.x), int(s.p.y))))
+	sconces.shuffle()
+	sconces = sconces.slice(0, 6)
+
+# eine Nische der Tiefe tief hinter der Wandzelle wz (Richtung d): alles noch Fels, auch seitlich
+func _gr_nische_ok(wz: Vector2i, d: Vector2i, tief: int) -> bool:
+	var q := Vector2i(d.y, d.x).abs()
+	for i in tief + 1:
+		var c := wz + d * i
+		if not in_grid(c.x, c.y) or c.x < 1 or c.y < 1 or c.x > GW - 2 or c.y > GH - 2:
+			return false
+		if grid[gi(c.x, c.y)] == 0:
+			return false
+		for s in [-1, 1]:
+			var n: Vector2i = c + q * s
+			if in_grid(n.x, n.y) and grid[gi(n.x, n.y)] == 0:
+				return false
+	return true

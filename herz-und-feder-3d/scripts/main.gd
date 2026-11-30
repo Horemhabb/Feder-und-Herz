@@ -71,6 +71,8 @@ var rueck_pos := Vector3.ZERO   # wo die Figur nach der letzten Niederlage erwac
 var staub: CPUParticles3D
 var stimmung: Array = []   # Lichtstrahlen, Nebelbänke, Runenkreise (Stimmung): bei „Grafik niedrig“ aus
 var arena_zeichen: MeshInstance3D   # gemaltes Bodenzeichen am Platz des Hüters (welt.gd, zierwelt.gd), sonst null
+var dunkel: Dunkel   # Lichtkreis in den Grüften (dunkel.gd, 4.6)
+var gruft: Gruft     # Nebengruft der Stunde (gruft.gd, 4.6)
 
 func _ready() -> void:
 	if ("--schau" in OS.get_cmdline_user_args() or Spiel.web_frage("schau")) and not Spiel.schau_gesehen:
@@ -108,6 +110,7 @@ func _ready() -> void:
 	add_child(leben)
 	leben.bauen()
 	Gelaende.auf_boden(self)   # Freiland: alles Platzierte auf die Höhe des Geländes (gelaende.gd)
+	gruft = Gruft.einhaengen(self)   # Grabeingang zur Nebengruft (gruft.gd, 4.6)
 	bau_pruefung()
 	for l in find_children("*", "OmniLight3D", true, false):
 		lichter.append(l)
@@ -127,6 +130,8 @@ func _ready() -> void:
 	_place_cam(0.0, true)
 	cam.make_current()
 	_build_staub()
+	dunkel = Dunkel.einhaengen(self)
+	dunkel.setzen(Dunkel.stufe_der(karte))
 	touch = "--touch" in OS.get_cmdline_user_args() or OS.has_feature("web_android") or OS.has_feature("web_ios") \
 		or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())
 	if touch:
@@ -239,6 +244,10 @@ func _ready() -> void:
 			var nf: Node = load("res://scripts/naturfotos.gd").new()   # Nahaufnahmen von Natur und Requisiten (4.4)
 			nf.name = "Naturfotos"
 			get_tree().root.add_child.call_deferred(nf)
+		if " ".join(OS.get_cmdline_user_args()).contains("--gruftfotos") and not get_tree().root.has_node("Gruftfotos"):
+			var gf: Node = load("res://scripts/gruftfotos.gd").new()   # Nebengrüfte und Lichtkreis (4.6)
+			gf.name = "Gruftfotos"
+			get_tree().root.add_child.call_deferred(gf)
 		if " ".join(OS.get_cmdline_user_args()).contains("--wirkfotos=") and not get_tree().root.has_node("Wirkfotos"):
 			var wf: Node = load("res://scripts/wirkfotos.gd").new()   # Nahaufnahmen der Kampfwirkungen (4.4)
 			wf.name = "Wirkfotos"
@@ -1805,6 +1814,9 @@ func on_hero_dead() -> void:
 	hud.show_dead(Worte.zieh("tod_wissend" if Spiel.max_fall >= 5 else "tod"), func():
 		var im_kampf := boss_awake and boss.state != Foe.St.DEAD   # vor dem Zurücksetzen merken: fiel man im Kampf mit dem Hüter?
 		sfx.hush()
+		if gruft and gruft.innen:
+			gruft.nach_niederlage()   # unten erwacht man am Fuß der Treppe (gruft.gd)
+			return
 		for f in foes:
 			if f.state == Foe.St.FIGHT or f.state == Foe.St.WAKING:
 				f.sleep_again()
@@ -2249,6 +2261,8 @@ func foe_near(p: Vector3, r: float) -> Foe:
 
 # E (und A am Gamepad): mit dem sprechen, was am nächsten ist. Gibt zurück, ob es etwas gab.
 func interagieren() -> bool:
+	if gruft and gruft.innen:
+		return gruft.interagieren()
 	if not leben.naechster_auftrag().is_empty():
 		leben.auftrag_reden(leben.naechster_auftrag())
 	elif orte.near_thot() and not orte.near_helfer() and not orte.near_npc():
@@ -2468,7 +2482,7 @@ func guete_text() -> String:
 # Prüfläufe speichern keine Grafikwahl (sonst begänne der nächste Lauf auf einer anderen Stufe)
 func _prueflauf() -> bool:
 	for a in OS.get_cmdline_user_args():
-		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos"):
+		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos") or a.begins_with("--gruftfotos"):
 			return true
 	return false
 
@@ -2516,10 +2530,12 @@ func _physics_process_innen(delta: float) -> void:
 	_loot_tick(delta)
 	_chest_tick()
 	var _uorte := Time.get_ticks_usec()
-	orte.tick(delta)
+	if gruft == null or not gruft.innen:
+		orte.tick(delta)
 	Protokoll.zeit("orte", _uorte)
 	var _uleben := Time.get_ticks_usec()
-	leben.tick(delta)
+	if gruft == null or not gruft.innen:   # unten in der Gruft ruht die Stunde (gruft.gd)
+		leben.tick(delta)
 	Protokoll.zeit("leben", _uleben)
 	_foes_sleep_far()
 	_shots_tick(delta)

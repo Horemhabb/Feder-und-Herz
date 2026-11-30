@@ -58,6 +58,7 @@ const LATERNE := 4.0
 const LATERNE_WEITE := 11.0
 var aura: OmniLight3D
 var laterne_faktor := 1.0       # Hüter und Sandsturm dimmen die Laterne (laterne_dimmen); apply_stats achtet darauf
+var laterne_kraft := 1.0        # im Lichtkreis der Grüfte heller (dunkel.gd)
 var laterne_tw: Tween
 var lahm_t := 0.0               # verlangsamt (verlangsamen): so lange noch
 var lahm_f := 1.0               # verlangsamt: Faktor auf das Lauftempo
@@ -267,7 +268,7 @@ func _physics_process_innen(delta: float) -> void:
 		mantra_t -= delta
 		hp = minf(max_hp, hp + max_hp * 0.04 * delta)
 	aura.light_energy = move_toward(aura.light_energy, 2.2 if oath_t > 0.0 or mantra_t > 0.0 else 0.0, delta * 6.0)
-	lantern.light_energy = LATERNE + sin(Time.get_ticks_msec() * 0.011) * 0.12 + sin(Time.get_ticks_msec() * 0.023) * 0.06
+	lantern.light_energy = (LATERNE + sin(Time.get_ticks_msec() * 0.011) * 0.12 + sin(Time.get_ticks_msec() * 0.023) * 0.06) * laterne_kraft
 	# geplante Treffer
 	for i in range(pending.size() - 1, -1, -1):
 		pending[i][0] -= delta
