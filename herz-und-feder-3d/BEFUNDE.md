@@ -63,7 +63,7 @@ Schwere: **F** Fehler (etwas ist kaputt) · **V** Verständnis (man weiß nicht,
 
 | Nr. | Befund | Art | Stand |
 |---|---|---|---|
-| G1 | Perspektivisch Dungeons, die ein echtes Diablo-Gefühl vermitteln: Wege zeigen und umsetzen | N | zweite Welle, in Arbeit |
+| G1 | Perspektivisch Dungeons, die ein echtes Diablo-Gefühl vermitteln: Wege zeigen und umsetzen | N | gebaut in 4.6.0 (Lichtkreis und Nebengrüfte), vom Auftraggeber zu prüfen |
 
 ## H. Bilder und Videos
 
@@ -109,3 +109,11 @@ Offen (vom Kritiker gesehen, nicht behoben):
 | K14 | Der helle Kreis unter dem Champion (Ansage) überstrahlt | klein |
 | K15 | `--naturfotos` und `--baufotos` scheitern seit dem Zusammenführen („Stunde nicht in 90 s gebaut“) | Werkzeug |
 | K16 | Der Strahl des Re ist in der Spielsicht jetzt eher ein dünner Glutfaden als mächtig; die Dumpalme wirkt wie ein Fächerbusch | klein |
+
+## Grüfte (Helfer G, 30.11., Fassung 4.6.0)
+
+Gebaut: Lichtkreis der Laterne (`dunkel.gd`: mild in den Grüften der Stunden, stark in den Nebengrüften), in jeder Stunde ein freiwilliger Grabeingang, dahinter eine erzeugte Gruft (`karte.gd › gen_gruft`, `gruft.gd`, `bauwerk.gd`, `fallen.gd`): Vorraum, Halle, Holztür, Siegeltür mit Hebel, Fallenstrecke, Schatzkammer mit Champion, Kleinhüter, Schacht zurück; Sarkophage, brüchige Mauer, Schrein mit Wahl, Krüge mit Herzen aus Sandtor. Die Stunde draußen bleibt erhalten (die Welt wird beiseitegelegt, nicht neu gebaut).
+
+Der Koordinator hat die Nebengruft nach den Fotos aufgehellt (Grundlicht 45 % statt 21 %, Laterne stärker): Vorher lag die Bildhelligkeit bei 2 %.
+
+Offen: Fallen nur in Gängen · Rudel kommen nicht ausdrücklich erst, wenn das Licht sie trifft · kein Schlüssel als Alternative zum Hebel · Gruftnamen „des Tia“ passen nicht bei Frauennamen · Kleinhüter im Dunkeln teils nur Silhouette, glimmende Augen kaum zu sehen · Fassade des Eingangs schlicht · Aufstiegs-Schriftzug kann die Ansage des Kleinhüters überdecken · ungeprüft: Handy, Web-Bildrate, Gamepad unten, Bosstest, mehrfaches Hinab und Hinauf.

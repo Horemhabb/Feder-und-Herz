@@ -2019,7 +2019,9 @@ func pruef_gruft(G: Node) -> void:
 	check("Gruft: zweimal derselbe Samen, zweimal dieselbe Gruft", ks[0].grid == ks[1].grid and ks[0].plan.start == ks[1].plan.start)
 	check("Gruft: anderer Samen, andere Gruft", ks[0].grid != ks[2].grid)
 	# Zustand draußen merken: ein besiegter Gegner, eine offene Truhe, die Zahl der Gegner, Gelände an
-	var lebend: Array = G.foes.filter(func(f): return f.state != Foe.St.DEAD and f.kind != "boss")
+	# ein gewöhnlicher Gegner ohne Eigenschaften: Ein Champion kann im Tod zerfallen oder rufen, dann kämen draußen
+	# zwei Gegner dazu, und die Zählung stimmte nicht (je nach Karte, schwankte)
+	var lebend: Array = G.foes.filter(func(f): return f.state != Foe.St.DEAD and f.kind != "boss" and f.affixe.is_empty() and f.elite == "")
 	var opfer: Foe = lebend[0] if not lebend.is_empty() else null
 	if opfer:
 		opfer.die()
@@ -2027,6 +2029,7 @@ func pruef_gruft(G: Node) -> void:
 	if not truhe.is_empty():
 		truhe.open = true
 	var n_foes: int = G.foes.size()
+	var foes0: Array = G.foes.duplicate()
 	var kills0: int = G.kills
 	var karte0: Karte = G.karte
 	await wait(0.3)
@@ -2036,7 +2039,7 @@ func pruef_gruft(G: Node) -> void:
 	var k: Karte = G.karte
 	check("Gruft: hinab, eigene Karte (%d × %d, %s)" % [Karte.GW, Karte.GH, gr.art], gr.innen and k != karte0 and Karte.GW == Karte.GRUFT_W and k.plan.has("treppe"))
 	check("Gruft: die Welt der Stunde ist beiseitegelegt", opfer == null or not opfer.is_inside_tree())
-	check("Gruft: unten ist es dunkel (Lichtkreis)", G.dunkel.stufe == "gruft" and G.env.ambient_light_energy < 0.12 and not Gelaende.an)
+	check("Gruft: unten ist es dunkel (Lichtkreis)", G.dunkel.stufe == "gruft" and G.env.ambient_light_energy < float(G.dunkel.vorher.amb_e) * 0.6 and G.moon.light_energy == 0.0 and not Gelaende.an)
 	# jede Kammer liegt im Raster am Weg, nur die Siegeltür und das Tor sperren
 	var f0: PackedInt32Array = k.flood(int(k.plan.start.x), int(k.plan.start.y))
 	var alle := true
@@ -2131,6 +2134,7 @@ func pruef_gruft(G: Node) -> void:
 	check("Gruft: der Kleinhüter fällt, der Schacht öffnet sich, der Spielstand merkt es", gr.fertig and gr.schacht.offen and Spiel.gesehen("gruft_%d" % Spiel.fall))
 	# Schatz: die Prunktruhe und das Sichere dazu
 	var loot0: int = G.loot.size()
+	var habe0: int = Spiel.bag.size() + Spiel.eq.size() + Spiel.shards   # was davon gleich aufgehoben wird, zählt auch
 	var funde0 := 0
 	for a in Spiel.funde:
 		funde0 += int(Spiel.funde[a])
@@ -2145,7 +2149,7 @@ func pruef_gruft(G: Node) -> void:
 	var funde1 := 0
 	for a in Spiel.funde:
 		funde1 += int(Spiel.funde[a])
-	check("Gruft: Schatz mit sicherem Teil und Fundstück (Beute %d → %d, Funde %d → %d)" % [loot0, G.loot.size(), funde0, funde1], gr.schatz.extra and G.loot.size() > loot0 and funde1 == funde0 + 1)
+	check("Gruft: Schatz mit sicherem Teil und Fundstück (Beute %d → %d, Funde %d → %d)" % [loot0, G.loot.size(), funde0, funde1], gr.schatz.extra and (G.loot.size() > loot0 or Spiel.bag.size() + Spiel.eq.size() + Spiel.shards > habe0) and funde1 == funde0 + 1)
 	Bauwerk.kruege_entscheiden(gr, true)
 	check("Gruft: die Krüge mit den Herzen von Sandtor sind entschieden", gr.kruege.done)
 	if get_tree().paused:
@@ -2158,7 +2162,11 @@ func pruef_gruft(G: Node) -> void:
 		if not gr.innen and not gr.wechsel:
 			break
 	check("Gruft: durch den Schacht hinauf", not gr.innen and G.karte == karte0 and Karte.GW == gw0 and G.dunkel.stufe == "")
-	check("Gruft: draußen erhalten (Gegner %d, besiegter liegt, Truhe offen, Gelände an)" % G.foes.size(), G.foes.size() == n_foes and G.kills == kills0
+	var neue: Array = G.foes.filter(func(f): return not foes0.has(f)).map(func(f): return "%s/%s%s bei %s" % [f.typ, f.kind, " beschworen" if f.summoned else "", str(f.global_position.round())])
+	check("Gruft: draußen erhalten (Gegner %d von %d, neu: %s, Besiegte %d von %d, der Besiegte liegt: %s, Truhe offen: %s, Gelände an: %s)" % [G.foes.size(), n_foes, str(neue), G.kills, kills0,
+		str(opfer == null or (is_instance_valid(opfer) and opfer.state == Foe.St.DEAD and opfer.is_inside_tree())), str(truhe.is_empty() or truhe.open), str(Gelaende.an)],
+		# alle von vorher sind noch da; dazugekommen sein darf nur, was ein wacher Champion draußen gerufen hat
+		foes0.all(func(f): return G.foes.has(f)) and G.foes.all(func(f): return foes0.has(f) or f.summoned) and G.kills == kills0
 		and (opfer == null or (opfer.state == Foe.St.DEAD and opfer.is_inside_tree())) and (truhe.is_empty() or truhe.open) and Gelaende.an)
 	check("Gruft: die Figur steht vor dem Eingang", h.global_position.distance_to(gr.eingang.vorn) < 2.0)
 	h.inv = 0.0

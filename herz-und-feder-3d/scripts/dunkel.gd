@@ -63,15 +63,17 @@ func setzen(s: String) -> void:
 		"fill": _fill_energie()}
 	var gruft := s == "gruft"
 	# Grundlicht: in den Grüften der Stunden ein Drittel, in der Nebengruft fast nichts; der Rest kommt aus der Laterne
-	env.ambient_light_energy = vorher.amb_e * (0.21 if gruft else 0.4)
+	# Nebengruft: 0,21 war auf den Fotos jenseits der Laterne fast schwarz (Bildhelligkeit 2 %): Man soll Mauern und
+	# Gegner als Umriss ahnen, nicht raten (30.11.)
+	env.ambient_light_energy = vorher.amb_e * (0.45 if gruft else 0.4)
 	env.ambient_light_color = (vorher.amb as Color).lerp(Color(0.32, 0.36, 0.55), 0.35)
 	# Nebel in der Farbe der Finsternis: Was weiter weg ist, sinkt ins Schwarze (Umrisse statt Raum)
 	env.fog_light_color = Color(0.012, 0.01, 0.014) if gruft else (vorher.fog as Color).darkened(0.55)
-	env.fog_density = 0.013 if gruft else 0.011
+	env.fog_density = 0.010 if gruft else 0.011
 	env.background_color = Color(0.004, 0.003, 0.005)
 	moon.light_energy = 0.0 if gruft else vorher.moon * 0.35
 	moon.shadow_enabled = not gruft and vorher.moon_s
-	_fill_setzen(vorher.fill * (0.25 if gruft else 0.6))
+	_fill_setzen(vorher.fill * (0.4 if gruft else 0.6))
 	_laterne(true)
 	_schleier_an(not game.low_gfx)
 
@@ -119,7 +121,7 @@ func _laterne(an: bool) -> void:
 		lampe_basis = Vector3(0.55, 2.3, 0.35)
 		# steiler Abfall: hell an der Figur, weich auslaufend statt einer hellen Scheibe mit harter Kante
 		l.omni_attenuation = 2.1
-		h.laterne_kraft = 2.1 if stufe == "gruft" else 1.5
+		h.laterne_kraft = 2.5 if stufe == "gruft" else 1.5
 	elif not lampe_alt.is_empty():
 		l.position = lampe_alt.pos
 		l.omni_attenuation = lampe_alt.att
