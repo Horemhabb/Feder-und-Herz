@@ -13,14 +13,18 @@ class_name Gelaende extends RefCounted
 #             allem Flachen mit einer Abstandskarte (zwei Durchläufe über das Raster).
 #   Verwehung An Mauerfüßen liegt eine Handbreit Sand angeweht: Die harte Linie zwischen Mauer und Boden verschwindet.
 #
-# Das Höhenraster hat einen Stützpunkt je Meter. Daraus entstehen das Bodennetz (Stücke zu 32 m, ebene Stücke grob),
+# Das Höhenraster hat einen Stützpunkt je Meter. Daraus entstehen das Bodennetz (Stücke zu 12 m, ebene Stücke grob),
 # eine Höhentextur für Shader (Bodenzeichen, Vogelschatten: globale Shader-Werte gelaende_hoehe und gelaende_feld) und
 # eine Maske für den Boden-Shader (R Pflaster, G Weg, B nasser Sand, A Geröll): Pflaster und Sand gehen dort mit
 # Rauschen ineinander über statt an Zellkanten.
 # Am Ende des Aufbaus setzt auf_boden alles Platzierte auf den Boden (main.gd ruft es nach leben.bauen()).
 
 const RAND := 32.0          # Meter Gelände jenseits der Karte
-const STUECK := 32          # Stützpunkte je Netzstück
+# Stützpunkte je Netzstück. 4.6.2: 12 statt 32. Der Kompatibilitäts-Renderer nimmt höchstens acht Lichter je Ding;
+# ein 32-m-Stück erreichten um den Eingang neun und mehr (Feuerschalen, Irrlichter, Laterne). Was darüber ist, fällt
+# weg, und ein Lichtkreis endet dann als gerade Kante an der Stückgrenze. Kleine Stücke tragen höchstens sieben, und
+# jeder Bildpunkt rechnet nur die Lichter seines Stücks: auch billiger. Die Kamera zeichnet nur, was sie sieht.
+const STUECK := 12
 const WIND := Vector2(0.83, 0.56)
 const FLACH_VON := 0.4      # bis hierher (m) ganz eben um Flaches ...
 const FLACH_BIS := 10.0     # ... ab hier volle Höhe
@@ -426,7 +430,7 @@ static func _abstand(d: PackedFloat32Array) -> void:
 			d[i] = v
 
 # ---------------------------------------------------------------- Bodennetz
-# In Stücken zu 32 m (die Kamera zeichnet nur, was sie sieht); ebene Stücke mit 4 m Kantenlänge, sonst 1 m
+# In Stücken zu 12 m (STUECK); ebene Stücke mit 4 m Kantenlänge, sonst 1 m
 # (bei „Grafik niedrig“ 2 m). Ebene Stücke haben am Rand Höhe 0 wie ihre Nachbarn: keine Risse.
 static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 	var mat: ShaderMaterial = g.boden_mat("sand_aussen", true)
@@ -471,6 +475,18 @@ static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 			mi.mesh = _stueck(sx, sz, ex, ez, schritt, farbe, mat)
 			mi.set_meta("gelaende_fest", true)
 			g.add_child(mi)
+
+# wie viele Punktlichter ein Stück erreichen (Spieltest, Fotos): sichtbare OmniLight3D, deren Kugel den Kasten schneidet
+static func lichter_an(g: Node, bx: AABB) -> int:
+	var n := 0
+	for l in g.find_children("*", "OmniLight3D", true, false):
+		if not l.is_visible_in_tree() or l.light_energy <= 0.0:
+			continue
+		var p: Vector3 = l.global_position
+		var nah := p.clamp(bx.position, bx.end)
+		if nah.distance_to(p) < l.omni_range:
+			n += 1
+	return n
 
 static func _stueck(sx: int, sz: int, ex: int, ez: int, schritt: int, farbe: PackedColorArray, mat: Material) -> ArrayMesh:
 	var xs := range(sx, ex + 1, schritt)

@@ -104,6 +104,29 @@ func stelle(G: Node, h: int, name: String, p: Vector3) -> void:
 	ruhig(G)
 	await wait(0.8)
 	shot("gelaende_%02d_%s_spiel%s" % [h, name, endung])
+	if "--lichtprobe" in OS.get_cmdline_user_args():
+		var e0: float = G.hero.lantern.light_energy
+		var ls0: bool = G.hero.lantern.shadow_enabled
+		for f in [[true, true], [false, true], [true, false], [false, false], [true, true, false], [false, true, false]]:
+			G.moon.shadow_enabled = f[0]
+			G.hero.lantern.light_energy = e0 if f[1] else 0.0
+			G.hero.lantern.shadow_enabled = f[2] if f.size() > 2 else ls0
+			await wait(0.4)
+			shot("probe_%s_s%d_mondschatten%d_laterne%d%s" % [name, G.guete, int(f[0]), int(f[1]), "_ohneschatten" if f.size() > 2 else ""])
+		G.hero.lantern.light_energy = e0
+		G.hero.lantern.shadow_enabled = ls0
+		G.moon.shadow_enabled = not G.low_gfx
+	# Lichter je Bodenstück in der Nähe (höchstens acht nimmt der Renderer, gelaende.gd › lichter_an)
+	var meist := 0
+	for c in G.get_children():
+		if c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.get_aabb().get_center().distance_to(p) < 30.0:
+			meist = maxi(meist, Gelaende.lichter_an(G, c.mesh.get_aabb()))
+	# Zeit je Bild an dieser Stelle (ohne Grafikkarte rechnet der Prozessor jeden Bildpunkt: ein grobes Maß für die
+	# Kosten der Shader, gut zum Vergleichen vorher und nachher)
+	var t0 := Time.get_ticks_usec()
+	for i in 30:
+		await get_tree().process_frame
+	print("FOTOS: %s Stufe %d: höchstens %d Lichter je Bodenstück, %.1f ms je Bild" % [name, G.guete, meist, (Time.get_ticks_usec() - t0) / 30000.0])
 	var fuss: Vector3 = G.hero.global_position
 	# nah und schräg: halb so weit wie die Spielkamera, flacher
 	await eigene(fuss + Vector3(5.0, 5.5, 7.0), fuss + Vector3(-1.0, 0.4, -1.5))

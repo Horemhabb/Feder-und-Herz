@@ -2237,6 +2237,18 @@ func pruef_sand(G: Node) -> void:
 		if idx.size() < v.size() * 3:   # ein Gitter teilt jede innere Ecke unter sechs Dreiecken
 			doppelt += 1
 	check("Sand: Bodennetz da (%d Stücke, %d Ecken)" % [netze.size(), ecken], netze.size() > 10 and ecken == Gelaende.ecken)
+	# Lichter je Stück: Der Kompatibilitäts-Renderer nimmt höchstens acht Lichter je Ding; mehr fallen weg, und das
+	# Licht endet dann als gerade Kante an der Stückgrenze. Gezählt wird um den Eingang (Feuerschalen, Werkstatt).
+	var lichter_max := 0
+	var c0: Vector3 = G.start_pos
+	for c in G.get_children():
+		if not (c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.surface_get_material(0) == mat):
+			continue
+		var bx: AABB = c.mesh.get_aabb()
+		if bx.get_center().distance_to(c0) > 30.0:
+			continue
+		lichter_max = maxi(lichter_max, Gelaende.lichter_an(G, bx))
+	check("Sand: höchstens acht Lichter je Stück um den Eingang (%d)" % lichter_max, lichter_max <= 8)
 	check("Sand: Normalen an den Stücknähten gleich (%d Nahtecken, %d abweichend)" % [naht, naht_schief], naht > 100 and naht_schief == 0)
 	check("Sand: geteilte Ecken, keine flache Schattierung (%d doppelt), Normalen wie das Gelände (%d abweichend)" % [doppelt, falsch], doppelt == 0 and falsch == 0)
 	# Shader: Rippel und Korn selbst gerechnet, Korn mit Mipmaps und linearer Filterung, keine nächste-Nachbar-Filter
@@ -2262,11 +2274,13 @@ func pruef_sand(G: Node) -> void:
 			if c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.surface_get_material(0) == mat:
 				ecken_jetzt += c.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
 		stufen_ok = stufen_ok and ecken_jetzt == ecken and mat.get_shader_parameter("gelaende") == true and mat.get_shader_parameter("use_normal") == (st == 0)
+		# ohne Schatten scheint der Mond heller (main.gd › MOND_OHNE_SCHATTEN), sonst wäre der Sand braungrau
+		stufen_ok = stufen_ok and G.moon.light_color == (G.MOND if st == 0 else G.MOND_OHNE_SCHATTEN)
 	if von_hand:
 		G.guete_von_hand(stufe0)
 	else:
 		G.guete_von_hand(-1)
-	check("Sand: auf jeder Grafikstufe dasselbe Netz und derselbe Sand-Weg", stufen_ok)
+	check("Sand: auf jeder Grafikstufe dasselbe Netz, derselbe Sand-Weg und der Mond ausgeglichen", stufen_ok)
 	var z: Dictionary = Gelaende.zeiten
 	var summe := 0.0
 	for t in z.values():

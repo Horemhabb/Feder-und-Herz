@@ -16,7 +16,7 @@
 // Sand ohne Foto (4.6.2): Bis 4.6.1 lag hier das Sandfoto t09_sand, alle sechs Meter wiederholt und verzerrt. Seine
 // Rippel sind geknickt und gegabelt und tragen das Licht des Fotos in sich; wiederholt ergab das schräge, gezackte
 // Streifen und Rauten, die mit dem Mond nichts zu tun hatten. Jetzt rechnet der Shader die Rippel selbst:
-//  - Zwei Rippelfelder quer zum Wind (wie die Dünen in gelaende.gd), Wellenlänge gut einen halben Meter, mit
+//  - Drei Rippelfelder quer zum Wind (wie die Dünen in gelaende.gd), Wellenlänge gut einen halben Meter, mit
 //    flachem Luv- und steilem Lee-Hang. Zwei Lagen Rauschen biegen die Kämme; wo ein Feld ins andere übergeht,
 //    gabeln sich die Rippel oder laufen aus, wie im echten Sand.
 //  - Die Höhe der Rippel geht nicht in die Farbe, sondern als Normale ins Licht: Mond und Feuer werfen Licht und
@@ -196,17 +196,21 @@ void fragment() {
 		float ph;
 		vec3 r = rippel(q, gx, gz, wd, 0.52, ph);
 		// in der Ferne verblassen: ganz da ab etwa vierzehn Bildpunkten je Rippel, fort unter fünf
-		float fern = 1.0 - smoothstep(0.07, 0.2, fwidth(ph));
+		float fern = 1.0 - smoothstep(0.07, 0.2, fwidth(ph) * 1.25);   // 1,25: das engste Feld (0,43 m)
 		if (voll) {
 			// zweites Feld, etwas gedreht und weiter: wo die Felder wechseln, gabeln sich die Rippel
 			float ph2;
 			vec3 r2 = rippel(q, gx, gz, vec2(0.97, 0.22), 0.62, ph2);
 			r = mix(r, r2, smoothstep(0.32, 0.68, rauschen(p * 0.16 - 7.7)));
+			// drittes Feld, enger und andersherum gedreht: der Abstand der Kämme wechselt von Fleck zu Fleck
+			float ph3;
+			vec3 r3 = rippel(q, gx, gz, vec2(0.71, 0.70), 0.43, ph3);
+			r = mix(r, r3, smoothstep(0.55, 0.8, rauschen(p * 0.09 + 21.3)));
 		}
 		// Stärke: in Flecken mal deutlich, mal schwach; an steilen Hängen schwächer
 		vec3 n0 = normalize(welt_n);
 		float steil = length(n0.xz) / max(n0.y, 0.2);
-		float st = (0.4 + 0.6 * smoothstep(0.2, 0.75, rauschen(p * 0.11 + 3.7))) * (1.0 - 0.6 * smoothstep(0.15, 0.45, steil)) * fern;
+		float st = (0.25 + 0.75 * smoothstep(0.15, 0.8, rauschen(p * 0.11 + 3.7))) * (1.0 - 0.6 * smoothstep(0.15, 0.45, steil)) * fern;
 		// --- Farbe: Sand, Flecken aus den Ecken, Korn, helle Kämme
 		col = sand_farbe.rgb * COLOR.rgb;
 		vec3 korn = texture(tex_korn, p * 1.31).rgb * 2.0;
