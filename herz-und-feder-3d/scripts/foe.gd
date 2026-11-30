@@ -792,7 +792,7 @@ func _physics_process_innen(delta: float) -> void:
 		play(ANIM.idle)
 	velocity = move.normalized() * speed + kb if move.length() > 0.05 else kb
 	move_and_slide()
-	global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
+	global_position.y = Gelaende.stand(global_position.x, global_position.z)
 	turn(delta, 9.0)
 
 func _go(dir: Vector3, speed: float, delta: float) -> void:
@@ -800,7 +800,7 @@ func _go(dir: Vector3, speed: float, delta: float) -> void:
 	if dir.length() > 0.01:
 		face = atan2(dir.x, dir.z)
 	move_and_slide()
-	global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
+	global_position.y = Gelaende.stand(global_position.x, global_position.z)
 	turn(delta, 9.0)
 
 # Ohne Angriffsplatz: auf Abstand lauern (05-update.js: Ring 150 + (i % 3) · 28 px)

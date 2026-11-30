@@ -53,6 +53,17 @@ static func normale(x: float, z: float) -> Vector3:
 		return Vector3.UP
 	return Vector3(hoehe(x - 0.5, z) - hoehe(x + 0.5, z), 1.0, hoehe(x, z - 0.5) - hoehe(x, z + 0.5)).normalized()
 
+# Standhöhe einer Figur (Feinschliff 4.5): Am Hang sinkt sie etwas in den Sand ein, statt mit dem talseitigen Fuß
+# in der Luft zu stehen (die Figur steht senkrecht, ihre Füße liegen gut eine Handbreit vor und hinter der Mitte).
+const EINSINKEN := 0.3        # Meter je Einheit Steigung (tan), höchstens bei Steigung 0,6
+
+static func stand(x: float, z: float) -> float:
+	if not an:
+		return 0.0
+	var n := normale(x, z)
+	var steig := clampf(Vector2(n.x, n.z).length() / maxf(n.y, 0.3), 0.0, 0.6)
+	return hoehe(x, z) - steig * EINSINKEN
+
 # Schnitt eines Strahls mit dem Boden (Mauszeiger): von der Ebene y = 0 aus ein paar Schritte nachgebessert
 static func strahl(von: Vector3, dir: Vector3) -> Vector3:
 	if absf(dir.y) < 0.001:
@@ -156,6 +167,7 @@ static func bauen(g: Node, k: Karte) -> void:
 			var i := iz * nx + ix
 			pfl[i * 2] = int(a / cnt * 255.0)
 			pfl[i * 2 + 1] = int(b / cnt * 255.0)
+	_pflaster_bis_mauer(k, pfl)
 	# Punkte mit Halbmesser: [Zelle, Meter]
 	var punkte := [[k.start, 6.0], [k.lair, 10.0]]
 	for p in k.pools:
@@ -255,6 +267,32 @@ static func bauen(g: Node, k: Karte) -> void:
 	_globale(hoehe_tex, feld4)
 	_netz(g, farbe, feld4)
 	_geroell(g, k)
+
+# Pflaster der Häuser nur bis zur Mauer (Feinschliff 4.5): Die Hauszellen sind ganz gepflastert (karte.gd, flr 2), die
+# dünne Mauer steht aber in der Mitte der Randzellen. Stützpunkte außerhalb der Mauerlinie bekommen kein Pflaster, die
+# auf der Linie nur einen Hauch: So liegt die Kante (mit dem Rauschen des Shaders) unter der Mauer, außen Sand und
+# angewehter Saum, innen ein sandiger Rand. An Tür und Bresche (keine Mauerzelle) bleibt es, wie es war.
+const PFLASTER_LINIE := 38   # Wert auf der Mauerlinie (von 255)
+
+static func _pflaster_bis_mauer(k: Karte, pfl: PackedByteArray) -> void:
+	var C := Karte.CELL
+	for b in k.bauten:
+		var ax0: float = (b.x + 0.5) * C
+		var ax1: float = (b.x + b.w - 0.5) * C
+		var az0: float = (b.y + 0.5) * C
+		var az1: float = (b.y + b.h - 0.5) * C
+		for wz in range(int(b.y * C), int((b.y + b.h) * C) + 1):
+			for wx in range(int(b.x * C), int((b.x + b.w) * C) + 1):
+				var d: float = minf(minf(wx - ax0, ax1 - wx), minf(wz - az0, az1 - wz))
+				if d > 0.01:
+					continue
+				var cx := clampi(int(floorf(wx / C)), b.x, b.x + b.w - 1)
+				var cz := clampi(int(floorf(wz / C)), b.y, b.y + b.h - 1)
+				if not k.wall(cx, cz):
+					continue
+				var i := _idx(wx, wz)
+				if i >= 0:
+					pfl[i * 2] = 0 if d < -0.01 else mini(pfl[i * 2], PFLASTER_LINIE)
 
 static func _rausch(s: int, f: float) -> FastNoiseLite:
 	var no := FastNoiseLite.new()
@@ -395,8 +433,8 @@ static func _stueck(sx: int, sz: int, ex: int, ez: int, schritt: int, farbe: Pac
 # ---------------------------------------------------------------- Geröll an Mauerfüßen
 # Steine und Scherben, die von den Mauern gefallen sind: ein Zeichenaufruf für alle (MultiMesh mit dem Felsnetz).
 static func _geroell(g: Node, k: Karte) -> void:
-	if not Deko.cache.has("fels0"):
-		Deko.cache["fels0"] = Deko._rock_mesh(1337)
+	if not Deko.cache.has("geroell"):
+		Deko.cache["geroell"] = Deko._rock_mesh(1337, false)   # grob: viele kleine Steine (4.5)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Spiel.fall * 613 + 11
 	var xf := []
@@ -424,13 +462,13 @@ static func _geroell(g: Node, k: Karte) -> void:
 		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Deko.cache["fels0"]
+	mm.mesh = Deko.cache["geroell"]
 	mm.instance_count = xf.size()
 	for i in xf.size():
 		mm.set_instance_transform(i, xf[i])
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = Deko.stone(g, "geroell", "sandstein", Color(0.95, 0.86, 0.72))
+	mi.material_override = Deko.stone(g, "geroell", "sandstein", Color(0.74, 0.64, 0.52))   # dunkler (4.5): vorher leuchteten die Steine weiß
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("gelaende_fest", true)
 	g.add_child(mi)

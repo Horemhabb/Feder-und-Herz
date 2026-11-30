@@ -283,7 +283,7 @@ func _physics_process_innen(delta: float) -> void:
 		dash_t -= delta
 		velocity = dash_dir * dash_speed
 		move_and_slide()
-		global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
+		global_position.y = Gelaende.stand(global_position.x, global_position.z)
 		if ausweich_art == "wind" and koerper:
 			koerper.gleiten = 1.0
 		if dash_t <= 0.0:
@@ -307,7 +307,7 @@ func _physics_process_innen(delta: float) -> void:
 	vel = vel.move_toward(target, delta * rate)
 	velocity = vel + kb + lunge
 	move_and_slide()
-	global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
+	global_position.y = Gelaende.stand(global_position.x, global_position.z)
 	turn(delta, G.get("wende", 14.0))
 	if koerper:
 		koerper.ziel = aim if aim != Vector3.ZERO else null

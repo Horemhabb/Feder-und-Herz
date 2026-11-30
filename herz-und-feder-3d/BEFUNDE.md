@@ -90,3 +90,22 @@ Schwere: **F** Fehler (etwas ist kaputt) · **V** Verständnis (man weiß nicht,
 - **E:** Minikarte zeichnet Mauern noch als ganze Zellen. Lehm wirkt bei Nacht wie Stein. Nur Stunde 1 und 3 fotografiert, Bosstest nur für drei Hüter.
 - **F:** Pflaster reicht außen um dünne Mauern herum (die Maske kennt nur ganze Zellen). Nasser Saum am Wasser kaum zu sehen. Figur steht am Hang senkrecht. Keine Stufen in den Grüften. Bosstest nicht gelaufen.
 - **H:** Titel in Handygröße nicht angesehen. Der Geschichtstext auf dem Titel ist entfernt.
+
+## Kritik mit frischen Augen (Helfer K, 30.11., Fassung 4.5.1)
+
+Behoben in 4.5.1: untere Leiste schwebte ein Fünftel des Bildes über dem Rand (Fehler aus 4.5.0) · Pflaster endet an der dünnen Mauer · Dumpalme mit Fächerkrone in drei Ebenen · Strahl des Re schlank und golden mit Struktur · Felsen rund und verwittert statt Bauklötze · runde Kiesel am Mauerfuß · Karten zeichnen dünne Mauern als Striche · Händler zeigt den Fehlbetrag, Esel größer · Aufgabenliste etwa halbe Fläche (in Ruhe eine Zeile je Aufgabe) · Krüge und Kisten im Weg zerbrechen (ohne Ausrüstung) · Lehm wärmer, Holz heller · Figur sinkt am Hang ein, statt zu schweben.
+
+Offen (vom Kritiker gesehen, nicht behoben):
+
+| Nr. | Befund | Schwere |
+|---|---|---|
+| K7 | Massive Mauern in Feldern und Gruft wirken wie graue Blöcke mit hellem Deckel | mittel |
+| K8 | Das Bodenzeichen der Champion-Eigenschaft „feder“ ist riesig, hell und deckend | mittel |
+| K9 | Krüge zerspringen in flache rosa Dreiecke, die wie Papierschnipsel aussehen (`physik.gd › scherben`) | mittel |
+| K10 | Feuerschale: blauer Sockel mit achteckiger Schale aus wenigen Flächen, klotzig | mittel |
+| K11 | Großer Strauch in Stunde 7: sattgrüner Ball, passt farblich nicht zur Wüste | mittel |
+| K12 | Kisten im Inneren wirken kalt bläulich | klein |
+| K13 | Der Titel der Stunde liegt mitten im Bild über dem Namen von Hüter oder Champion; Texte überlappen | mittel |
+| K14 | Der helle Kreis unter dem Champion (Ansage) überstrahlt | klein |
+| K15 | `--naturfotos` und `--baufotos` scheitern seit dem Zusammenführen („Stunde nicht in 90 s gebaut“) | Werkzeug |
+| K16 | Der Strahl des Re ist in der Spielsicht jetzt eher ein dünner Glutfaden als mächtig; die Dumpalme wirkt wie ein Fächerbusch | klein |

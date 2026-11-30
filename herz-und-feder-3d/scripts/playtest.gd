@@ -567,10 +567,14 @@ func run() -> void:
 	G.drop("shard", h.global_position, 5, "", h.global_position + Vector3(0, 0, 0.5))
 	G.drop("mat", h.global_position, 20, "staub", h.global_position + Vector3(-0.5, 0, 0))
 	var sh0 := Spiel.shards
-	await wait(1.0)
-	# gezählt wird, was bei der Figur liegen blieb: Der eben besiegte Gegner lässt je nach Karte selbst etwas fallen,
-	# das weiter weg liegt und die bloße Zahl der Beutestücke verschob (die Prüfung schwankte von Lauf zu Lauf)
-	var liegt: Array = G.loot.filter(func(b): return is_instance_valid(b) and Vector2(b.global_position.x - h.global_position.x, b.global_position.z - h.global_position.z).length() < 1.2)
+	# warten, bis bei der Figur nichts mehr liegt (höchstens fünf Sekunden): Der eben besiegte Gegner lässt je nach Karte
+	# selbst noch etwas fallen, das einen Augenblick später landet; eine feste Wartezeit schwankte von Lauf zu Lauf
+	var liegt: Array = []
+	for i in 25:
+		await wait(0.2)
+		liegt = G.loot.filter(func(b): return is_instance_valid(b) and Vector2(b.global_position.x - h.global_position.x, b.global_position.z - h.global_position.z).length() < 1.2)
+		if liegt.is_empty() and Spiel.shards >= sh0 + 5 and i >= 4:
+			break
 	check("Beute wird beim Darüberstehen aufgehoben (Scherben %d -> %d, bei der Figur liegen noch %d: %s)" % [sh0, Spiel.shards, liegt.size(), ", ".join(liegt.map(func(b): return str(b.kind)))], Spiel.shards >= sh0 + 5 and liegt.is_empty())
 	check("ein Ring für den leeren Platz wird direkt angelegt", Spiel.eq.has("ring"))
 	var ring: Dictionary = Spiel.eq.ring
@@ -1182,6 +1186,7 @@ func run() -> void:
 	await pruef_wirtschaft()
 	await pruef_kampfbild(G3)
 	await pruef_gelaende(G3)
+	await pruef_feinschliff(G3)
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
@@ -1821,7 +1826,7 @@ func pruef_gelaende(G: Node) -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		var q := h.global_position
-		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.03:
+		if absf(q.y - Gelaende.stand(q.x, q.z)) > 0.03:   # am Hang etwas eingesunken (4.5)
 			fehl += 1
 		if Gelaende.hoehe(q.x, q.z) > 0.5:
 			huegel += 1
@@ -1834,7 +1839,7 @@ func pruef_gelaende(G: Node) -> void:
 			continue
 		n_f += 1
 		var q: Vector3 = f.global_position
-		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.05:
+		if minf(absf(q.y - Gelaende.hoehe(q.x, q.z)), absf(q.y - Gelaende.stand(q.x, q.z))) > 0.05:
 			fehl += 1
 	check("Gelände: Gegner stehen auf dem Boden (%d von %d weichen ab)" % [fehl, n_f], n_f > 5 and fehl == 0)
 	# Leute, Truhen, Beute
@@ -1857,3 +1862,125 @@ func pruef_gelaende(G: Node) -> void:
 	var mitte := get_viewport().get_visible_rect().size * 0.5
 	var ziel := Gelaende.strahl(cam.project_ray_origin(mitte), cam.project_ray_normal(mitte))
 	check("Gelände: Mauszeiger trifft den Boden (%.2f m daneben)" % absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)), absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)) < 0.05)
+
+# Feinschliff (4.5, Kritik von außen): Strahl schlank, Dumpalme ohne Wagenrad, Pflaster nur bis zur Mauer, Mauern auf
+# der Karte als Striche, Fehlbetrag im Händlerfenster, Aufgabenliste in Ruhe knapp, Krüge im Weg zerbrechlich ohne
+# Beute, warmer Lehm und helleres Holz, Figur am Hang eingesunken, Esel in Eselsgröße
+func pruef_feinschliff(G: Node) -> void:
+	if G == null:
+		return
+	var h: Hero = G.hero
+	var k: Karte = G.karte
+	var C := Karte.CELL
+	# Strahl: schlanker Kern, Mantel mit Fäden, kleines Aufblitzen an der Hand
+	G.hero_beam(h, 0.0)
+	var s = h.get_meta("strahl") if h.has_meta("strahl") else null
+	await wait(0.3)
+	if s != null and is_instance_valid(s):
+		check("Strahl des Re: schlank (Kern %.2f m, Mantel %.2f m, Hand %.1f m)" % [s.kern_mi.scale.x, s.halo_mi.scale.x if s.halo_mi else 0.0, s.hand.mesh.size.x],
+			s.kern_mi.scale.x <= 0.12 and (s.halo_mi == null or s.halo_mi.scale.x <= 0.35) and s.hand.mesh.size.x <= 1.0)
+	else:
+		check("Strahl des Re: steht nach dem Wirken", false)
+	# Dumpalme: Fächer in mehreren Ebenen (Spitzen über 2 m Höhe verteilt), nicht alle auf einer Höhe wie ein Rad
+	var spannen := []
+	for v in Pflanzen.SPIELARTEN.dum:
+		var a: Array = Pflanzen.netz("dum", v).surface_get_arrays(0)
+		var lo := 1e9
+		var hi := -1e9
+		for i in a[Mesh.ARRAY_VERTEX].size():
+			if a[Mesh.ARRAY_COLOR][i].g > 0.5:   # Fächerspitzen (Flattern)
+				lo = minf(lo, a[Mesh.ARRAY_VERTEX][i].y)
+				hi = maxf(hi, a[Mesh.ARRAY_VERTEX][i].y)
+		spannen.append(snappedf(hi - lo, 0.1))
+	check("Dumpalme: Fächer in mehreren Ebenen (Höhenspanne der Spitzen %s m)" % [spannen], spannen.all(func(x): return x > 2.0))
+	if not k.indoor and Gelaende.an:
+		# Pflaster: außen an der dünnen Hausmauer kein Pflaster, auf der Linie ein Hauch, innen voll
+		var gepr := 0
+		var falsch := 0
+		for b in k.bauten:
+			for cy in range(b.y + 1, b.y + b.h - 1):
+				if not k.wall(b.x, cy) or k.flr[Karte.gi(b.x + 1, cy)] != 2 or k.wall(b.x + 1, cy):
+					continue
+				var z: int = int(cy * C + 1)
+				var aussen := Gelaende.maske_bild.get_pixel(int(b.x * C - Gelaende.x0), int(z - Gelaende.z0)).r
+				var linie := Gelaende.maske_bild.get_pixel(int(b.x * C + 1 - Gelaende.x0), int(z - Gelaende.z0)).r
+				var innen := Gelaende.maske_bild.get_pixel(int(b.x * C + 2 - Gelaende.x0), int(z - Gelaende.z0)).r
+				gepr += 1
+				if aussen > 0.02 or linie > 0.2 or innen < 0.9:
+					falsch += 1
+		check("Pflaster endet an der dünnen Mauer (%d Stellen geprüft, %d falsch)" % [gepr, falsch], gepr >= 3 and falsch == 0)
+		# Karte: dünne Mauern als Striche, die Zellen selbst nicht mehr goldene Klötze
+		var mk: KarteAnzeige = G.karte_ui
+		var klotz := 0
+		for y in Karte.GH:
+			for x in Karte.GW:
+				if k.wall(x, y) and Baukunst.duenn(k.stil_von(x, y)) and mk.img.get_pixel(x, y).a > 0.5:
+					klotz += 1
+		check("Karte: dünne Mauern als Striche (%d Striche, %d Klötze)" % [mk.striche.size(), klotz], mk.striche.size() > 20 and klotz == 0)
+		# Hang: die Figur sinkt ein wenig ein, auf ebenem Grund nicht
+		var steil_p := Vector3.INF
+		for z in range(4, int(Karte.GH * C) - 4, 3):
+			for x in range(4, int(Karte.GW * C) - 4, 3):
+				var n := Gelaende.normale(x, z)
+				if n.y < 0.93:
+					steil_p = Vector3(x, 0, z)
+					break
+			if steil_p != Vector3.INF:
+				break
+		var eben_ok := absf(Gelaende.stand(G.start_pos.x, G.start_pos.z) - Gelaende.hoehe(G.start_pos.x, G.start_pos.z)) < 0.01
+		check("Hang: die Figur steht etwas eingesunken, auf ebenem Grund genau auf dem Boden", eben_ok and steil_p != Vector3.INF and Gelaende.stand(steil_p.x, steil_p.z) < Gelaende.hoehe(steil_p.x, steil_p.z) - 0.03)
+	# Leiste unten: sitzt am unteren Bildrand, statt ein Fünftel darüber zu schweben
+	var le: Control = G.hud.leiste
+	var unten: float = le.position.y + le.size.y
+	check("Leiste unten sitzt am Bildrand (%.0f von %.0f)" % [unten, le.get_parent().size.y], unten > le.get_parent().size.y - 40.0)
+	# Lehm warm, Holz nicht schwarz
+	var tl: Color = Baukunst.schnitt(G, "lehm").get_shader_parameter("tint")
+	check("Lehm warm getönt, Holz heller (Lehm %s, Holz %s)" % [tl, Baukunst.holz().albedo_color], tl.r > tl.g and tl.g > tl.b and tl.r - tl.b > 0.2 and Baukunst.holz().albedo_color.r > 1.4)
+	# Krüge im Weg: zerbrechlich, aber ohne Ausrüstung
+	var karg: Array = G.breakables.filter(func(br): return br.get("karg", false))
+	if not karg.is_empty():
+		var br: Dictionary = karg[0]
+		var n_loot: int = G.loot.size()
+		var n_br: int = G.breakables.size()
+		G.smash_around(br.pos, 0.1)
+		await wait(0.1)
+		var neu: Array = G.loot.slice(n_loot)
+		check("Krüge im Weg zerbrechen, ohne Ausrüstung (%d im Weg, %d neue Beute)" % [karg.size(), neu.size()], G.breakables.size() < n_br and not G.astar.is_point_solid(br.sub) and neu.all(func(b): return b.kind == "shard"))
+	else:
+		check("Krüge im Weg: in dieser Stunde stehen welche (Freiland)", k.indoor)
+	# Esel in Eselsgröße
+	if G.leben:
+		var esel: Array = G.leben.tiere.filter(func(t): return t.art == "esel")
+		if not esel.is_empty():
+			check("Esel: größer als ein Schaf (%.2f)" % esel[0].gross, esel[0].gross > 1.15)
+	# Aufgabenliste in Ruhe: schmal, nur Titelzeilen, kein Satz und kein Lohn
+	var A: Aufgaben = G.hud.aufgaben
+	A.wach_t = 0.0
+	A.tipp_t = 0.0
+	for id in A.zeilen:
+		A.zeilen[id].satz_t = 0.0
+	await wait(0.2)
+	var sichtbar := 0
+	for id in A.zeilen:
+		var z: Dictionary = A.zeilen[id]
+		if z.satz.visible or z.lohn.visible:
+			sichtbar += 1
+	check("Aufgabenliste in Ruhe: halb so breit, nur Titel und Zähler (%.0f × %.0f, %d Sätze sichtbar)" % [A.size.x, A.size.y, sichtbar], A.size.x < 236.0 and sichtbar == 0 and not A.l_kopf.visible)
+	# Händler: ohne genug Scherben steht der Fehlbetrag im Knopf
+	var hs: Array = G.orte.sites.filter(func(st): return st.kind == "haendler")
+	if not hs.is_empty():
+		var sh := Spiel.shards
+		Spiel.shards = 0
+		G.hud._close()
+		get_tree().paused = false
+		G.hero.global_position = frei_neben(G, hs[0].pos, 2.6)
+		await wait(0.3)
+		Haendler.oeffnen(G)
+		await wait(0.3)
+		var knoepfe: Array = G.hud.overlay.find_children("*", "Button", true, false) if G.hud.overlay else []
+		var fehl: Array = knoepfe.filter(func(b): return b.has_meta("fehlt"))
+		check("Händler: ohne Scherben zeigt der Knopf den Fehlbetrag (%d Knöpfe, „%s“)" % [fehl.size(), fehl[0].text.replace("\n", " / ") if not fehl.is_empty() else ""],
+			not fehl.is_empty() and fehl[0].text.contains("es fehlen %d" % int(fehl[0].get_meta("fehlt"))))
+		await key(KEY_ESCAPE)
+		await wait(0.3)
+		Spiel.shards = sh

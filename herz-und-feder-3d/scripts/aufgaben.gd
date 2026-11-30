@@ -4,10 +4,12 @@ class_name Aufgaben extends PanelContainer
 # etwas ändert: Die Liste wird deckend, die geänderte Zeile leuchtet golden auf, ihr Satz steht kurz darunter,
 # ein Haken setzt sich mit einem kleinen Sprung. Maus darüber (oder antippen): alles deckend, mit allen Sätzen.
 # Ein Lohn (z. B. bei den Feuerschalen) steht schon vorher klein unter der Aufgabe (Feld „lohn“ in orte.quests).
+# Feinschliff 4.5: halb so groß wie in 4.3.5. In Ruhe steht je Aufgabe nur eine Zeile (Zeichen, Titel, Zähler); Satz und Lohn
+# erscheinen erst beim Aufleuchten oder unter der Maus, die Kopfzeile „Aufgaben“ nur unter der Maus.
 
-const RUHE := 0.6           # Deckkraft im Ruhezustand
+const RUHE := 0.55          # Deckkraft im Ruhezustand
 const WACH_ZEIT := 5.0      # so lange bleibt die Liste nach einer Änderung deckend
-const BREITE := 236.0
+const BREITE := 172.0
 const GOLD := Color("e8b04a")
 const GOLD_HELL := Color("f6dc9a")
 const PARCH := Color("ece3cb")
@@ -39,18 +41,18 @@ func bauen(h: Node, stunde: String, name: String) -> void:
 	var sb := StyleBoxTexture.new()
 	sb.texture = gt
 	sb.content_margin_left = 10
-	sb.content_margin_right = 26
-	sb.content_margin_top = 7
-	sb.content_margin_bottom = 9
+	sb.content_margin_right = 18
+	sb.content_margin_top = 5
+	sb.content_margin_bottom = 6
 	add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
 	v.custom_minimum_size = Vector2(BREITE, 0)
-	v.add_theme_constant_override("separation", 2)
+	v.add_theme_constant_override("separation", 1)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
-	var st: Label = _text(stunde.to_upper(), 10, GOLD, hud.f_zier)
+	var st: Label = _text(stunde.to_upper(), 9, GOLD, hud.f_zier)
 	v.add_child(st)
-	var nm: Label = _text(name, 17, PARCH, hud.f_fett)
+	var nm: Label = _text(name, 14, PARCH, hud.f_fett)
 	v.add_child(nm)
 	var linie := ColorRect.new()
 	linie.color = Color(GOLD, 0.45)
@@ -59,7 +61,7 @@ func bauen(h: Node, stunde: String, name: String) -> void:
 	linie.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(linie)
 	reihen = VBoxContainer.new()
-	reihen.add_theme_constant_override("separation", 3)
+	reihen.add_theme_constant_override("separation", 1)
 	reihen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(reihen)
 
@@ -115,7 +117,8 @@ func _neu_bauen(quests: Array) -> void:
 		c.queue_free()
 	zeilen.clear()
 	ids.clear()
-	l_kopf = _text("AUFGABEN", 10, DIM, hud.f_zier)
+	l_kopf = _text("AUFGABEN", 9, DIM, hud.f_zier)
+	l_kopf.visible = false   # nur unter der Maus
 	reihen.add_child(l_kopf)
 	for q in quests:
 		var z := _zeile()
@@ -136,12 +139,12 @@ func _zeile() -> Dictionary:
 	glanz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(glanz)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
+	h.add_theme_constant_override("separation", 5)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(h)
 	var ic := TextureRect.new()
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.custom_minimum_size = Vector2(16, 16)
+	ic.custom_minimum_size = Vector2(13, 13)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(ic)
@@ -153,12 +156,12 @@ func _zeile() -> Dictionary:
 	var kz := HBoxContainer.new()
 	kz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sp.add_child(kz)
-	var titel := _text("", 14, GOLD)
+	var titel := _text("", 12, GOLD)
 	titel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titel.clip_text = true
 	titel.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	kz.add_child(titel)
-	var kurz := _text("", 13, PARCH)
+	var kurz := _text("", 11, PARCH)
 	kz.add_child(kurz)
 	var bahn := ColorRect.new()
 	bahn.color = Color(0.0, 0.0, 0.0, 0.45)
@@ -170,11 +173,11 @@ func _zeile() -> Dictionary:
 	voll.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bahn.add_child(voll)
 	sp.add_child(bahn)
-	var lohn := _text("", 12, FLAMME)
+	var lohn := _text("", 11, FLAMME)
 	lohn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lohn.custom_minimum_size = Vector2(BREITE - 22.0, 0)
 	sp.add_child(lohn)
-	var satz := _text("", 13, Color(PARCH, 0.9))
+	var satz := _text("", 12, Color(PARCH, 0.9))
 	satz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	satz.custom_minimum_size = Vector2(BREITE - 22.0, 0)
 	satz.visible = false
@@ -197,7 +200,7 @@ func _fuellen(z: Dictionary, q: Dictionary) -> void:
 	z.satz.text = q.text
 	var lohn: String = q.get("lohn", "")
 	z.lohn.text = lohn
-	z.lohn.visible = lohn != ""
+	z.lohn.visible = false   # erscheint mit dem Satz (_process)
 
 # eine Zeile hat sich geändert: Liste wach, Zeile leuchtet, Satz steht kurz da; erledigt: der Haken springt
 func _melden(z: Dictionary, erledigt: bool) -> void:
@@ -208,7 +211,7 @@ func _melden(z: Dictionary, erledigt: bool) -> void:
 	tw.tween_property(z.glanz, "color:a", 0.0, 1.6).set_trans(Tween.TRANS_SINE)
 	if erledigt:
 		var ic: TextureRect = z.ic
-		ic.pivot_offset = Vector2(8, 8)
+		ic.pivot_offset = Vector2(6.5, 6.5)
 		ic.scale = Vector2(2.0, 2.0)
 		ic.modulate = Color(2.0, 1.7, 0.9)
 		var t2 := ic.create_tween()
@@ -233,6 +236,12 @@ func _process(delta: float) -> void:
 		var zeigen: bool = z.satz.text != "" and ((alle and not z.done) or z.satz_t > 0.0)
 		if z.satz.visible != zeigen:
 			z.satz.visible = zeigen
+		# der Lohn gehört zum Satz: in Ruhe nicht, beim Aufleuchten und unter der Maus schon
+		var lohn_zeigen: bool = z.lohn.text != "" and not z.done and (alle or z.satz_t > 0.0)
+		if z.lohn.visible != lohn_zeigen:
+			z.lohn.visible = lohn_zeigen
+	if l_kopf and l_kopf.visible != alle:
+		l_kopf.visible = alle
 
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and ev.pressed and get_global_rect().has_point(ev.position):

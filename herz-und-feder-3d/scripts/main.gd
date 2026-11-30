@@ -1521,6 +1521,10 @@ func smash_around(c: Vector3, r: float) -> void:
 		astar.set_point_solid(br.sub, false)
 		sfx.play_at("scherben", br.pos, 0.15, -2.0)
 		Wirkung.zerbrochen(self, br)   # 4.4: Staub, Splitter und bei Ton der Klang des Kruges
+		if br.get("karg", false):   # Krüge, die nur im Weg standen (4.5): selten ein paar Scherben (beuteplan.gd)
+			if randf() < Beuteplan.KARG_SCHERBEN:
+				drop("shard", br.pos, randi_range(1, 2) * _shard_mul())
+			continue
 		if randf() < 0.34:
 			drop("shard", br.pos, randi_range(1, 3) * _shard_mul())
 		if randf() < 0.12:

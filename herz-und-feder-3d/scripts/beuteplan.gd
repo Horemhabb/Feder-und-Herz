@@ -36,6 +36,9 @@ const TRUHE := [
 ]
 const HUETER_SCHERBEN := 45
 const HUETER_ZWEITES := 0.5
+# Krüge und Kisten, die nur als Hindernis stehen (welt.gd › KRUG_HINDERNIS): zerbrechen, geben aber nur so oft
+# ein, zwei Scherben und nie ein Teil, damit Zerschlagen nicht zur Beutequelle wird
+const KARG_SCHERBEN := 0.1
 # ein geplünderter Seelenkrug gibt so oft ein Teil (orte.gd)
 const KRUG_TEIL := 0.35
 # so oft gilt ein Teil dem schwächsten (oder einem leeren) Platz der Figur: Diablos „kluge Beute“

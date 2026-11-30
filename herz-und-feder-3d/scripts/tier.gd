@@ -136,10 +136,11 @@ static func neu(g, a: String, wo: Vector3) -> Tier:
 			e.zustand = "flattert"
 			e.n.global_position = wo + Vector3(0, e.hoehe, 0)
 		"esel", "schaf", "ziege", "katze":
-			e.gross = {"esel": 1.0, "schaf": 1.05, "ziege": 1.05, "katze": 1.2}[a] * randf_range(0.93, 1.05)
-			e.schatten = {"esel": 0.55, "schaf": 0.45, "ziege": 0.4, "katze": 0.22}[a]
+			# der Esel 1,3fach (Feinschliff 4.5): vorher kaum größer als ein Schaf, jetzt reicht er einem Menschen bis zur Brust
+			e.gross = {"esel": 1.3, "schaf": 1.05, "ziege": 1.05, "katze": 1.2}[a] * randf_range(0.93, 1.05)
+			e.schatten = {"esel": 0.7, "schaf": 0.45, "ziege": 0.4, "katze": 0.22}[a]
 			e.schatten_form = Vector2(0.75, 1.3)
-			e.schritt_laenge = {"esel": 0.55, "schaf": 0.4, "ziege": 0.42, "katze": 0.22}[a]
+			e.schritt_laenge = {"esel": 0.7, "schaf": 0.4, "ziege": 0.42, "katze": 0.22}[a]
 			e.zustand = "grast" if a != "katze" else "sitzt"
 			e.mi.set_instance_shader_parameter("farbe", Color.from_hsv(randf_range(0.05, 0.1), randf_range(0.0, 0.15), randf_range(0.82, 1.05)))
 	e.zeit = randf_range(0.5, 5.0)
