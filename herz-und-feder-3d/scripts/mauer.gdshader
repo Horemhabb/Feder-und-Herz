@@ -29,7 +29,8 @@ void fragment() {
 			discard;
 		}
 	}
-	ALBEDO = texture(tex_albedo, UV).rgb * tint.rgb;
+	// Eckfarbe (4.5): dunkler am Fuß, gekalkte Hofmauern heller; Netze ohne Farbe liefern Weiß
+	ALBEDO = texture(tex_albedo, UV).rgb * tint.rgb * COLOR.rgb;
 	if (use_normal) {
 		NORMAL_MAP = texture(tex_normal, UV).rgb;
 		NORMAL_MAP_DEPTH = normal_depth;

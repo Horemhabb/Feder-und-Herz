@@ -85,50 +85,15 @@ static func gold() -> StandardMaterial3D:
 	return mat("gold", Color(0.9, 0.66, 0.24), 0.4, Color(1.0, 0.7, 0.25), 0.22, 0.6)
 
 # ---------------------------------------------------------------- Bauten
+# Obelisk, Wächter des Anubis und Koloss: seit 4.4 in standbilder.gd (ägyptische Bildhauerei statt Quader)
 static func obelisk(g: Node, pos: Vector3) -> Node3D:
-	var k := "obelisk_%s" % g.get_instance_id()
-	if not cache.has(k):
-		var s := _begin()
-		box(s, Vector3(1.3, 0.45, 1.3), Vector3.ZERO)
-		taper(s, Vector2(0.95, 0.95), Vector2(0.62, 0.62), 5.4, Vector3(0, 0.45, 0))
-		var au := _begin()
-		taper(au, Vector2(0.62, 0.62), Vector2(0.04, 0.04), 0.75, Vector3(0, 5.85, 0))
-		cache[k] = _commit([[s, stone(g, "hell", "sandstein", Color(1.15, 1.02, 0.84))], [au, gold()]])
-	return _put(g, cache[k], pos)
+	return _put(g, Standbilder.obelisk(g), pos)
 
 static func anubis(g: Node, pos: Vector3, face: float) -> Node3D:
-	var k := "anubis_%s" % g.get_instance_id()
-	if not cache.has(k):
-		var s := _begin()
-		taper(s, Vector2(1.3, 2.6), Vector2(1.2, 2.5), 1.1)
-		var au := _begin()
-		box(au, Vector3(1.34, 0.12, 2.64), Vector3(0, 1.1, 0))
-		box(au, Vector3(0.56, 0.1, 0.56), Vector3(0, 1.78, 0.45))
-		var b := _begin()
-		box(b, Vector3(0.55, 0.5, 1.5), Vector3(0, 1.22, -0.2))
-		box(b, Vector3(0.5, 0.16, 0.75), Vector3(0, 1.22, 0.9))
-		taper(b, Vector2(0.5, 0.55), Vector2(0.36, 0.4), 0.8, Vector3(0, 1.5, 0.45))
-		box(b, Vector3(0.36, 0.34, 0.42), Vector3(0, 2.25, 0.5))
-		box(b, Vector3(0.2, 0.18, 0.46), Vector3(0, 2.25, 0.92))
-		for sx in [-0.11, 0.11]:
-			taper(b, Vector2(0.13, 0.15), Vector2(0.02, 0.02), 0.52, Vector3(sx, 2.58, 0.42))
-		cache[k] = _commit([[s, stone(g, "dunkel", "granit", Color(0.8, 0.8, 0.9))], [au, gold()], [b, mat("schwarz", Color(0.06, 0.06, 0.08), 0.45)]])
-	return _put(g, cache[k], pos, face)
+	return _put(g, Standbilder.anubis(g), pos, face)
 
 static func koloss(g: Node, pos: Vector3, face: float) -> Node3D:
-	# sitzender König, vom Wind abgeschliffen
-	var k := "koloss_%s" % g.get_instance_id()
-	if not cache.has(k):
-		var s := _begin()
-		box(s, Vector3(1.8, 0.4, 2.4), Vector3.ZERO)
-		box(s, Vector3(1.4, 1.3, 1.2), Vector3(0, 0.4, -0.45))
-		box(s, Vector3(1.2, 1.3, 0.5), Vector3(0, 0.4, 0.55))
-		box(s, Vector3(1.2, 0.45, 1.0), Vector3(0, 1.7, 0.3))
-		taper(s, Vector2(1.1, 0.7), Vector2(1.45, 0.75), 1.5, Vector3(0, 1.7, -0.5))
-		box(s, Vector3(0.62, 0.7, 0.62), Vector3(0, 3.2, -0.42))
-		taper(s, Vector2(1.25, 0.5), Vector2(0.75, 0.7), 0.95, Vector3(0, 3.05, -0.6))
-		cache[k] = _commit([[s, stone(g, "hell", "sandstein", Color(1.15, 1.02, 0.84))]])
-	return _put(g, cache[k], pos, face)
+	return _put(g, Standbilder.koloss(g), pos, face)
 
 static func stumpf(g: Node, pos: Vector3, h: float, lying: bool) -> Node3D:
 	var cm := CylinderMesh.new()
@@ -325,71 +290,9 @@ static func requisit(g: Node, art: String, pos: Vector3, rot := 0.0) -> MeshInst
 		cache[k] = _commit(teile)
 	return _put(g, cache[k], pos, rot)
 
-# Palmwedel: Mittelrippe mit Fiederblättern zu beiden Seiten, zur Spitze hin hängend
-static func _frond(haengen := 1.0) -> ArrayMesh:
-	var st := _begin()
-	var n := 11
-	var pts := []
-	for i in n + 1:
-		var t := float(i) / n
-		pts.append(Vector3(0, sin(t * 2.2) * 0.8 - t * t * 1.6 * haengen, t * 2.9))
-	for i in n:
-		var t := (i + 0.5) / n
-		var a: Vector3 = pts[i]
-		var b: Vector3 = pts[i + 1]
-		var l := 0.16 + 0.72 * sin(PI * clampf(t * 0.9 + 0.1, 0.0, 1.0))
-		for sx in [-1.0, 1.0]:
-			var ab := Vector3(sx * l, -l * 0.5 - 0.1, l * 0.28)
-			var spitze := a.lerp(b, 0.5) + ab
-			# Fieder als spitzes Blatt: an der Rippe breit, außen schmal
-			if sx > 0:
-				_quad(st, a, b, spitze + (b - a) * 0.12, spitze - (b - a) * 0.12)
-			else:
-				_quad(st, b, a, spitze - (b - a) * 0.12, spitze + (b - a) * 0.12)
-	return st.commit()
-
+# Palmen seit 4.4 aus pflanzen.gd: gebogener Stamm mit Blattnarben, Krone aus gemalten Wedeln, die sich im Wind wiegen
 static func palme(g: Node, pos: Vector3, rot: float) -> Node3D:
-	var v := randi() % 3
-	if not cache.has("palme%d" % v):
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 77 + v
-		var trunk := _begin()
-		var lean := Vector3(rng.randf_range(-0.07, 0.07), 0, rng.randf_range(-0.07, 0.07))
-		var at := Vector3.ZERO
-		var segs := 10 + v * 2
-		for i in segs:
-			# jeder Ring unten etwas weiter als oben: die Narben alter Wedel
-			var r := 0.24 - 0.008 * i
-			var cm := CylinderMesh.new()
-			cm.top_radius = r - 0.02
-			cm.bottom_radius = r + 0.035
-			cm.height = 0.5
-			cm.radial_segments = 9
-			cm.rings = 1
-			trunk.append_from(cm, 0, Transform3D(Basis(Vector3.UP, i * 0.7), at + Vector3(0, 0.25, 0)))
-			at += Vector3(0, 0.47, 0) + lean * (i + 1) * 0.3
-		var leaves := _begin()
-		var oben := _frond(0.75)
-		var unten := _frond(1.25)
-		for i in 8:
-			var b := Basis(Vector3.UP, TAU * i / 8.0 + rng.randf() * 0.3) * Basis(Vector3.RIGHT, rng.randf_range(-0.75, -0.4))
-			leaves.append_from(oben, 0, Transform3D(b.scaled(Vector3.ONE * rng.randf_range(0.8, 1.0)), at))
-		for i in 8:
-			var b := Basis(Vector3.UP, TAU * (i + 0.5) / 8.0 + rng.randf() * 0.3) * Basis(Vector3.RIGHT, rng.randf_range(-0.2, 0.15))
-			leaves.append_from(unten, 0, Transform3D(b.scaled(Vector3.ONE * rng.randf_range(0.9, 1.15)), at))
-		var lm: StandardMaterial3D = tex_mat("palmblatt", "p04_palmblatt", 1.2, Color(0.62, 0.78, 0.6))
-		lm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		# Datteln unter der Krone
-		var frucht := _begin()
-		for i in 3:
-			var sm := SphereMesh.new()
-			sm.radius = 0.16
-			sm.height = 0.34
-			sm.radial_segments = 6
-			sm.rings = 3
-			frucht.append_from(sm, 0, Transform3D(Basis(), at + Vector3(cos(i * 2.1) * 0.22, -0.3, sin(i * 2.1) * 0.22)))
-		cache["palme%d" % v] = _commit([[trunk, tex_mat("palmrinde", "p03_palmrinde", 1.4)], [leaves, lm], [frucht, mat("dattel", Color(0.5, 0.28, 0.1), 0.7)]])
-	return _put(g, cache["palme%d" % v], pos, rot)
+	return Pflanzen.palme(g, pos, rot)
 
 static func becken(g: Node, pos: Vector3, r: float) -> void:
 	var cm := CylinderMesh.new()

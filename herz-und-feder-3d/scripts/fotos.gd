@@ -140,8 +140,14 @@ func run() -> void:
 		fehler("kein Startbildschirm da (Start ohne --neu?)")
 	await wait(1.0)
 	shot("00_titel")
+	# erst der Vorhang, dann die Wahl der Figur (titelbuehne.gd): zweimal drücken
 	if not G.hud.press_primary():
 		fehler("der Startknopf ließ sich nicht drücken")
+		return ende()
+	await wait(0.8)
+	shot("00_titel_wahl")
+	if not G.hud.press_primary():
+		fehler("der Startknopf der Wahl ließ sich nicht drücken")
 		return ende()
 	G = await auf_tafel(G)
 	if G == null:
@@ -193,6 +199,9 @@ func run() -> void:
 			shot("stunde_%02d_rudel" % h)
 		await hueter_foto(G, h)
 		print("  Stunde %d: %.1f s" % [h, (Time.get_ticks_msec() - t_h) / 1000.0])
+	if nur_a():
+		await oberflaeche_a(g())
+		return ende()
 	# Fähigkeitenbaum und Tasche zuletzt: mit etwas Stufe, gelernten Fähigkeiten und Beute, damit sie nicht leer aussehen
 	G = g()
 	freimachen(G)
@@ -208,7 +217,10 @@ func run() -> void:
 	Spiel.calc()
 	G.hero.apply_stats(true)
 	ruhig(G)
-	await wait(0.3)
+	# nach dem Hüter einer Aktende-Stunde steht noch der Lohn oder die Frage der Pforte im Bild: erst wegräumen
+	for i in 4:
+		freimachen(G)
+		await wait(0.3)
 	G.toggle_tree()
 	await wait(0.8)
 	if G.hud.tree_open:
@@ -244,7 +256,10 @@ func hueter_foto(G: Node, h: int) -> void:
 	G.cam_pos = wo
 	ruhig(G)
 	await wait(0.5)
-	G.boss.hit(1.0e9, G.hero.global_position)   # über 1e8: Schilde und Kartuschen der Hüter (kampf.schaden) lassen es durch
+	# manche Hüter sind eine Weile unverwundbar oder stecken Schaden in Phasen weg (hueter.gd): Schild weg, und ein
+	# Schlag über 1e8, den der Kampfablauf nicht abfängt (der König ohne Namen fiel sonst nicht, und es stand keine Pforte)
+	G.boss.schild_t = 0.0
+	G.boss.hit(1e9, G.hero.global_position)
 	# warten, bis die Pforte steht und der Torblick der Kamera vorbei ist (gate_cine_t läuft ab)
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 25000 and (G.gate == null or G.gate_cine_t > 0.0):
@@ -266,7 +281,11 @@ func hueter_foto(G: Node, h: int) -> void:
 
 # Nur die Oberfläche (Start mit „-- --neu --fotos=ui“): Titel, Tafel der ersten Stunde und jede Fläche einmal
 static func nur_ui() -> bool:
-	return "--fotos=ui" in OS.get_cmdline_user_args()
+	return "--fotos=ui" in OS.get_cmdline_user_args() or nur_a()
+
+# Nur die Motive der Gruppe A (Start mit „-- --neu --fotos=a“): Aufgaben, Aufstieg, Erfahrung, Waage, Feuerschalen
+static func nur_a() -> bool:
+	return "--fotos=a" in OS.get_cmdline_user_args()
 
 # Jede Fläche der Oberfläche einmal im Bild (4.3): Leiste mit Meldungen, Ankündigung, Champion, Hüter, Gespräch,
 # Truhe, Pforte, Niederlage, Menü mit Unterseiten, große Karte, Tasche mit gewähltem Teil, Werkstatt.
@@ -399,6 +418,7 @@ func oberflaeche(G: Node) -> void:
 	shot("ui_werkstatt")
 	H.close_bag()
 	await wait(0.3)
+	await haendler_fotos(G)
 	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand
 	H.pad_aktiv = true
 	G.toggle_menu()
@@ -444,6 +464,65 @@ func oberflaeche(G: Node) -> void:
 	H._close()
 	H.pad_aktiv = false
 	await wait(0.2)
+	await oberflaeche_a(G)
+
+# Gruppe A (4.3.5): Aufgabenliste in Ruhe und beim Aufleuchten, Aufstieg mit Schild und Erfahrungsbalken,
+# Herzwaage beim Ausschlag und mit Erklärung, Feuerschalen mit Lohn und die Kerbe in der Hüter-Leiste
+func oberflaeche_a(G: Node) -> void:
+	if G == null:
+		return
+	freimachen(G)
+	ruhig(G)
+	var H: Hud = G.hud
+	G.einf._verbergen(true)   # die Hinweise am Rand stören hier
+	G.einf.pause_t = 1e9
+	# Aufgabenliste: erst in Ruhe (halb durchsichtig), dann meldet sich eine Zeile
+	H.aufgaben.wach_t = 0.0
+	H.aufgaben.deck = Aufgaben.RUHE
+	await wait(0.6)
+	shot("a_aufgaben_ruhe")
+	var fe: Dictionary = {}
+	for s in G.orte.sites:
+		if s.kind == "feuer" and not s.done:
+			fe = s
+			break
+	if not fe.is_empty():
+		G.orte._light(fe)
+	await wait(0.35)
+	shot("a_aufgaben_meldung")
+	# Erfahrung: halb voll, Zahlen beim Überfahren
+	Spiel.xp = Daten.xp_need(Spiel.lvl) * 0.45
+	H.erfahrung.zahlen_t = 4.0
+	await wait(1.2)
+	shot("a_erfahrung")
+	# Aufstieg: nur ein Schriftzug, danach das Schild über der Leiste
+	if Spiel.xp_gain(Daten.xp_need(Spiel.lvl)):
+		G._level_up()
+	await wait(0.7)
+	shot("a_aufstieg")
+	await wait(3.4)
+	shot("a_aufstieg_danach")
+	# Herzwaage: ein schweres Gewicht, dann die Erklärung
+	Spiel.wiegen(-12.0)
+	await wait(0.45)
+	shot("a_waage_ausschlag")
+	await wait(2.5)
+	H.herzwaage.tipp_t = 5.0
+	await wait(0.3)
+	shot("a_waage_erklaerung")
+	H.herzwaage.tipp_t = 0.0
+	# alle Feuerschalen: der Moment, dann die Kerbe in der Leiste des Hüters
+	for s in G.orte.sites:
+		if s.kind == "feuer" and not s.done:
+			G.orte._light(s)
+	await wait(0.9)
+	shot("a_feuerlohn")
+	await wait(4.5)
+	if G.boss:
+		H.boss_show(G.boss)
+		await wait(0.5)
+		shot("a_hueter_kerbe")
+		H.boss_hide()
 
 # Stimmt die Stunde? Name der Tafel gegen die Stunde, die verlangt war
 func check_stunde(G: Node, h: int) -> void:
@@ -456,3 +535,63 @@ func ende() -> void:
 	print("FOTOS: %d Bilder, %d Fehler, %.0f Sekunden" % [bilder, bad, (Time.get_ticks_msec() - t_start) / 1000.0])
 	print("FOTOS: %d Bilder" % bilder)
 	get_tree().quit(1 if (bad > 0 or bilder == 0) else 0)
+
+# Händler und Sammlung (4.4, Befunde B1 und B3): der Stand in der Welt, das Fenster mit gewähltem Angebot und mit
+# gewähltem Teil der Tasche, die Sammlung der Fundstücke und das Fenster mit Fokusrand fürs Gamepad
+func haendler_fotos(G: Node) -> void:
+	var H: Hud = G.hud
+	var s: Dictionary = {}
+	for x in G.orte.sites:
+		if x.kind == "haendler":
+			s = x
+	if s.is_empty():
+		fehler("kein Händler in der Stunde")
+		return
+	var zu: Vector3 = G.start_pos - s.pos
+	zu.y = 0.0
+	var wo: Vector3 = s.pos + zu.normalized() * 3.2
+	G.hero.global_position = wo
+	G.cam_pos = wo
+	freimachen(G)
+	ruhig(G)
+	await wait(1.2)
+	shot("ui_haendler_stand")
+	Spiel.funde = {"papyrus": 2, "uschebti": 1, "skarabaeus": 1, "anch": 3}
+	Spiel.bag.append(Spiel.new_item(Spiel.fall, 0, {"slot": "stiefel"}))
+	Spiel.calc()
+	Haendler.oeffnen(G)
+	await wait(0.5)
+	var hw: Array = H.overlay.find_children("*", "Haendler", true, false) if H.overlay else []
+	if hw.is_empty():
+		fehler("das Händlerfenster öffnete sich nicht")
+		return
+	hw[0].sel = {"o": "besonders"}
+	hw[0].render()
+	await wait(0.4)
+	shot("ui_haendler")
+	hw[0].sel = {"bag": 0}
+	hw[0].meldung = "Gekauft: Krug Rotbier (−12 Scherben)."
+	hw[0].render()
+	await wait(0.3)
+	var sc: Array = H.overlay.find_children("*", "ScrollContainer", true, false)
+	if not sc.is_empty():
+		sc[0].scroll_vertical = 100000
+	await wait(0.3)
+	shot("ui_haendler_tasche")
+	H.pad_aktiv = true
+	H.fokus_setze(H.overlay, 2)
+	await wait(0.3)
+	shot("ui_pad_haendler")
+	H.pad_aktiv = false
+	H.close_bag()
+	await wait(0.3)
+	G.toggle_bag()
+	await wait(0.5)
+	if H.bag_open:
+		sc = H.overlay.find_children("*", "ScrollContainer", true, false)
+		if not sc.is_empty():
+			sc[0].scroll_vertical = 100000
+		await wait(0.4)
+		shot("ui_sammlung")
+		G.toggle_bag()
+	await wait(0.3)

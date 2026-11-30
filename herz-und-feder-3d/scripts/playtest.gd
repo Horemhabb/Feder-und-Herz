@@ -388,6 +388,11 @@ func run() -> void:
 	var G := g()
 	check("Startbildschirm liegt über dem Spiel, Spiel steht", G.hud.overlay != null and get_tree().paused and not G.started)
 	check("ohne Spielstand: Startbildschirm im Modus „Neue Figur“", G.hud.intro_new and not Spiel.hat_stand)
+	# Titel (titelbuehne.gd): erst der Vorhang, E öffnet die Wahl der Figur, ein zweites E betritt die Nacht
+	check("Titel: zuerst nur der Vorhang über dem bewegten Bild", G.hud.intro_stufe == 0 and G.hud.root.get_node_or_null("Titelbuehne") != null)
+	await key(KEY_E)
+	await wait(0.4)
+	check("Titel: E öffnet die Wahl der Figur", G.hud.intro_stufe == 1 and G.hud.overlay != null and not G.started)
 	await key(KEY_E)
 	await wait(2.0)
 	G = g()
@@ -492,12 +497,13 @@ func run() -> void:
 	await key(KEY_SPACE)
 	await wait(0.35)
 	check("Leertaste: Ausweichschritt (%.1f m), kurz unverwundbar" % p0.distance_to(h.global_position), p0.distance_to(h.global_position) > 1.5 and h.dodge_cd > 0.0)
-	check("Fenster liegen auf Papyrus, die Schrift ist Tinte", G.hud.papier.size() >= 1 and G.hud.f_text != null)
+	# seit 4.3.5 liegt die Aufgabenliste auf einem dunklen Schleier statt auf Papyrus: im Spiel steht dann kein Blatt
+	check("Schriften geladen, Aufgabenliste steht", G.hud.f_text != null and G.hud.aufgaben != null and G.hud.aufgaben.is_visible_in_tree())
 	# Gestaltungssystem (4.3): Zierwerk ist da, Leiste und Kugeln tragen es, Fenster und Knöpfe nutzen es
 	var zier_fehlt: Array = ["tafel_dunkel", "tafel_klein", "knoepfe", "kartusche", "trenner_linie", "fluegelsonne", "faehnchen", "kugel_fassung", "platz", "platz_rahmen",
 		"leiste_platte", "bildrahmen", "bedienteile", "schriftzug", "medaillon", "raute", "sterne", "windrose", "udjat", "lotos", "skarabaeus"].filter(func(n): return Zier.tex(n) == null)
 	check("Zierwerk vollständig (fehlt: %s)" % ", ".join(zier_fehlt), zier_fehlt.is_empty())
-	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(1).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
+	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(2).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
 	var probe := Zier.knopf("Probe", "haupt")
 	check("Knöpfe aus getriebenem Gold mit vier Zuständen", probe.get_theme_stylebox("normal") is StyleBoxTexture and probe.get_theme_stylebox("disabled") is StyleBoxTexture and probe.get_theme_stylebox("hover") != probe.get_theme_stylebox("normal"))
 	probe.free()
@@ -511,7 +517,7 @@ func run() -> void:
 		if Spiel.xp_gain(Daten.xp_need(Spiel.lvl)):
 			G._level_up()
 	await wait(0.3)
-	check("Aufstieg: Ankündigung in der Bildmitte, weitere stehen an (%d)" % G.hud.ann_queue.size(), G.hud.ann_box != null and G.hud.ann_queue.size() >= 3)
+	check("Aufstieg: Schriftzug statt Fenster, weitere stehen an (%d)" % G.hud.schrift_queue.size(), G.hud.schrift_jetzt != null and G.hud.ann_box == null and G.hud.schrift_queue.size() >= 3)
 	check("freie Punkte: goldener Knopf über der Leiste", G.hud.punkt_btn.visible and ("%d Fähigkeitenpunkt" % Spiel.tree_points()) in G.hud.punkt_btn.text and Spiel.tree_points() >= 4)
 	check("auf Stufe 5: Eid neben dem Strahl ist lernbar, zum Blick des Udjat fehlt noch der Weg", G.hud.skill_ui["oath"].lock.text == "LERNEN" and G.hud.skill_ui["udjat"].lock.text == "WEG FEHLT" and Klassen.unlock_lvl("ermittler", "udjat") == 5)
 	Spiel.auto_lernen()
@@ -557,13 +563,15 @@ func run() -> void:
 	opfer.hit(99999.0, h.global_position)
 	await wait(0.6)
 	check("ein besiegter Gegner gibt Erfahrung", Spiel.xp + Spiel.lvl * 100000.0 > xp0)
-	var n_loot: int = G.loot.size()
 	G.drop_item(h.global_position, Spiel.new_item(1, 2, {"slot": "ring"}), h.global_position + Vector3(0.5, 0, 0))
 	G.drop("shard", h.global_position, 5, "", h.global_position + Vector3(0, 0, 0.5))
 	G.drop("mat", h.global_position, 20, "staub", h.global_position + Vector3(-0.5, 0, 0))
 	var sh0 := Spiel.shards
 	await wait(1.0)
-	check("Beute wird beim Darüberstehen aufgehoben (Scherben %d -> %d)" % [sh0, Spiel.shards], Spiel.shards >= sh0 + 5 and G.loot.size() <= n_loot)
+	# gezählt wird, was bei der Figur liegen blieb: Der eben besiegte Gegner lässt je nach Karte selbst etwas fallen,
+	# das weiter weg liegt und die bloße Zahl der Beutestücke verschob (die Prüfung schwankte von Lauf zu Lauf)
+	var liegt: Array = G.loot.filter(func(b): return is_instance_valid(b) and Vector2(b.global_position.x - h.global_position.x, b.global_position.z - h.global_position.z).length() < 1.2)
+	check("Beute wird beim Darüberstehen aufgehoben (Scherben %d -> %d, bei der Figur liegen noch %d: %s)" % [sh0, Spiel.shards, liegt.size(), ", ".join(liegt.map(func(b): return str(b.kind)))], Spiel.shards >= sh0 + 5 and liegt.is_empty())
 	check("ein Ring für den leeren Platz wird direkt angelegt", Spiel.eq.has("ring"))
 	var ring: Dictionary = Spiel.eq.ring
 	Spiel.bag.append(Spiel.new_item(1, 1, {"slot": "ruestung"}))
@@ -619,13 +627,14 @@ func run() -> void:
 	# Truhe: öffnet sich bei Berührung, „Alles nehmen“ (E)
 	var ch: Dictionary = G.chests[0]
 	var bag0 := Spiel.bag.size() + Spiel.eq.size()
+	var sh_truhe := Spiel.shards   # seit 4.4 (B2) haben kleine Truhen oft kein Teil, aber immer Scherben
 	h.global_position = ch.pos + Vector3(1.4, 0, 0)
 	await wait(0.6)
 	check("Truhe öffnet sich bei Berührung und zeigt den Fund", ch.open and G.hud.overlay != null and get_tree().paused)
 	shot("truhe")
 	await key(KEY_E)
 	await wait(0.4)
-	check("„Alles nehmen“ legt den Fund in die Tasche", Spiel.bag.size() + Spiel.eq.size() > bag0 and not get_tree().paused)
+	check("„Alles nehmen“ legt den Fund in die Tasche", (Spiel.bag.size() + Spiel.eq.size() > bag0 or Spiel.shards > sh_truhe) and not get_tree().paused)
 	check("Spielstand liegt vor und enthält die Ausrüstung", FileAccess.file_exists(Spiel.DATEI) and FileAccess.get_file_as_string(Spiel.DATEI).contains(String(ring.name)))
 	# Fassung 2.0: Feuerschale, Schrein, Seelenkrüge, Figur der Stunde, Fundstück, Herzwaage
 	var O: Orte = G.orte
@@ -1077,6 +1086,7 @@ func run() -> void:
 	await pad_knopf(JOY_BUTTON_A)
 	check("Gamepad: Steuerkreuz rechts und A wählen die zweite Klasse (%s)" % G3.hud.intro_cls, G3.hud.intro_cls == Klassen.ORDER[1])
 	check("Gamepad: nach der Klassenwahl bleibt der Fokus auf der Karte", G3.hud.fokus_index(G3.hud.overlay) == 1)
+	await pruef_titel(G3)
 	G3.hud._close()
 	get_tree().paused = false
 	await pad_knopf(JOY_BUTTON_START)
@@ -1166,7 +1176,684 @@ func run() -> void:
 		G3.hero.global_position += Vector3(3, 0, 0)
 		await wait(1.0)
 		check("Bitte: das verlorene Stück wird gefunden und gemeldet", bp.auftrag.stand == "gefunden")
+	await pruef_natur(G3)
+	await pruef_baukunst(G3)
+	await pruef_oberflaeche_a()
+	await pruef_wirtschaft()
+	await pruef_kampfbild(G3)
+	await pruef_gelaende(G3)
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
 	get_tree().quit(1 if bad > 0 else 0)   # Fehlercode für die Prüfung beim Bauen (bauen.yml)
+
+# Natur, Tiere, Requisiten (4.4, Gruppe D der Befunde): Pflanzen statt Kegel, Standbilder statt Quader, Tiere
+# verschwinden glaubwürdig (Spalt, Sand, Heimweg), die Dinge der Bitten haben ihre Gestalt und ihr Zeichen.
+func pruef_natur(G: Node) -> void:
+	# D4: jedes Ding der Bitten hat ein eigenes, flach liegendes Modell und ein eigenes Zeichen im Questbuch
+	var dinge_ok := true
+	for a in Fundstuecke.ARTEN:
+		var m: ArrayMesh = Fundstuecke.netz(a)
+		var bb := m.get_aabb()
+		var flach: bool = bb.size.y < (0.26 if a == "samen" else 0.2)
+		var img := Image.new()
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">%s</svg>' % String(Fundstuecke.ZEICHEN.get("bitte_" + a, "")).replace("§", 'stroke="#5a3a12" stroke-width="2.2" fill="none"')
+		var zeichen_ok := Fundstuecke.ZEICHEN.has("bitte_" + a) and img.load_svg_from_string(svg, 1.0) == OK
+		if m.get_surface_count() == 0 or maxf(bb.size.x, bb.size.z) < 0.2 or not flach or not zeichen_ok:
+			dinge_ok = false
+			print("  Ding %s: %d Flächen, Maße %s, Zeichen %s" % [a, m.get_surface_count(), bb.size, zeichen_ok])
+	check("Bitten: jedes Ding hat Gestalt (liegt flach, gut zu sehen) und ein Zeichen im Questbuch", dinge_ok)
+	var kelle := Fundstuecke.netz("kelle").get_aabb()
+	check("Bitten: die Kelle ist lang mit runder Schale (%.2f × %.2f m)" % [kelle.size.z, kelle.size.x], kelle.size.z > 0.5 and kelle.size.x > 0.25 and kelle.size.x < 0.35)
+	# D2: Standbilder bleiben in ihren alten Maßen (Kollision, Platz an der Pforte), sind aber keine Quader mehr
+	var an := Standbilder.anubis(G).get_aabb()
+	var ko := Standbilder.koloss(G).get_aabb()
+	var ob := Standbilder.obelisk(G).get_aabb()
+	check("Standbilder: Anubis liegt auf seinem Schrein (%.1f m hoch, %.1f m lang, %.1f m breit mit Sandwehen)" % [an.end.y, an.size.z, an.size.x], an.end.y > 2.1 and an.end.y < 3.0 and an.size.z < 3.6 and an.size.x < 2.3)
+	check("Standbilder: Koloss (%.1f m) und Obelisk (%.1f m) in alter Größe" % [ko.end.y, ob.end.y], ko.end.y > 3.0 and ko.end.y < 4.0 and ob.end.y > 6.0 and ob.end.y < 7.0)
+	var dreiecke := 0
+	for i in Standbilder.anubis(G).get_surface_count():
+		dreiecke += Standbilder.anubis(G).surface_get_array_len(i) / 3
+	check("Standbilder: der Schakal ist geformt, nicht geklotzt (%d Dreiecke)" % dreiecke, dreiecke > 1500 and dreiecke < 12000)
+	# D1: Pflanzen mit einem Stoff (ein Zeichenaufruf), Palmen hoch, alle Spielarten bauen sich
+	var pfl_ok := true
+	for art in Pflanzen.SPIELARTEN:
+		for v in Pflanzen.SPIELARTEN[art]:
+			var pm := Pflanzen.netz(art, v)
+			if pm.get_surface_count() != 1 or pm.get_aabb().size.y < 0.6:
+				pfl_ok = false
+				print("  Pflanze %s/%d: %d Flächen, %s" % [art, v, pm.get_surface_count(), pm.get_aabb().size])
+	check("Pflanzen: jede Spielart ist ein Körper mit einem Stoff", pfl_ok)
+	var dp := Pflanzen.netz("dattel", 0).get_aabb()
+	check("Pflanzen: die Dattelpalme ist hoch und breit, kein Kegel (%.1f m hoch, Krone %.1f m)" % [dp.end.y, dp.size.x], dp.end.y > 4.5 and dp.size.x > 3.5)
+	var kegel := 0
+	for mi in G.get_children():
+		if mi is MeshInstance3D and (mi as MeshInstance3D).mesh is CylinderMesh and ((mi as MeshInstance3D).mesh as CylinderMesh).top_radius < 0.05:
+			kegel += 1
+	check("Pflanzen: keine spitzen Kegel mehr in der Stunde (%d)" % kegel, kegel == 0)
+	# D3: Eidechse an einer Mauer: sie flieht hin, schlüpft hinein (Schnitt an der Mauerfläche) und kommt wieder hervor
+	var LB: Leben = G.leben
+	var ei: Tier = null
+	for e in LB.tiere:
+		if e.art == "eidechse" or e.art == "maus":
+			ei = e
+			break
+	var platz := Vector2i(-1, -1)
+	for y in range(2, Karte.GH - 2):
+		for x in range(2, Karte.GW - 3):
+			if not G.karte.wall(x, y) and not G.astar.is_point_solid(Vector2i(x, y)) and not G.astar.is_point_solid(Vector2i(x - 1, y)) and not G.astar.is_point_solid(Vector2i(x - 2, y)) and G.karte.wall(x + 1, y) and G.karte.height(x + 1, y) >= 50:
+				platz = Vector2i(x, y)
+				break
+		if platz.x >= 0:
+			break
+	if ei and platz.x >= 0:
+		var mitte := Vector3(platz.x * Karte.CELL + 1.0, 0, platz.y * Karte.CELL + 1.0)
+		ei.n.global_position = mitte
+		ei.zustand = "sonnt"
+		ei.sichtbar = true
+		await get_tree().physics_frame
+		var held := mitte - Vector3(1.5, 0, 0)
+		var stufen := {}
+		for i in 120:
+			ei.tick(0.05, held)
+			stufen[ei.zustand] = true
+		var hinter: bool = not ei.spalt.is_empty() and (ei.n.global_position - ei.spalt.p).dot(ei.spalt.n) < 0.0
+		check("Tiere: die %s schlüpft in die Mauer, nicht in den Sand (%s)" % [ei.art, ", ".join(stufen.keys())], stufen.has("zoegert") and stufen.has("schluepft") and ei.zustand == "versteckt" and ei.spalt.get("mauer", false) and hinter)
+		check("Tiere: am Spalt bleibt ein dunkler Riss in der Mauer", ei.spalt_bild != null and ei.spalt_bild.visible)
+		stufen.clear()
+		var weit := mitte - Vector3(12, 0, 0)
+		for i in 400:
+			ei.tick(0.05, weit)
+			stufen[ei.zustand] = true
+			if ei.zustand == "ruht":
+				break
+		check("Tiere: sie lugt hervor und kommt wieder heraus (%s)" % ", ".join(stufen.keys()), stufen.has("lugt") and stufen.has("kommt") and ei.zustand == "ruht" and ei.sichtbar)
+	else:
+		check("Tiere: eine Eidechse oder Maus und ein Platz an einer Mauer für die Prüfung", false)
+	# Käfer graben sich ein und kommen wieder
+	var kf: Tier = null
+	for e in LB.tiere:
+		if e.art == "skarabaeus" or e.art == "schwarzkaefer":
+			kf = e
+			break
+	if kf:
+		var kp: Vector3 = kf.n.global_position
+		var stufen := {}
+		for i in 80:
+			kf.tick(0.05, kp + Vector3(0.6, 0, 0))
+			stufen[kf.zustand] = true
+		check("Tiere: der Käfer gräbt sich ein (%s)" % ", ".join(stufen.keys()), stufen.has("graebt") and kf.zustand == "eingegraben" and not kf.sichtbar)
+		for i in 400:
+			kf.tick(0.05, kp + Vector3(20, 0, 0))
+			if kf.zustand in ["haelt", "schiebt"]:
+				break
+		check("Tiere: und wühlt sich wieder heraus (%s)" % kf.zustand, kf.zustand in ["haelt", "schiebt"] and kf.sichtbar and is_zero_approx(kf.mi.position.y))
+	# Tier eines Auftrags: trottet heim, schrumpft nicht
+	var start: Vector3 = G.start_pos
+	var schaf := Tier.neu(G, "schaf", start + Vector3(0.5, 0, 0.5))
+	schaf.fest = true
+	var gr := schaf.n.scale.x
+	var ziel := Vector3.INF
+	for r in [8.0, 6.0, 10.0, 5.0]:
+		for i in 12:
+			var q: Vector3 = start + Vector3(cos(TAU * i / 12.0), 0, sin(TAU * i / 12.0)) * r
+			if not G.astar.is_point_solid(G._sub(q)) and not G.find_path(start, q).is_empty():
+				ziel = q
+				break
+		if ziel != Vector3.INF:
+			break
+	if ziel != Vector3.INF:
+		schaf.heimkehr(ziel)
+		for i in 300:
+			schaf.tick(0.05, start + Vector3(30, 0, 30))
+			if schaf.zustand != "heim":
+				break
+		check("Tiere: das gefundene Schaf trottet zum Hirten und bleibt sichtbar (%.1f m vor dem Ziel)" % schaf.n.global_position.distance_to(ziel), schaf.n.global_position.distance_to(ziel) < 2.6 and is_equal_approx(schaf.n.scale.x, gr) and schaf.sichtbar)
+	schaf.entfernen()
+# Titel und bewegte Bilder (Gruppe H, 4.4): die Bühne bleibt beim Neuzeichnen stehen, das Video läuft auf jeder Stufe
+# außer „Minimal“ (auf dem Titel auch dort), B führt von der Wahl zurück zum Vorhang, ohne Titel ist die Bühne fort.
+func pruef_titel(G3: Node) -> void:
+	var H = G3.hud
+	var b: Titelbuehne = H.root.get_node_or_null("Titelbuehne")
+	check("Titel: die Bühne liegt gleich unter dem Fenster", b != null and b.get_index() == H.overlay.get_index() - 1)
+	var vp: VideoStreamPlayer = b.spieler() if b else null
+	check("Titel: das Titelvideo läuft als Schleife", vp != null and vp.loop and vp.is_playing())
+	await wait(0.3)
+	var pos := vp.stream_position if vp else 0.0
+	H.intro_cls = Klassen.ORDER[2]
+	H._render_intro()
+	await wait(0.3)
+	var b2: Titelbuehne = H.root.get_node_or_null("Titelbuehne")
+	check("Titel: eine andere Klasse wählen lässt das Video weiterlaufen (%.2f s → %.2f s)" % [pos, vp.stream_position if vp else 0.0],
+		b2 == b and vp != null and is_instance_valid(vp) and vp.stream_position > pos)
+	await pad_knopf(JOY_BUTTON_B)
+	await wait(0.2)
+	check("Titel: B führt von der Wahl zurück zum Vorhang", H.intro_stufe == 0 and H.overlay != null and H.overlay.has_meta("titel"))
+	var g0 = G3.guete
+	G3.guete = 3
+	var aus := not Zier.videos_an(G3) and Zier.videos_an(G3, true)
+	G3.guete = 2
+	aus = aus and Zier.videos_an(G3)
+	G3.guete = g0
+	check("Bewegte Bilder: aus nur auf der Stufe „Minimal“, auf dem Titel immer", aus)
+	var vz := Zier.video("res://ui/szenen/sz_auftakt_4.webp", false)
+	var lang := (vz.get_child(0) as VideoStreamPlayer).get_stream_length() if vz else 0.0
+	check("Bewegte Bilder: das Tor des Auftakts trägt die Einstellung (%.1f s)" % lang, lang > 7.5)
+	if vz:
+		vz.free()
+	H._close()
+	await wait(0.1)
+	check("Titel: ohne Titel räumt die Bühne sich ab", H.root.get_node_or_null("Titelbuehne") == null)
+	H.show_intro(true)
+	await wait(0.3)
+# ---------------------------------------------------------------- Baukunst (4.5, Gruppe E)
+# Jedes Haus der ersten Stunde hat eine Tür, und durch jede kommt man: Die Wegsuche (Gegner) findet von draußen hinein,
+# die Figur läuft den Weg wirklich (Körper der Physik), und auch schräg auf die Tür zu (wie mit Maus oder Stick) bleibt
+# sie nicht hängen. Die Säulen im Raum des Hüters stehen als Gang an den Wänden, die Mitte bleibt frei.
+func lauf_zu(G: Node, h: Hero, ziel: Vector3, zeit: float, mit_weg: bool) -> bool:
+	var weg: PackedVector3Array = G.find_path(h.global_position, ziel) if mit_weg else PackedVector3Array()
+	var t := 0.0
+	while t < zeit:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if G.hud.overlay != null:
+			G.hud._close()   # eine Truhe am Weg öffnet ihr Fenster: zu und weiter
+			get_tree().paused = false
+		var p := h.global_position
+		if Vector2(ziel.x - p.x, ziel.z - p.z).length() < 0.8:
+			stick(Vector3.ZERO)
+			return true
+		while weg.size() > 0 and Vector2(weg[0].x - p.x, weg[0].z - p.z).length() < 0.6:
+			weg.remove_at(0)
+		var z: Vector3 = weg[0] if weg.size() > 0 else ziel
+		var d := z - p
+		d.y = 0
+		stick(d.normalized())
+	stick(Vector3.ZERO)
+	return false
+
+# linker Stick in Weltrichtung (main.gd dreht ihn zur Kamera: x nach (1, 0, -1), y nach (1, 0, 1))
+func stick(d: Vector3) -> void:
+	var v := Vector2(d.dot(Vector3(1, 0, -1).normalized()), d.dot(Vector3(1, 0, 1).normalized()))
+	for a in 2:
+		var e := InputEventJoypadMotion.new()
+		e.device = 0
+		e.axis = JOY_AXIS_LEFT_X if a == 0 else JOY_AXIS_LEFT_Y
+		e.axis_value = v.x if a == 0 else v.y
+		Input.parse_input_event(e)
+
+func pruef_baukunst(G: Node) -> void:
+	var k: Karte = G.karte
+	var C := Karte.CELL
+	check("Baukunst: jedes Haus hat eine Tür (%d Häuser, %d Türen)" % [k.bauten.size(), k.tueren.size()], k.bauten.size() >= 4 and k.tueren.size() == k.bauten.size())
+	var arten := {}
+	for b in k.bauten:
+		arten[b.art] = true
+	check("Baukunst: Wohnhaus, Hof, Speicher und Kapelle (%s)" % ", ".join(arten.keys()), arten.has("haus") and arten.has("werk") and arten.has("speicher") and arten.has("kapelle"))
+	var zweck := 0
+	for b in k.bauten:
+		var drin := k.hausrat.filter(func(q): return q.p.x > b.x and q.p.x < b.x + b.w and q.p.y > b.y and q.p.y < b.y + b.h)
+		if b.art == "kapelle" or not drin.is_empty():
+			zweck += 1
+	check("Baukunst: in jedem Haus steht, wozu es da war (%d von %d)" % [zweck, k.bauten.size()], zweck == k.bauten.size())
+	# Gegner aus dem Weg: Die Figur würde sonst stehen bleiben und angreifen
+	var weg_damit := []
+	for f in G.foes:
+		if is_instance_valid(f) and f.state != Foe.St.DEAD:
+			weg_damit.append([f, f.global_position, f.process_mode])
+			f.global_position = Vector3(-200, 0, -200)
+			f.process_mode = Node.PROCESS_MODE_DISABLED
+	var h: Hero = G.hero
+	h.inv = 9999.0
+	if G.hud.overlay != null:
+		G.hud._close()
+	get_tree().paused = false
+	var wege := 0
+	var gelaufen := 0
+	var schraeg := 0
+	var fehl := []
+	for b in k.bauten:
+		var td: Dictionary = k.tueren[b.tuer]
+		var innen: Vector2 = td.innen
+		var aussen := Vector3((td.p.x - innen.x * 2.0) * C, 0, (td.p.y - innen.y * 2.0) * C)
+		var drin := Vector3((td.p.x + innen.x * 1.6) * C, 0, (td.p.y + innen.y * 1.6) * C)
+		var mitte := Vector3((b.x + b.w / 2.0) * C, 0, (b.y + b.h / 2.0) * C)
+		if G.hud.overlay != null:
+			G.hud._close()   # ein Fenster (Fund, Ort) hielte das Spiel an
+		get_tree().paused = false
+		h.hp = h.max_hp
+		var w1: PackedVector3Array = G.find_path(aussen, drin)
+		var w2: PackedVector3Array = G.find_path(aussen, mitte)
+		if not w1.is_empty() and not w2.is_empty():
+			wege += 1
+		else:
+			fehl.append("%s bei %d,%d: kein Weg" % [b.art, b.x, b.y])
+		h.global_position = aussen
+		h.vel = Vector3.ZERO
+		await get_tree().physics_frame
+		if await lauf_zu(G, h, drin, 6.0, true):
+			gelaufen += 1
+		else:
+			fehl.append("%s bei %d,%d: Figur steckt bei %s (Ziel %s, Pause %s, Fenster %s, tot %s, busy %.1f)" % [b.art, b.x, b.y, h.global_position, drin, get_tree().paused, G.hud.overlay != null, h.dead, h.busy])
+		# schräg von der Seite auf die Tür zu, ohne Wegsuche (Maus, Stick, Finger)
+		var quer := Vector3(innen.y, 0, -innen.x) * 2.2
+		h.global_position = aussen + quer
+		h.vel = Vector3.ZERO
+		await get_tree().physics_frame
+		if await lauf_zu(G, h, drin, 5.0, false):
+			schraeg += 1
+		else:
+			fehl.append("%s bei %d,%d: schräg hängen geblieben bei %s" % [b.art, b.x, b.y, h.global_position])
+	for f in fehl:
+		print("    ", f)
+	var n := k.bauten.size()
+	check("Baukunst: die Wegsuche findet in jedes Haus (%d von %d)" % [wege, n], wege == n)
+	check("Baukunst: die Figur läuft durch jede Tür hinein (%d von %d)" % [gelaufen, n], gelaufen == n)
+	check("Baukunst: auch schräg auf die Tür zu bleibt sie nicht hängen (%d von %d)" % [schraeg, n], schraeg == n)
+	for w in weg_damit:
+		if is_instance_valid(w[0]):
+			w[0].global_position = w[1]
+			w[0].process_mode = w[2]
+	h.global_position = G.start_pos
+	# Säulengang der Kapelle: an den Längswänden, nah am Platz des Hüters keine Säule
+	var saeulen := k.obst.filter(func(o): return o.kind == "d" and o.v == 9)
+	var nah := saeulen.filter(func(o): return o.p.distance_to(k.lair) < 3.0)
+	check("Baukunst: Säulengang in der Kapelle (%d Säulen), die Arena ist frei (%d zu nah)" % [saeulen.size(), nah.size()], saeulen.size() >= 4 and nah.is_empty())
+	# Gruft: der Raum des Hüters ohne Pfeiler in der Mitte
+	var kd := Karte.new()
+	kd.gen_dungeon("tomb")
+	var boss: Dictionary = kd.rooms.filter(func(r): return r.kind == "boss")[0]
+	var pfeiler := 0
+	for y in range(boss.y, boss.y + boss.h):
+		for x in range(boss.x, boss.x + boss.w):
+			if kd.wall(x, y):
+				pfeiler += 1
+	var gs := kd.obst.filter(func(o): return o.kind == "d" and o.v == 9 and o.p.distance_to(kd.lair) < 3.0)
+	check("Baukunst: im Raum des Hüters der Gruft keine Pfeiler in der Arena (%d Mauerzellen, %d Säulen zu nah)" % [pfeiler, gs.size()], pfeiler == 0 and gs.is_empty())
+# Gruppe A (4.3.5): Grafik-Automatik, Aufgabenliste, Erfahrungsbalken, Herzwaage, Lohn der Feuerschalen
+func pruef_oberflaeche_a() -> void:
+	var G := g()
+	if get_tree().paused and G.hud.overlay != null:
+		G.hud._close()
+		get_tree().paused = false
+	var H: Hud = G.hud
+	var O: Orte = G.orte
+	# Grafik-Automatik: senkt bei Ruckeln, stellt nach langer Ruhe wieder hoch, wartet nach einem Fehlschlag länger
+	var q := Guete.new()
+	q.basis = 0
+	q.setze(0)
+	for i in 60:
+		q.schritt(20.0, 0.1)
+	var gesenkt := q.stufe
+	for i in 100:
+		q.schritt(60.0, 0.1)
+	var noch := q.stufe
+	for i in 300:
+		q.schritt(60.0, 0.1)
+	var zurueck := q.stufe
+	for i in 60:
+		q.schritt(20.0, 0.1)
+	check("Grafik-Automatik: senkt bei Ruckeln (%d), wartet (%d), stellt wieder hoch (%d), danach längere Ruhe (%.0f s)" % [gesenkt, noch, zurueck, q.ruhe],
+		gesenkt == 1 and noch == 1 and zurueck == 0 and q.stufe == 1 and q.ruhe > Guete.RUHE_START)
+	var von_hand: bool = Protokoll.guete_von_hand
+	G.guete_von_hand(-1)
+	G.guete_setzen(2, "Prüfung", true)
+	var t_selbst: String = G.guete_text()
+	G.guete_von_hand(1)
+	var t_hand: String = G.guete_text()
+	check("Grafik: im Menü steht, ob von selbst oder von Hand (%s / %s); Prüfläufe speichern nichts" % [t_selbst, t_hand],
+		"von selbst" in t_selbst and "von Hand" in t_hand and G.low_gfx and Guete.hand_laden() == -1)
+	G.guete_von_hand(0)
+	Protokoll.guete_von_hand = von_hand
+	G.auto_low_done = true
+	# Aufgabenliste: tritt zurück und meldet sich, wenn sich etwas ändert
+	H.aufgaben.wach_t = 0.0
+	await wait(0.8)
+	var ruhe_a: float = H.aufgaben.modulate.a
+	var kq: Dictionary = O.quest("krug")
+	if kq.is_empty():
+		kq = O.quest("hueter")
+	var kurz0: String = kq.get("kurz", "")
+	kq["kurz"] = "9/9"
+	H.aufgaben.aktualisieren(O.quests)
+	await wait(0.15)
+	var z: Dictionary = H.aufgaben.zeilen[kq.id]
+	check("Aufgaben: in Ruhe halb durchsichtig (%.2f), bei einer Änderung deckend mit leuchtender Zeile und Satz" % ruhe_a,
+		ruhe_a < 0.75 and H.aufgaben.wach_t > 0.0 and z.glanz.color.a > 0.2 and z.satz.visible and H.aufgaben.modulate.a > ruhe_a)
+	kq["kurz"] = kurz0
+	var fq: Dictionary = O.quest("feuer")
+	if not fq.is_empty() and not fq.done:
+		check("Aufgaben: der Lohn der Feuerschalen steht vorher da (%s)" % fq.get("lohn", ""), "Lohn" in str(fq.get("lohn", "")) and "Schaden" in str(fq.get("lohn", "")))
+	# Erfahrungsbalken: Gewinn blitzt, Zahlen beim Überfahren
+	Spiel.xp = 0.0
+	H.erfahrung.pruefen(0)
+	Spiel.xp = Daten.xp_need(Spiel.lvl) * 0.3
+	H.erfahrung.pruefen(0)
+	check("Erfahrungsbalken: ein Gewinn blitzt auf und die Füllung läuft nach", H.erfahrung.blitz > 0.5 and absf(H.erfahrung.ziel - 0.3) < 0.02)
+	# Herzwaage: Wort, Ausschlag mit Satz, Erklärung
+	var hz := Spiel.herz
+	Spiel.herz = 0.0
+	await wait(0.1)
+	Spiel.wiegen(-10.0)
+	await wait(0.35)
+	check("Herzwaage: Ausschlag mit Satz („%s“) und Wort (%s)" % [H.herzwaage.l_satz.text, Herzwaage.wort(Spiel.herz)],
+		H.herzwaage.leuchten > 0.3 and "Isfet" in H.herzwaage.l_satz.text and H.herzwaage.l_satz.modulate.a > 0.3 and absf(H.herzwaage.schwung) + absf(H.herzwaage.winkel) > 0.05)
+	H.herzwaage.tipp_t = 3.0
+	await wait(0.1)
+	check("Herzwaage: antippen zeigt die Erklärung mit der jetzigen Wirkung", H.herzwaage.tafel != null and H.herzwaage.erklaert and G.einf._def("waage").erfuellt)
+	H.herzwaage.tipp_t = 0.0
+	Spiel.herz = 0.0
+	Spiel.calc()
+	# Lohn der Feuerschalen: alle brennen, der Hüter verliert ein Stück, Glut des Re
+	var feuer: Array = O.sites.filter(func(s): return s.kind == "feuer" and not s.done)
+	if feuer.is_empty() or G.boss == null:
+		check("Feuerschalen: diese Stunde hat offene Schalen und einen Hüter", false)
+	else:
+		var weak0: int = O.boss_weak
+		for s in feuer:
+			O._light(s)
+		await wait(0.3)
+		Spiel.segen.erase("re")
+		Spiel.calc()
+		var d0: float = Spiel.S.dmg
+		Spiel.segen["re"] = true
+		Spiel.calc()
+		var d1: float = Spiel.S.dmg
+		G.hero.apply_stats()
+		var abzug: float = O.hueter_abzug()
+		check("Feuerschalen: alle brennen, Hüter −%d %%, Glut des Re (Schaden ×%.2f), Schriftzug, Lohn erledigt" % [int(abzug * 100.0), d1 / d0],
+			O.quest("feuer").done and O.boss_weak == weak0 + 1 and abzug > 0.0 and G.boss.hp <= G.boss.max_hp * (1.0 - abzug) + 0.01
+			and absf(d1 / d0 - 1.0 - Feuerlohn.SCHADEN) < 0.01 and (H.schrift_jetzt != null) and str(O.quest("feuer").get("lohn", "x")) == ""
+			and "Glut des Re" in H.l_buff.text)
+		H.boss_show(G.boss)
+		await wait(0.2)
+		check("Hüter-Leiste zeigt das genommene Stück", H.boss_box.visible and O.hueter_abzug() > 0.0)
+		H.boss_hide()
+	Spiel.herz = hz
+	Spiel.calc()
+# Wirtschaft und Beute (4.4, Befunde B1 bis B3): Beutemenge der Stunde, Händler mit Kaufen, Verkaufen, Rückkauf,
+# zu wenig Scherben, voller Tasche, festem Sortiment, Erweiterung der Tasche; Fundstücke kommen in die Sammlung.
+func pruef_wirtschaft() -> void:
+	var G := g()
+	var e := Beuteplan.schaetzen(G)
+	check("Beute: höchstens %.1f Teile in dieser Stunde, kaum Graues (%.1f Teile, grau %.1f, %.0f Scherben)" % [Beuteplan.ZIEL, e.teile, e.rar[0], e.scherben],
+		e.teile <= Beuteplan.ZIEL and e.rar[0] < 1.0 and e.scherben > 200.0)
+	var hs: Array = G.orte.sites.filter(func(s): return s.kind == "haendler")
+	check("Händler steht in der Stunde nahe am Eingang (%s)" % (Haendler.fuer(Spiel.fall).name), hs.size() == 1 and hs[0].pos.distance_to(G.start_pos) < 40.0)
+	if hs.is_empty():
+		return
+	G.hud._close()
+	get_tree().paused = false
+	G.hero.global_position = frei_neben(G, hs[0].pos, 2.6)
+	await wait(0.3)
+	check("am Stand ist der Händler nah genug zum Handeln", not Haendler.nah(G).is_empty())
+	var bag0: Array = Spiel.bag.duplicate(true)
+	var sh_vor := Spiel.shards
+	var drin: bool = G.karte.indoor
+	Haendler.oeffnen(G)
+	await wait(0.3)
+	var hw: Array = G.hud.overlay.find_children("*", "Haendler", true, false) if G.hud.overlay else []
+	check("Händlerfenster öffnet sich, das Spiel steht", hw.size() == 1 and get_tree().paused and G.hud.bag_open)
+	var a1: Array = Haendler.angebot(Spiel.fall, drin).map(func(o): return "%s:%s" % [o.id, Daten.item_name(o.it) if o.has("it") else ""])
+	await key(KEY_ESCAPE)
+	await wait(0.3)
+	check("Esc schließt das Händlerfenster", not G.hud.bag_open and not get_tree().paused)
+	var a2: Array = Haendler.angebot(Spiel.fall, drin).map(func(o): return "%s:%s" % [o.id, Daten.item_name(o.it) if o.has("it") else ""])
+	check("Sortiment bleibt nach dem Schließen gleich (%d Angebote, besonderes Stück dabei)" % a1.size(), a1 == a2 and a1.any(func(x): return x.begins_with("besonders:")))
+	# kaufen
+	Spiel.shards = 1000
+	var o: Dictionary = Haendler.angebot(Spiel.fall, drin).filter(func(x): return x.art == "teil")[0]
+	var nb := Spiel.bag.size()
+	var r := Haendler.kaufen(G, o)
+	check("Kaufen zieht Scherben ab und legt das Teil in die Tasche (%s, %d)" % [r, int(o.preis)], r == "ok" and Spiel.shards == 1000 - int(o.preis) and Spiel.bag.size() == nb + 1 and Spiel.bag[-1].name == o.it.name)
+	check("Gekauftes ist aus dem Sortiment verschwunden, auch nach dem Laden", not Haendler.angebot(Spiel.fall, drin).any(func(x): return x.id == o.id) and FileAccess.get_file_as_string(Spiel.DATEI).contains("\"handel\""))
+	Spiel.shards = 3
+	var o2: Dictionary = Haendler.angebot(Spiel.fall, drin).filter(func(x): return x.art == "teil")[0]
+	check("zu wenig Scherben: kein Kauf", Haendler.kaufen(G, o2) == "scherben" and Spiel.shards == 3)
+	Spiel.shards = 5000
+	while Spiel.bag.size() < Spiel.platz():
+		Spiel.bag.append(Spiel.new_item(1, 0, {"slot": "ring"}))
+	check("volle Tasche: kein Kauf, keine Scherben weg", Haendler.kaufen(G, o2) == "voll" and Spiel.shards == 5000)
+	# verkaufen und zurückkaufen
+	var sh0 := Spiel.shards
+	var n0 := Spiel.bag.size()
+	var it0: Dictionary = Spiel.bag[0]
+	var w := Haendler.verkaufen(0)
+	check("Verkaufen gibt Scherben (+%d) und nimmt das Teil aus der Tasche" % w, w > 0 and Spiel.shards == sh0 + w and Spiel.bag.size() == n0 - 1 and Spiel.rueck.it == it0)
+	check("Rückkauf zum selben Preis", Haendler.rueckkauf() and Spiel.shards == sh0 and Spiel.bag.size() == n0 and Spiel.rueck.is_empty())
+	var grau := Spiel.bag.filter(func(x): return int(x.rar) == 0).size()
+	var rg := Haendler.gewoehnliches_verkaufen()
+	check("Alles Gewöhnliche auf einmal verkauft (%d Teile, +%d)" % [rg[0], rg[1]], rg[0] == grau and grau > 0 and not Spiel.bag.any(func(x): return int(x.rar) == 0))
+	var p0 := Spiel.platz()
+	var ot: Array = Haendler.angebot(Spiel.fall, drin).filter(func(x): return x.id == "tasche")
+	check("größere Tasche: vier Plätze mehr, gespeichert", not ot.is_empty() and Haendler.kaufen(G, ot[0]) == "ok" and Spiel.platz() == p0 + 4 and Spiel.taschen == 1)
+	# Fenster: Knöpfe zum Kaufen und Verkaufen sind da
+	Haendler.oeffnen(G)
+	await wait(0.2)
+	hw = G.hud.overlay.find_children("*", "Haendler", true, false) if G.hud.overlay else []
+	if not hw.is_empty():
+		hw[0].sel = {"bag": 0}
+		hw[0].render()
+		await wait(0.1)
+		var knoepfe: Array = hw[0].find_children("*", "Button", true, false).map(func(b): return b.text)
+		check("Fenster: Kaufen, Verkaufen und Zurückkaufen stehen als Knöpfe da", knoepfe.any(func(t): return t.begins_with("Kaufen")) and knoepfe.any(func(t): return t.begins_with("Verkaufen")) and knoepfe.any(func(t): return "Gewöhnliche" in t))
+	G.hud.close_bag()
+	# Fundstück in die Sammlung
+	Spiel.funde = {}
+	Spiel.calc()
+	var xp0: float = Spiel.S.xp_mul
+	var LB: Leben = G.leben
+	LB.stumm = false
+	LB._fund({"art": "papyrus", "name": "Papyrusrolle", "text": "Eine versiegelte Rolle."}, G.hero.global_position + Vector3(2.0, 0, 0))
+	G.hero.global_position += Vector3(2.0, 0, 0)
+	await wait(1.0)
+	check("Fundstück: die Papyrusrolle liegt in der Sammlung und gibt ihre Gabe (+%d %% Erfahrung)" % int(round((Spiel.S.xp_mul - xp0) * 100.0)), Sammlung.zahl("papyrus") == 1 and Spiel.S.xp_mul > xp0 and FileAccess.get_file_as_string(Spiel.DATEI).contains("papyrus"))
+	Spiel.funde["papyrus"] = 2
+	var shf := Spiel.shards
+	check("doppeltes Fundstück: Händler kaufen es, eines bleibt", Sammlung.verkaufen("papyrus") > 0 and Spiel.shards > shf and Sammlung.zahl("papyrus") == 1)
+	get_tree().paused = true
+	G.hud.show_bag()
+	await wait(0.2)
+	var texte: Array = G.hud.overlay.find_children("*", "Label", true, false).map(func(l): return l.text)
+	check("Tasche zeigt die Sammlung der Fundstücke mit Text", texte.any(func(t): return t.begins_with("FUNDSTÜCKE (1 VON")) and texte.any(func(t): return "Papyrusrolle" in t))
+	G.hud.close_bag()
+	Spiel.bag = bag0
+	Spiel.shards = sh_vor
+	Spiel.taschen = 0
+	Spiel.calc()
+	await wait(0.2)
+# Kampfbild (4.4, Befunde C1 bis C6, wirkung.gd und beute.gd): Strahl, Pfeile, Seelenlicht, Krüge unter Beschuss, Beute
+func pruef_kampfbild(G: Node) -> void:
+	var h: Hero = G.hero
+	h.inv = 9999.0
+	var weg := Vector3(1, 0, 0)
+	for k in 16:
+		var r := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
+		if G.walkable(h.global_position, h.global_position + r * 10.0):
+			weg = r
+			break
+	h.face = atan2(weg.x, weg.z)
+	# Strahl des Re: ein Strahl, der gehalten derselbe bleibt und danach vergeht
+	var n0: int = Wirkung.gezaehlt.strahl
+	G.hero_beam(h, 0.0)
+	var s1 = h.get_meta("strahl") if h.has_meta("strahl") else null
+	await wait(0.15)
+	G.hero_beam(h, 0.0)
+	var s2 = h.get_meta("strahl") if h.has_meta("strahl") else null
+	check("Strahl des Re: ein lebender Strahl, gehalten bleibt er derselbe", Wirkung.gezaehlt.strahl == n0 + 2 and s1 != null and s1 == s2 and is_instance_valid(s1))
+	await wait(1.0)
+	check("Strahl des Re: nach dem Nachglühen ist er fort", not is_instance_valid(s1) and not h.has_meta("strahl"))
+	# Pfeile: Schaft, Spitze, Federn; ein Pfeil ins Leere bleibt im Boden stecken und vergeht
+	var schuesse: int = G.shots.size()
+	G.spawn_shot(h, weg, {"speed": 28.0, "r": 0.16, "life": 0.3, "mult": 0.0, "pierce": 0, "kind": "arrow"})
+	var pf: Node3D = G.shots[-1].n if G.shots.size() > schuesse else null
+	var mi: MeshInstance3D = pf.get_node_or_null("Pfeil") if pf else null
+	check("Pfeil: ein echter Pfeil (Schaft, Spitze, Federn) statt eines Leuchtbalkens", mi != null and mi.mesh.get_surface_count() == 3)
+	var st0: int = Wirkung.gezaehlt.steckt
+	await wait(0.7)
+	check("Pfeil: am Ende des Fluges steckt er im Boden (%d)" % Wirkung.steckende, Wirkung.gezaehlt.steckt > st0 and Wirkung.steckende > 0)
+	# Seelenlicht: wer fällt, gibt ein Licht frei, das zur Laterne fliegt und dort vergeht
+	var se0: int = Wirkung.gezaehlt.seele
+	var opfer: Foe = G._spawn("lance", h.global_position + weg * 3.0, 95, "", G.hdef)
+	await wait(0.2)
+	opfer.hit(1e9, h.global_position)
+	await wait(0.3)
+	check("Seelenlicht: der Gefallene gibt ein Licht frei (%d unterwegs)" % Wirkung.lichter, Wirkung.gezaehlt.seele == se0 + 1 and Wirkung.lichter >= 1)
+	for i in 30:   # unter Last dauert der Flug zur Laterne länger als im Leerlauf: warten, bis beide fort sind
+		if Wirkung.lichter == 0 and Wirkung.steckende == 0:
+			break
+		await wait(0.4)
+	check("Seelenlicht: es ist bei der Laterne angekommen und fort; der gesteckte Pfeil auch", Wirkung.lichter == 0 and Wirkung.steckende == 0)
+	G.foes.erase(opfer)
+	opfer.queue_free()
+	# Krüge zerspringen auch unter Pfeilen
+	if not G.breakables.is_empty():
+		var br: Dictionary = G.breakables[0]
+		var wo := Vector3.INF
+		for k in 16:
+			var r := Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0))
+			if G.walkable(br.pos + r * 1.3, br.pos + r * 5.0):
+				wo = br.pos + r * 5.0
+				break
+		if wo != Vector3.INF:
+			h.global_position = wo
+			var nb: int = G.breakables.size()
+			G.spawn_shot(h, (br.pos - wo).normalized(), {"speed": 28.0, "r": 0.16, "life": 0.6, "mult": 0.0, "pierce": 0, "kind": "arrow"})
+			await wait(0.5)
+			check("Krug: ein Pfeil zerschlägt ihn (%d → %d)" % [nb, G.breakables.size()], G.breakables.size() < nb)
+	# Beute: springt im Bogen heraus, landet, liegt klein; Isisblut ist eine Phiole; Schilder überdecken sich nicht
+	var wo2: Vector3 = h.global_position + weg * 4.0
+	for b in G.loot:
+		if is_instance_valid(b):
+			b.queue_free()
+	G.loot.clear()
+	var pick: float = Spiel.S.pick
+	Spiel.S.pick = 0.0
+	for rar in [1, 2, 3]:
+		G.drop_item(wo2 + weg, Spiel.new_item(Spiel.fall, rar), wo2)
+	var blut: Beute = G.drop("blood", wo2 + weg, 1, "", wo2 + Vector3(0.6, 0, 0))
+	await wait(0.2)
+	var it: Beute = G.loot[0]
+	var im_flug: bool = not it.gelandet and it.spr.scale.x > 1.2
+	await wait(1.2)
+	check("Beute: springt groß im Bogen heraus und liegt dann klein am Boden", im_flug and it.gelandet and absf(it.spr.scale.x - 1.0) < 0.05 and it.schild.visible)
+	check("Isisblut: eine Phiole mit Trank statt einer grellen Kugel", blut.gelandet and not (blut.spr is Sprite3D) and blut.spr.find_children("*", "MeshInstance3D", true, false).size() >= 1)
+	# die Teile landen ein Stück gestreut; für die Prüfung liegen alle drei genau an einer Stelle
+	for b in G.loot:
+		if b.schild:
+			b.global_position = wo2
+	await wait(0.1)
+	Beute.schilder_ordnen(get_tree())
+	var ziele := []
+	for b in G.loot:
+		if b.schild:
+			ziele.append(snappedf(b.schild_ziel, 1.0))
+	ziele.sort()
+	var getrennt: bool = ziele.size() == 3 and ziele[0] != ziele[1] and ziele[1] != ziele[2]
+	check("Beute: drei Schilder an einer Stelle rücken auseinander (%s)" % str(ziele), getrennt)
+	Spiel.S.pick = pick
+# Gelände (4.4, gelaende.gd): Hügel im Freiland, eben an allem Gebauten, und wer steht oder geht, steht auf dem Boden
+func pruef_gelaende(G: Node) -> void:
+	if G == null or G.karte.indoor:
+		return
+	var k: Karte = G.karte
+	var C := Karte.CELL
+	check("Gelände: im Freiland an", Gelaende.an)
+	# Hügel: deutlich mehr als ein Meter Unterschied, und ein guter Teil der freien Fläche liegt nicht auf null
+	var lo := 1e9
+	var hi := -1e9
+	var hoch := 0
+	var alle := 0
+	var steil := 0.0
+	for z in range(0, int(Karte.GH * C), 2):
+		for x in range(0, int(Karte.GW * C), 2):
+			var y := Gelaende.hoehe(x, z)
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+			var cx := int(x / C)
+			var cz := int(z / C)
+			if not k.wall(cx, cz) and k.flr[Karte.gi(cx, cz)] == 0:   # nur freier Sand: Bauten und Wege sind eben
+				alle += 1
+				if absf(y) > 0.3:
+					hoch += 1
+			steil = maxf(steil, absf(Gelaende.hoehe(x + 1, z) - y))
+			steil = maxf(steil, absf(Gelaende.hoehe(x, z + 1) - y))
+	check("Gelände: Hügel und Senken (%.1f bis %.1f m, %d %% nicht eben)" % [lo, hi, 100 * hoch / maxi(alle, 1)], hi - lo > 1.5 and hoch * 4 > alle)
+	# Leehänge echter Dünen stehen bei gut 30 Grad (0,6 m je Meter); bis 0,85 bleibt es ein Hang, keine Kante
+	check("Gelände: keine Klippen (steilster Meter %.2f m)" % steil, steil < 0.85)
+	# eben, wo gebaut ist: Eingang, Arena des Hüters, Orte, Truhen, Becken, Mauern und Pflaster
+	var schief := []
+	var stellen := [["Eingang", k.start], ["Arena", k.lair]]
+	for st in k.sites:
+		stellen.append([st.kind, st.p])
+	for c in k.chests:
+		stellen.append(["Truhe", c.p])
+	for p in k.pools:
+		stellen.append(["Becken", p.p])
+	for st in stellen:
+		var w: Vector2 = st[1] * C
+		if absf(Gelaende.hoehe(w.x, w.y)) > 0.05:
+			schief.append("%s %.2f" % [st[0], Gelaende.hoehe(w.x, w.y)])
+	for y in Karte.GH:
+		for x in Karte.GW:
+			if (k.wall(x, y) and k.height(x, y) >= 50) or k.flr[Karte.gi(x, y)] >= 2:
+				var h := Gelaende.hoehe((x + 0.5) * C, (y + 0.5) * C)
+				if h > 0.32 or h < -0.02:
+					schief.append("Zelle %d,%d %.2f" % [x, y, h])
+	check("Gelände: eben an Eingang, Arena, Orten, Truhen, Becken, Mauern und Pflaster%s" % ("" if schief.is_empty() else " (" + ", ".join(schief.slice(0, 4)) + ")"), schief.is_empty())
+	# Netz in Stücken, das der Höhe folgt
+	var stuecke := 0
+	for n in G.get_children():
+		if n is MeshInstance3D and n.has_meta("gelaende_fest"):
+			stuecke += 1
+	check("Gelände: Bodennetz in Stücken (%d)" % stuecke, stuecke >= 12)
+	# die Figur steht an vielen Stellen auf dem Boden, nicht darunter und nicht darüber
+	var h: Hero = G.hero
+	var fehl := 0
+	var huegel := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 24:
+		var p := Vector3(rng.randf_range(6, Karte.GW * C - 6), 0, rng.randf_range(6, Karte.GH * C - 6))
+		if G.astar.is_point_solid(G._sub(p)):
+			continue
+		h.global_position = p
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var q := h.global_position
+		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.03:
+			fehl += 1
+		if Gelaende.hoehe(q.x, q.z) > 0.5:
+			huegel += 1
+	check("Gelände: die Figur steht auf dem Boden (%d Abweichungen, %d Stellen auf Hügeln)" % [fehl, huegel], fehl == 0 and huegel >= 2)
+	# Gegner: wer läuft, folgt dem Boden; wer schläft, wurde beim Aufbau daraufgestellt
+	fehl = 0
+	var n_f := 0
+	for f in G.live_foes():
+		if f.kind == "boss" or f.get("proc") != null:
+			continue
+		n_f += 1
+		var q: Vector3 = f.global_position
+		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.05:
+			fehl += 1
+	check("Gelände: Gegner stehen auf dem Boden (%d von %d weichen ab)" % [fehl, n_f], n_f > 5 and fehl == 0)
+	# Leute, Truhen, Beute
+	fehl = 0
+	for p in G.leben.leute:
+		var q: Vector3 = p.n.global_position
+		if absf(q.y - Gelaende.hoehe(q.x, q.z)) > 0.4:
+			fehl += 1
+	for c in G.chests:
+		var q: Vector3 = c.n.global_position
+		if q.y > Gelaende.hoehe(q.x, q.z) + 0.05:
+			fehl += 1
+	check("Gelände: Leute und Truhen schweben nicht (%d)" % fehl, fehl == 0)
+	var hp := h.global_position
+	var b: Beute = G.drop("shard", hp, 1, "", hp + Vector3(0.7, 0, 0.4))
+	await wait(0.1)
+	check("Gelände: Beute liegt auf dem Boden", is_instance_valid(b) and absf(b.global_position.y - Gelaende.hoehe(b.global_position.x, b.global_position.z)) < 0.02)
+	# Mauszeiger: der Strahl aus der Kamera trifft das Gelände, nicht die Ebene darunter
+	var cam: Camera3D = G.cam
+	var mitte := get_viewport().get_visible_rect().size * 0.5
+	var ziel := Gelaende.strahl(cam.project_ray_origin(mitte), cam.project_ray_normal(mitte))
+	check("Gelände: Mauszeiger trifft den Boden (%.2f m daneben)" % absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)), absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)) < 0.05)

@@ -107,6 +107,7 @@ func _ready() -> void:
 	leben.game = self
 	add_child(leben)
 	leben.bauen()
+	Gelaende.auf_boden(self)   # Freiland: alles Platzierte auf die Höhe des Geländes (gelaende.gd)
 	bau_pruefung()
 	for l in find_children("*", "OmniLight3D", true, false):
 		lichter.append(l)
@@ -152,15 +153,24 @@ func _ready() -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			toggle_karte())
 	hud.root.add_child(karte_ui)
-	# Grafikstufe: was in einer früheren Stunde gemessen oder gewählt wurde, gilt weiter; Handys beginnen auf „Niedrig“
+	# Grafikstufe: von Hand Gewähltes gilt (gespeichert, guete.gd); von selbst Gesenktes nur bis zum Ende der Sitzung
+	var hand := Guete.hand_laden()
+	if hand >= 0:
+		Protokoll.guete_von_hand = true
 	auto_low_done = Protokoll.guete_von_hand
-	if Protokoll.software:
+	guete_basis = 3 if Protokoll.software else (1 if touch else 0)
+	if hand >= 0:
+		guete_setzen(hand, "von Hand gewählt (gespeichert)")
+	elif Protokoll.software:
 		# der Browser rechnet ohne Grafikkarte: gleich die sparsamste Stufe, und sagen, woran es liegt
 		guete_setzen(3, "Software-Grafik (%s)" % Protokoll.grafik)
 		if not Protokoll.gesagt:
 			Protokoll.gesagt = true
 			get_tree().create_timer(2.0).timeout.connect(func():
 				hud.announce(null, "HINWEIS", "Dein Browser zeichnet ohne Grafikkarte", "Das Spiel kann so nur ruckeln. Abhilfe: in den Einstellungen des Browsers die Hardwarebeschleunigung einschalten (Chrome: Einstellungen › System › „Grafikbeschleunigung verwenden, falls verfügbar“) und den Browser neu starten.", 14.0))
+	elif Protokoll.guete > 0 and not Protokoll.guete_von_hand:
+		guete_selbst = true
+		guete_setzen(maxi(Protokoll.guete, guete_basis), "in dieser Sitzung von selbst gesenkt")
 	elif Protokoll.guete > 0:
 		guete_setzen(Protokoll.guete, "aus der vorigen Stunde übernommen")
 	elif touch:
@@ -203,14 +213,20 @@ func _ready() -> void:
 			var ms: Node = load("res://scripts/messung.gd").new()
 			ms.name = "Mess"
 			get_tree().root.add_child.call_deferred(ms)
+		if "--beutemessung" in OS.get_cmdline_user_args():
+			Beuteplan.messen.call_deferred(self)   # Beutemengen der Stunden 1 bis 4 (beuteplan.gd)
 		if "--bosstest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Bosstest"):
 			var bt: Node = load("res://scripts/bosstest.gd").new()
 			bt.name = "Bosstest"
 			get_tree().root.add_child.call_deferred(bt)
 		if Fotos.laeuft() and not get_tree().root.has_node("Fotos"):
-			var ft: Node = load("res://scripts/fotos.gd").new()
+			var ft: Node = load("res://scripts/gelaende_blick.gd" if "--gelaende" in OS.get_cmdline_user_args() else "res://scripts/fotos.gd").new()
 			ft.name = "Fotos"
 			get_tree().root.add_child.call_deferred(ft)
+		if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--baufotos")) and not get_tree().root.has_node("Baufotos"):
+			var bf: Node = load("res://scripts/baufotos.gd").new()   # Nahaufnahmen von Mauern, Häusern, Säulen (4.5)
+			bf.name = "Baufotos"
+			get_tree().root.add_child.call_deferred(bf)
 		if "--playtest" in OS.get_cmdline_user_args() and not get_tree().root.has_node("Playtest"):
 			var pt: Node = load("res://scripts/playtest.gd").new()
 			pt.name = "Playtest"
@@ -219,6 +235,14 @@ func _ready() -> void:
 			var sf: Node = load("res://scripts/szenenfotos.gd").new()   # Bilder jeder Zwischensequenz (4.3)
 			sf.name = "Szenenfotos"
 			get_tree().root.add_child.call_deferred(sf)
+		if "--naturfotos" in " ".join(OS.get_cmdline_user_args()) and not get_tree().root.has_node("Naturfotos"):
+			var nf: Node = load("res://scripts/naturfotos.gd").new()   # Nahaufnahmen von Natur und Requisiten (4.4)
+			nf.name = "Naturfotos"
+			get_tree().root.add_child.call_deferred(nf)
+		if " ".join(OS.get_cmdline_user_args()).contains("--wirkfotos=") and not get_tree().root.has_node("Wirkfotos"):
+			var wf: Node = load("res://scripts/wirkfotos.gd").new()   # Nahaufnahmen der Kampfwirkungen (4.4)
+			wf.name = "Wirkfotos"
+			get_tree().root.add_child.call_deferred(wf)
 
 # Erzählerstimme (3.0): Es gibt vier Aufnahmen, und sie klangen in jeder Stunde gleich. Jede spielt jetzt nur noch
 # ein einziges Mal je Figur; danach erzählt allein der Text, der in jeder Stunde ein anderer ist.
@@ -752,6 +776,7 @@ func _spawn(kind: String, pos: Vector3, pack: int, elite := "", hd := {}) -> Foe
 						gefunden = true
 	var f := Foe.new()
 	f.game = self
+	pos.y = Gelaende.hoehe(pos.x, pos.z)
 	f.init(kind, pos, pack, elite, hd)
 	f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	add_child(f)
@@ -919,31 +944,18 @@ func hero_beam(h: Hero, mult := 1.25) -> void:
 	var res := get_world_3d().direct_space_state.intersect_ray(q)
 	if not res.is_empty():
 		length = (res.position - from).length()
-	var n := 0
+	var getroffen: Array = []
 	for f in live_foes():
 		var rel: Vector3 = f.global_position - h.global_position
 		rel.y = 0
 		var along := rel.dot(dir)
 		if along > 0.0 and along < length and (rel - dir * along).length() < 0.9 + f.radius:
 			h.deal(f, mult, 3.0)
-			n += 1
-	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.28, 0.28, length)
-	m.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.93, 0.66, 0.95)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.material_override = mat
-	add_child(m)
-	m.global_position = from + dir * length / 2
-	m.rotation.y = h.face
-	var tw := create_tween()
-	tw.tween_property(m, "scale", Vector3(0.05, 0.05, 1), 0.22)
-	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.22)
-	tw.tween_callback(m.queue_free)
-	if n > 0:
+			getroffen.append(f)
+	# 4.4: ein lebender Sonnenstrahl mit Glut, Funken und Licht (wirkung.gd); was er überstreicht, zerspringt
+	Wirkung.strahl(self, h, from, dir, length, not res.is_empty(), getroffen)
+	Wirkung.zerschlage_linie(self, h.global_position, h.global_position + dir * length, 0.0)
+	if not getroffen.is_empty():
 		shake = maxf(shake, 0.2)
 
 # ---------------------------------------------------------------- Fähigkeiten der Klassen (04-combat.js › cast)
@@ -1023,12 +1035,14 @@ func hero_chain(h: Hero, at: Vector3, mult: float) -> void:
 				first = f
 	if first == null:
 		_bolt_line(h.global_position + Vector3(0, 1.5, 0), _spot_ahead(h, 8.0) + Vector3(0, 1.0, 0))
+		Wirkung.zerschlage_linie(self, h.global_position, _spot_ahead(h, 8.0))
 		return
 	var hit := []
 	var cur: Foe = first
 	var from := h.global_position + Vector3(0, 1.5, 0)
 	for i in 6:
 		_bolt_line(from, cur.global_position + Vector3(0, 1.2, 0))
+		Wirkung.zerschlage_linie(self, from, cur.global_position)   # 4.4: der Blitz zerschlägt, was dazwischen steht
 		# Sternmagie: am Getroffenen zuckt ein violetter Blitz (Effektbild, zierwelt.gd)
 		Zierwelt.stoss(self, "blitz", cur.global_position + Vector3(0, 1.2, 0), 2 if low_gfx else 3, 1.6, Color(1.0, 0.9, 1.0), 0.3, 0.0, 0.3, 0.3)
 		h.deal(cur, mult, 1.2)
@@ -1080,11 +1094,10 @@ func spawn_shot(h: Hero, dir: Vector3, o: Dictionary) -> void:
 	if col.a < 1.0:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var r: float = o.get("r", 0.2)
+	var pfeil_n: Node3D = null   # 4.4: echte Pfeile mit Schweif (wirkung.gd)
 	match o.get("kind", "orb"):
 		"arrow":
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.07, 0.07, 0.9)
-			m.mesh = bm
+			pfeil_n = Wirkung.pfeil(o.get("art", "pfeil"))
 		"wave":
 			var bm := BoxMesh.new()
 			bm.size = Vector3(r * 2.6, 0.5, 0.35)
@@ -1097,12 +1110,20 @@ func spawn_shot(h: Hero, dir: Vector3, o: Dictionary) -> void:
 			sm.rings = 5
 			m.mesh = sm
 	m.material_override = mat
-	add_child(m)
 	var d := Vector3(dir.x, 0, dir.z).normalized()
-	m.global_position = h.global_position + Vector3(0, 1.3, 0) + d * 0.6
-	m.look_at(m.global_position + d, Vector3.UP)
-	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-	shots.append({"n": m, "v": d * float(o.get("speed", 20.0)), "life": float(o.get("life", 0.6)), "r": r, "mult": float(o.get("mult", 1.0)),
+	if pfeil_n:
+		m.free()
+		m = null
+		add_child(pfeil_n)
+		pfeil_n.global_position = Wirkung.waffenpunkt(h, d)
+		Wirkung.abschuss(self, h, pfeil_n.global_position, d, o.get("art", "") == "durchschuss")
+	else:
+		add_child(m)
+		m.global_position = h.global_position + Vector3(0, 1.3, 0) + d * 0.6
+	var sn: Node3D = pfeil_n if pfeil_n else m
+	sn.look_at(sn.global_position + d, Vector3.UP)
+	sn.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	shots.append({"n": sn, "pfeil": pfeil_n != null, "v": d * float(o.get("speed", 20.0)), "life": float(o.get("life", 0.6)), "r": r, "mult": float(o.get("mult", 1.0)),
 		"pierce": int(o.get("pierce", 0)), "push": float(o.get("push", 3.6)), "gen": float(o.get("gen", 0.0)), "stun": float(o.get("stun", 0.0)), "hit": []})
 
 func _shots_tick(delta: float) -> void:
@@ -1112,7 +1133,15 @@ func _shots_tick(delta: float) -> void:
 		var n: Node3D = b.n
 		var p0 := n.global_position
 		n.global_position += b.v * delta
-		var gone: bool = b.life <= 0.0 or not sees(p0 - Vector3(0, 1.2, 0), n.global_position - Vector3(0, 1.2, 0))
+		Gelaende.ueber_grund(n, b)
+		var an_mauer: bool = not sees(p0 - Vector3(0, 1.2, 0), n.global_position - Vector3(0, 1.2, 0))
+		var gone: bool = b.life <= 0.0 or an_mauer
+		# 4.4: Geschosse zerschlagen Krüge und Kisten, über die sie fliegen; ein einfacher Pfeil bleibt dabei hängen
+		var zerbrechlich := breakables.size()
+		Wirkung.zerschlage_linie(self, p0, n.global_position, maxf(0.0, b.r - 0.2))
+		if breakables.size() < zerbrechlich and b.pierce == 0:
+			gone = true
+			b.hit.append(null)
 		if not gone:
 			for f in live_foes():
 				if b.hit.has(f):
@@ -1122,12 +1151,19 @@ func _shots_tick(delta: float) -> void:
 				if d.length() < f.radius + b.r + 0.2:
 					hero.deal(f, b.mult, b.push, b.stun, b.gen if b.hit.is_empty() else 0.0)
 					b.hit.append(f)
+					if b.get("pfeil", false) and b.pierce >= 0:
+						Wirkung.stecken(self, n, f)   # der Pfeil steckt eine Weile im Getroffenen
 					spark(n.global_position, Color(1.0, 0.9, 0.7))
 					sfx.treffer(n.global_position, 0.1, -3.0)
 					if b.pierce >= 0 and b.hit.size() > b.pierce:
 						gone = true
 						break
 		if gone:
+			if b.get("pfeil", false) and b.hit.is_empty():
+				if an_mauer:
+					Wirkung.stecken(self, n, null, 0.25)
+				else:
+					Wirkung.pfeil_faellt(self, n, b.v)
 			n.queue_free()
 			shots.remove_at(i)
 
@@ -1170,10 +1206,12 @@ func _zones_tick(delta: float) -> void:
 					hero.deal(f, z.mult, 0.3, 0.0, 0.0, false)
 		if z.next <= 0.0:
 			z.next = z.every
+			smash_around(z.c, z.r - 1.0)   # 4.4: auch Flächen zerschlagen, was in ihnen steht
 			if z.slow <= 0.0:
-				for k in 4:
+				# Pfeilregen (4.4): echte Pfeile fallen vom Himmel und bleiben stecken (wirkung.gd)
+				for k in (2 if low_gfx else 4):
 					var a := randf() * TAU
-					spark(z.c + Vector3(sin(a), 0, cos(a)) * randf() * z.r + Vector3(0, 0.3, 0), z.col)
+					Wirkung.regenpfeil(self, z.c + Vector3(sin(a), 0, cos(a)) * sqrt(randf()) * z.r * 0.9)
 		if z.get("zeichen", false):
 			if z.t < 0.4:
 				z.n.material_override.set_shader_parameter("kraft", 0.85 * clampf(z.t / 0.4, 0.0, 1.0))
@@ -1333,14 +1371,14 @@ var lvl_seen := 0   # bis zu dieser Stufe sind neue Fähigkeiten schon angekünd
 func _level_up() -> void:
 	hero.apply_stats(true)
 	hero.en = 100.0
-	# groß in der Bildmitte: die neue Stufe, der freie Punkt und jede Fähigkeit, die jetzt gelernt ist
-	hud.announce(null, "AUFSTIEG", "Stufe %d" % Spiel.lvl, "Ein Fähigkeitenpunkt ist frei. %s öffnet den Fähigkeitenbaum: Dort lernst du, was neben schon Gelerntem liegt, und stärkst die alten Fähigkeiten." % ("„Fähigk.“ oben rechts" if touch else "Taste K"), 5.0)
+	# ein Schriftzug über der Bildmitte (4.3.5): die neue Stufe und was jetzt lernbar ist; der freie Punkt bleibt als Schild
+	var neu: Array = []
 	for i in 5:
 		var id: String = hero.ORDER[i]
 		var need := Klassen.unlock_lvl(hero.cls, id)
 		if need > lvl_seen and need <= Spiel.lvl and need > 1:
-			var S: Dictionary = hero.SK[id]
-			hud.announce(Klassen.icon(id, 176), "JETZT LERNBAR · IM FÄHIGKEITENBAUM", S.name, S.txt, 7.0)
+			neu.append(id)
+	hud.aufstieg(Spiel.lvl, neu)
 	lvl_seen = Spiel.lvl
 	sfx.play("stufe" if sfx._stream("stufe") else "aufstieg")
 	ring_fx(hero.global_position, 2.6, Color(1.0, 0.85, 0.4))
@@ -1351,65 +1389,11 @@ func _shard_mul() -> int:
 	return 2 if Spiel.has_leg("shards") else 1
 
 func _drops(f: Foe) -> void:
-	var at := f.global_position
-	var n := Spiel.fall
+	# Mengen und Wahrscheinlichkeiten stehen seit 4.4 in beuteplan.gd (Befund B2: zu viel Beute)
 	if f == boss:
-		_boss_drops(at)
-		return
-	var T: Dictionary = Daten.ET[f.K.typ]
-	var el := f.elite != ""
-	if f.summoned:
-		# Diener des Hüters: nur Gegenstand nach Fundchance und Isisblut
-		if randf() < T.drop * Spiel.S.find:
-			drop_item(at, Spiel.new_item(n, 0))
-		if randf() < 0.07:
-			drop("blood", at)
-		return
-	if el:
-		drop_item(at, Spiel.new_item(n, 1))
-		if randf() < 0.5:
-			drop_item(at, Spiel.new_item(n, 0))
-		if randf() < 0.08:
-			drop_item(at, Spiel.new_item(n, 3))
-	elif randf() < T.drop * Spiel.S.find:
-		drop_item(at, Spiel.new_item(n, 0))
-	if randf() < 0.45:
-		drop("shard", at, randi_range(1, 3) * (4 if el else 1) * _shard_mul())
-	if el and randf() < 0.4:
-		_drop_page(at)
-	if el:
-		drop("mat", at, randi_range(2, 3), "staub")
-	elif randf() < 0.12:
-		drop("mat", at, 1, "staub")
-	var m: String = f.K.mat
-	if m != "" and randf() < (0.6 if el else (0.05 if m == "stern" else 0.1)):
-		drop("mat", at, 1, m)
-	if randf() < (0.5 if el else 0.07):
-		drop("blood", at)
-
-func _boss_drops(at: Vector3) -> void:
-	drop("mat", at, randi_range(4, 6), "staub")
-	var m: String = boss.K.mat
-	if m == "":
-		drop("mat", at, 3, "stern")
+		Beuteplan.hueter(self, f.global_position)
 	else:
-		drop("mat", at, 2 if m == "stern" else 3, m)
-		if m != "stern":
-			drop("mat", at, 1, "stern")
-	drop("shard", at, 25 * _shard_mul())
-	_drop_page(at)
-	var n1 := Spiel.fall + 1
-	var its := [Spiel.new_item(n1, 3 if randf() < 0.6 else 2)]
-	if randf() < 0.4:
-		var lid: String = hdef.legs.pick_random()
-		its.append(Spiel.new_item(n1, 3, {"slot": Daten.leg(lid).slot, "leg": lid}))
-	else:
-		its.append(Spiel.new_item(n1, 2))
-	its.append(Spiel.new_item(n1, 2))
-	its.append(Spiel.new_item(n1, 2))
-	for i in its.size():
-		var a := TAU * i / its.size() + 0.4
-		drop_item(at, its[i], at + Vector3(sin(a), 0, cos(a)) * 3.4)
+		Beuteplan.gegner(self, f)
 
 func _drop_page(at: Vector3) -> void:
 	var lying := loot.filter(func(b): return b.kind == "page").map(func(b): return b.page)
@@ -1433,6 +1417,7 @@ func drop(kind: String, at: Vector3, amount := 1, m := "", to := Vector3.INF) ->
 	b.kind = kind
 	b.amount = amount
 	b.mat = m
+	b.von = at   # 4.4: springt im Bogen von dort heraus (beute.gd)
 	add_child(b)
 	b.global_position = _spot(at) if to == Vector3.INF else to
 	loot.append(b)
@@ -1442,6 +1427,7 @@ func drop_item(at: Vector3, it: Dictionary, to := Vector3.INF) -> void:
 	var b := Beute.new()
 	b.kind = "item"
 	b.item = it
+	b.von = at
 	add_child(b)
 	b.global_position = _spot(at) if to == Vector3.INF else (to if walkable(at, to) else _spot(at))
 	loot.append(b)
@@ -1534,7 +1520,7 @@ func smash_around(c: Vector3, r: float) -> void:
 		br.body.queue_free()
 		astar.set_point_solid(br.sub, false)
 		sfx.play_at("scherben", br.pos, 0.15, -2.0)
-		spark(br.pos + Vector3(0, 0.8, 0), Color(0.7, 0.55, 0.35))
+		Wirkung.zerbrochen(self, br)   # 4.4: Staub, Splitter und bei Ton der Klang des Kruges
 		if randf() < 0.34:
 			drop("shard", br.pos, randi_range(1, 3) * _shard_mul())
 		if randf() < 0.12:
@@ -1562,22 +1548,11 @@ func _open_chest(c: Dictionary) -> void:
 	shake = maxf(shake, 0.2)
 	Zierwelt.stoss(self, "goldstaub", c.pos + Vector3(0, 0.8, 0), (6 if low_gfx else 12) + 6 * int(c.tier), 0.55, Color(1.0, 0.9, 0.65), 2.6, -2.5, 1.2, 0.3)
 	var T: int = c.tier
-	var n := Spiel.fall
-	var its := []
-	match T:
-		0:
-			for i in randi_range(1, 2):
-				its.append(Spiel.new_item(n, 1))
-		1:
-			for i in randi_range(2, 3):
-				its.append(Spiel.new_item(n, 2 if i == 0 else 1))
-		2:
-			its.append(Spiel.new_item(n + 1, 3 if randf() < 0.45 else 2))
-			its.append(Spiel.new_item(n + 1, 2))
-			its.append(Spiel.new_item(n + 1, 2))
-	var sh: int = [randi_range(6, 14), randi_range(15, 30), randi_range(40, 60)][T] * _shard_mul()
-	var mats := {"staub": randi_range(1, 3) + 2 * T}
-	if T > 0 or randf() < 0.3:
+	var inhalt := Beuteplan.truhe(T, _shard_mul())   # beuteplan.gd (4.4)
+	var its: Array = inhalt.its
+	var sh: int = inhalt.sh
+	var mats := {"staub": randi_range(2, 4) + 2 * T}
+	if T > 0 or randf() < 0.45:
 		var mk: String = "stern" if T == 2 else ["leder", "eisen"].pick_random()
 		mats[mk] = mats.get(mk, 0) + 1
 	var lines := []
@@ -1586,7 +1561,7 @@ func _open_chest(c: Dictionary) -> void:
 	lines.append([Daten.ICON.shard, "%d Scherben" % sh, "", Color(0.95, 0.85, 0.55)])
 	for k in mats:
 		lines.append([Daten.ICON[k], "%d × %s" % [mats[k], Daten.MATS[k].name], "", Daten.MATS[k].col])
-	var free := Daten.BAG_MAX - Spiel.bag.size()
+	var free := Spiel.platz() - Spiel.bag.size()
 	var note := "" if free >= its.size() else "In der Tasche ist nur noch Platz für %d Teile. Was nicht passt, bleibt neben der Truhe liegen." % maxi(0, free)
 	get_tree().paused = true
 	hud.show_chest("PRUNKFUND" if T == 2 else "FUND", CHEST[T].name, lines, note,
@@ -2256,8 +2231,7 @@ func mouse_ground() -> Vector3:
 	var dir := cam.project_ray_normal(mp)
 	if absf(dir.y) < 0.001:
 		return hero.global_position
-	var t := -from.y / dir.y
-	return from + dir * t
+	return Gelaende.strahl(from, dir)   # schneidet das Gelände (im Dungeon die Ebene y = 0)
 
 func foe_near(p: Vector3, r: float) -> Foe:
 	var best: Foe = null
@@ -2277,6 +2251,8 @@ func interagieren() -> bool:
 		orte.thot_reden()
 	elif orte.near_werkstatt() and not orte.near_helfer() and not orte.near_npc():
 		orte.werkstatt_oeffnen()
+	elif not Haendler.nah(self).is_empty() and not orte.near_npc():
+		Haendler.oeffnen(self)   # Händler der Stunde (4.4)
 	elif orte.near_helfer() and (not orte.near_npc() or hero.global_position.distance_to(orte.helfer.pos) < hero.global_position.distance_to(orte.npc.pos)):
 		orte.talk_helfer()
 	elif orte.near_npc():
@@ -2378,6 +2354,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		# die Werkstatt antippen oder anklicken: eintreten
 		orte.werkstatt_oeffnen()
 		return
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not Haendler.nah(self).is_empty() \
+			and mouse_ground().distance_to(Haendler.nah(self).pos) < 2.0 and not hud.mouse_over_ui():
+		Haendler.oeffnen(self)   # den Händler antippen oder anklicken (4.4)
+		return
 	if touch and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		tap_t = 0.3
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
@@ -2403,32 +2383,42 @@ func nicht_gelernt(id: String) -> void:
 
 # Grafik in vier Stufen (4.0.3): 0 hoch · 1 niedrig (ohne Schatten, Glühen, Dunst; 3D-Auflösung 70 %, 8 Lichter) ·
 # 2 sparsam (3D 50 %, 5 Lichter, ohne Farbkorrektur) · 3 minimal (3D 35 %, 3 Lichter).
-# Die Automatik misst im laufenden Bild: liegt die Bildrate 2,5 Sekunden unter 30, geht es eine Stufe hinunter, unter 14
-# gleich zwei. Jeder Schritt steht im Protokoll; die Stufe gilt auch für die folgenden Stunden. Wer G drückt oder im
-# Menü wählt, entscheidet selbst; dann bleibt die Automatik still.
+# Die Automatik (guete.gd) misst im laufenden Bild: liegt die Bildrate 2,5 Sekunden unter 30, geht es eine Stufe hinunter,
+# unter 14 gleich zwei; läuft es danach lange flüssig, wieder hinauf. Jeder Schritt steht im Protokoll; von selbst Gesenktes
+# gilt nur bis zum Ende der Sitzung. Wer G drückt oder im Menü wählt, entscheidet selbst (gespeichert); dann bleibt sie still.
 const GUETE_NAME := ["Hoch", "Niedrig", "Sparsam", "Minimal"]
 const GUETE_3D := [1.0, 0.7, 0.5, 0.35]
 const GUETE_LICHTER := [14, 8, 5, 3]
 var guete := 0
-var guete_t := 0.0
-var guete_warte := 3.0   # nach dem Laden und nach jedem Schritt erst kurz abwarten
+var guete_basis := 0        # die Stufe, zu der die Automatik zurückkehrt (Handy: Niedrig, Software-Grafik: Minimal)
+var guete_selbst := false   # die jetzige Stufe hat die Automatik gesenkt (steht so im Menü)
+var guete_auto := Guete.new()
 
 func _guete_tick(delta: float) -> void:
-	if autotest != null or auto_low_done or guete >= 3 or get_viewport().disable_3d:
+	# gemessen wird nur, wenn das Spiel wirklich läuft: nicht hinter einem Fenster, nicht im Menü, nicht ohne Fokus
+	if autotest != null or auto_low_done or get_viewport().disable_3d or get_tree().paused:
 		return
-	guete_warte -= delta
-	if guete_warte > 0.0:
+	if not OS.has_feature("web") and not DisplayServer.window_is_focused():
 		return
 	var fps := Engine.get_frames_per_second()
-	guete_t = guete_t + delta if fps < 30 else maxf(0.0, guete_t - delta)
-	if guete_t > 2.5:
-		guete_setzen(guete + (2 if fps < 14 else 1), "die Bildrate lag bei %d Bildern/s" % fps)
-		hud.toast("Grafik von selbst auf „%s“ gestellt, weil es ruckelte. Menü › Einstellungen ändert das." % GUETE_NAME[guete], 5.0)
+	var alt := guete
+	var n := guete_auto.schritt(fps, delta)
+	if n == alt:
+		return
+	if n > alt:
+		guete_setzen(n, "die Bildrate lag bei %d Bildern/s" % fps, true)
+		hud.toast("Grafik von selbst auf „%s“ gestellt, weil es ruckelte. Läuft im Hintergrund etwas Schweres? Läuft es wieder flüssig, stellt das Spiel sie zurück." % GUETE_NAME[guete], 6.0)
+	else:
+		guete_setzen(n, "die Bildrate liegt wieder bei %d Bildern/s" % fps, true)
+		hud.toast("Es läuft wieder flüssig: Grafik zurück auf „%s“." % GUETE_NAME[guete], 4.0)
 
-func guete_setzen(n: int, warum: String) -> void:
+# Stufe setzen. von_selbst: die Automatik hat gemessen (sonst Laden oder Wahl von Hand: die Messung beginnt von vorn)
+func guete_setzen(n: int, warum: String, von_selbst := false) -> void:
 	guete = clampi(n, 0, 3)
-	guete_t = 0.0
-	guete_warte = 3.0
+	if not von_selbst:
+		guete_auto.setze(guete)
+	guete_auto.basis = guete_basis
+	guete_selbst = (von_selbst or guete_selbst) and not Protokoll.guete_von_hand and guete > guete_basis
 	Protokoll.guete = guete
 	if (guete >= 1) != low_gfx:
 		set_low(guete >= 1, true)
@@ -2437,10 +2427,46 @@ func guete_setzen(n: int, warum: String) -> void:
 	Protokoll.dichte_senken(guete >= 2)
 	Protokoll.schreib("GRAFIK Stufe %d (%s, 3D %d %%, %d Lichter): %s" % [guete, GUETE_NAME[guete], int(get_viewport().scaling_3d_scale * 100.0), GUETE_LICHTER[guete], warum])
 
+# von Hand gewählt: die Automatik bleibt still, die Wahl wird gespeichert (n = −1: wieder automatisch)
 func guete_von_hand(n: int) -> void:
-	auto_low_done = true   # von Hand gewählt: die Automatik bleibt still
+	if n < 0:
+		auto_low_done = false
+		Protokoll.guete_von_hand = false
+		guete_selbst = false
+		if not _prueflauf():
+			Guete.hand_speichern(-1)
+		guete_setzen(guete_basis, "Automatik wieder an")
+		return
+	auto_low_done = true
 	Protokoll.guete_von_hand = true
+	guete_selbst = false
+	if not _prueflauf():
+		Guete.hand_speichern(n)
 	guete_setzen(n, "von Hand gewählt")
+
+# Menü › Einstellungen › Grafik: Automatisch → Hoch → Niedrig → Sparsam → Minimal → Automatisch
+func guete_weiter() -> void:
+	if not Protokoll.guete_von_hand:
+		guete_von_hand(0)
+	elif guete >= 3:
+		guete_von_hand(-1)
+	else:
+		guete_von_hand(guete + 1)
+
+# was im Menü neben „Grafik“ steht
+func guete_text() -> String:
+	if Protokoll.guete_von_hand:
+		return "%s · von Hand" % GUETE_NAME[guete]
+	if guete_selbst:
+		return "%s · von selbst gesenkt" % GUETE_NAME[guete]
+	return "%s · automatisch" % GUETE_NAME[guete]
+
+# Prüfläufe speichern keine Grafikwahl (sonst begänne der nächste Lauf auf einer anderen Stufe)
+func _prueflauf() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a in ["--playtest", "--autotest", "--klassentest", "--bosstest", "--mess", "--szenenfotos"] or a.begins_with("--fotos"):
+			return true
+	return false
 
 func set_low(low: bool, still := false) -> void:
 	low_gfx = low
@@ -2572,6 +2598,7 @@ func _physics_process_innen(delta: float) -> void:
 		b.life -= delta
 		var n: Node3D = b.n
 		n.global_position += b.v * delta
+		Gelaende.ueber_grund(n, b)
 		var hitp: Vector3 = n.global_position
 		var gone: bool = b.life <= 0.0 or not sees(hitp - Vector3(0, 1.2, 0), hitp - Vector3(0, 1.2, 0) + b.v.normalized() * 0.3)
 		var dh: Vector3 = hitp - hero.global_position

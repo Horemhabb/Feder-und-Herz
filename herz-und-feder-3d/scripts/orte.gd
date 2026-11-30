@@ -60,7 +60,7 @@ func _ready() -> void:
 func add(kind: String, pos: Vector3, v: int) -> void:
 	var s := {"kind": kind, "pos": pos, "v": v, "done": false, "asked": false}
 	var size := Vector3(1.0, 1.4, 1.0)
-	var text: String = NAME[kind]
+	var text: String = NAME.get(kind, "")
 	var col := Color(0.98, 0.78, 0.35)
 	match kind:
 		"feuer":
@@ -121,6 +121,11 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 			s["schmied"] = schmied
 			size = Vector3(2.9, 1.6, 2.3)
 			werk = s
+		"haendler":
+			Haendler.aufstellen(game, self, s, pos)   # der Händler der Stunde mit seinem Stand (haendler.gd, 4.4)
+			text = s.haendler.name
+			col = Color(1.0, 0.84, 0.45)
+			size = Vector3(2.4, 1.6, 2.0)
 	if kind != "such":
 		game._box(pos, size)
 		game.mark_solid(pos, size)
@@ -134,7 +139,7 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 	l.visible = false
 	Zierwelt.vorn(l)
 	game.add_child(l)
-	l.global_position = pos + Vector3(0, 3.0 if kind == "figur" or kind == "schrein" or kind == "helfer" or kind == "werkstatt" else (1.7 if kind == "such" else 2.3), 0)
+	l.global_position = pos + Vector3(0, 3.0 if kind == "figur" or kind == "schrein" or kind == "helfer" or kind == "werkstatt" or kind == "haendler" else (1.7 if kind == "such" else 2.3), 0)
 	s["label"] = l
 	# Namensschild (3.0): unter dem Namen steht in kleiner Schrift, wer das ist
 	var wer := ""
@@ -142,6 +147,7 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 		"figur": wer = G.get("titel", "")
 		"helfer": wer = L.get("titel", "")
 		"werkstatt": wer = "Goldschmied · antippen" if game.touch else "Goldschmied · Taste E"
+		"haendler": wer = Haendler.schild(game)
 		"schrein": wer = "Segen für eine Weile"
 		"thot": wer = "umlernen · antippen" if game.touch else "umlernen · Taste E"
 		"krug": wer = "ein gefangenes Herz"
@@ -247,7 +253,8 @@ func _update_quests() -> void:
 	if not q.is_empty():
 		q.done = count("feuer", true) >= count("feuer")
 		q["kurz"] = "%d/%d" % [count("feuer", true), count("feuer")]
-		q.text = "Alle brennen. Der Hüter ist geschwächt." if q.done else "Entzünde sie: %d von %d. Brennen alle, ist der Hüter schwächer." % [count("feuer", true), count("feuer")]
+		q.text = "Alle brennen. Der Hüter ist geschwächt, die Glut des Re stärkt dich." if q.done else "Entzünde sie: %d von %d." % [count("feuer", true), count("feuer")]
+		q["lohn"] = "" if q.done else Feuerlohn.lohn_text(self)   # der Lohn steht schon vorher da (4.3.5)
 	q = quest("krug")
 	if not q.is_empty():
 		q.done = count("krug", true) >= count("krug")
@@ -290,7 +297,7 @@ func tick(delta: float) -> void:
 		d.y = 0.0
 		var dist := d.length()
 		s.label.visible = dist < 11.0 and (not s.done or s.kind == "figur")
-		if s.kind == "werkstatt" or s.kind == "thot":
+		if s.kind == "werkstatt" or s.kind == "thot" or s.kind == "haendler":
 			s.label.visible = dist < 14.0
 		if s.has("label2"):
 			s.label2.visible = s.label.visible and dist < 7.0
@@ -657,6 +664,9 @@ func _found(s: Dictionary) -> void:
 	else:
 		tw.tween_property(n, "scale", Vector3.ONE * 0.05, 0.4)
 	tw.tween_callback(func(): n.visible = false)
+	if s.vis.has("tierobj"):
+		tw.kill()   # 4.4: das Tier verschwindet nicht, es trottet zu seinem Hirten zurück (tier.gd › heimkehr)
+		s.vis.tierobj.heimkehr(helfer.pos if not helfer.is_empty() else game.start_pos)
 	_update_quests()
 	if quest("leute").done:
 		game.hud.banner("%s wartet am Eingang auf dich." % L.wer, "ALLE %s GEFUNDEN" % L.was.to_upper(), 4.5)
@@ -742,15 +752,24 @@ func _weigh(v: float) -> void:
 		game.hud.banner(Geschichte.herz_wirkung(Spiel.herz), "DEIN HERZ IST JETZT " + Geschichte.herz_name(Spiel.herz).to_upper(), 5.0)
 	dirty = true
 
-func _weaken_boss(why: String) -> void:
+func _weaken_boss(why: String, still := false) -> void:
 	var b: Foe = game.boss
 	if b == null or b.state == Foe.St.DEAD:
 		return
 	boss_weak += 1
-	# der Endgegner eines Aktes lässt sich höchstens um ein Fünftel schwächen (4.0)
-	var abzug: float = minf(0.2, 0.1 * boss_weak) if b.ist_aktende() else 0.2 * boss_weak
-	b.hp = minf(b.hp, b.max_hp * (1.0 - abzug))
-	game.hud.banner(why, "DER HÜTER IST GESCHWÄCHT", 5.0)
+	b.hp = minf(b.hp, b.max_hp * (1.0 - hueter_abzug()))
+	game.hud.boss_marken.queue_redraw()   # die Leiste zeigt das genommene Stück
+	if not still:
+		game.hud.banner(why, "DER HÜTER IST GESCHWÄCHT", 5.0)
+
+# so viel vom Leben des Hüters ist genommen (weak: so oft geschwächt). Der Endgegner eines Aktes lässt sich höchstens
+# um ein Fünftel schwächen (4.0).
+func hueter_abzug(weak := -1) -> float:
+	var n := boss_weak if weak < 0 else weak
+	var b: Foe = game.boss if game else null
+	if b != null and is_instance_valid(b) and b.ist_aktende():
+		return minf(0.2, 0.1 * n)
+	return minf(0.9, 0.2 * n)
 
 # ---------------------------------------------------------------- Feuerschale
 func _light(s: Dictionary) -> void:
@@ -768,7 +787,9 @@ func _light(s: Dictionary) -> void:
 	if count("feuer", true) % 2 == 1:
 		ba("feuer%d" % count("feuer", true), Worte.zieh("ba_feuer"))   # nicht nach jeder Schale: Schweigen gehört dazu
 	if quest("feuer").done:
-		_weaken_boss("Alle Feuerschalen brennen. Der Hüter der Stunde scheut das Licht.")
+		var vor := hueter_abzug()
+		_weaken_boss("", true)
+		Feuerlohn.geben(game, self, hueter_abzug() - vor)   # alle Schalen lodern auf, Glut des Re, Schriftzug (4.3.5)
 		if Spiel.xp_gain(Daten.xp_need(Spiel.lvl) * 0.25):
 			game._level_up()
 
@@ -829,7 +850,7 @@ func _jar(s: Dictionary, free: bool) -> void:
 		game.shake = maxf(game.shake, 0.25)
 		game.drop("shard", s.pos, 12 + 6 * n)
 		game.drop("mat", s.pos, randi_range(1, 2), "staub")
-		if randf() < 0.6:
+		if randf() < Beuteplan.KRUG_TEIL:
 			game.drop_item(s.pos, Spiel.new_item(n, 1))
 		ba("raub%d" % count("krug", true), Worte.zieh("ba_raub"))
 	_update_quests()

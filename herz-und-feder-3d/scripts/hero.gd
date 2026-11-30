@@ -283,6 +283,7 @@ func _physics_process_innen(delta: float) -> void:
 		dash_t -= delta
 		velocity = dash_dir * dash_speed
 		move_and_slide()
+		global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
 		if ausweich_art == "wind" and koerper:
 			koerper.gleiten = 1.0
 		if dash_t <= 0.0:
@@ -306,7 +307,7 @@ func _physics_process_innen(delta: float) -> void:
 	vel = vel.move_toward(target, delta * rate)
 	velocity = vel + kb + lunge
 	move_and_slide()
-	global_position.y = 0.0
+	global_position.y = Gelaende.hoehe(global_position.x, global_position.z)
 	turn(delta, G.get("wende", 14.0))
 	if koerper:
 		koerper.ziel = aim if aim != Vector3.ZERO else null
@@ -665,7 +666,7 @@ func cast(id: String) -> bool:
 			vel = Vector3.ZERO
 			game.sfx.play("bolt")
 			game.shake = maxf(game.shake, 0.12)
-			pending.append([0.12, func(): game.spawn_shot(self, forward(), {"speed": 34.4, "r": 0.32, "life": 0.8, "mult": 3.2 * pw, "pierce": -1, "col": Color(0.9, 1.0, 0.9), "push": 4.0, "kind": "arrow"})])
+			pending.append([0.12, func(): game.spawn_shot(self, forward(), {"speed": 34.4, "r": 0.32, "life": 0.8, "mult": 3.2 * pw, "pierce": -1, "col": Color(0.9, 1.0, 0.9), "push": 4.0, "kind": "arrow", "art": "durchschuss"})])
 		# Sternleserin
 		"chain":
 			look_to(aim)

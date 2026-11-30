@@ -22,6 +22,11 @@ var orb_hp: Kugel
 var orb_en: Kugel
 var waage: Control          # Herzwaage: Feder links, Herz rechts
 var quest_box: VBoxContainer
+var aufgaben: Aufgaben       # Aufgabenliste oben links (4.3.5)
+var erfahrung: Erfahrung     # Erfahrungsbalken über der Leiste (4.3.5)
+var herzwaage: Herzwaage     # Herzwaage mit Wort und Erklärung (4.3.5)
+var schrift_queue: Array = []   # Schriftzüge, die noch anstehen (Aufstieg, Licht des Re)
+var schrift_jetzt: Schriftzug
 var l_buff: Label
 var f_zier: FontFile        # Almendra SC: Stempel in Kapitälchen, Knöpfe
 var f_text: FontFile        # Almendra: Fließtext, wie mit der Rohrfeder geschrieben
@@ -113,24 +118,11 @@ func _ready() -> void:
 	Zier.thema(th)   # Bildlaufleisten, Regler, Kästchen, Tooltips und schlichte Knöpfe im Stil des Spiels (4.3)
 	root.theme = th
 	add_child(root)
-	# oben links: Stunde, Name, Fortschritt
-	var tlp := PanelContainer.new()
-	tlp.position = Vector2(8, 6)
-	tlp.add_theme_stylebox_override("panel", _papyrus(16))
-	papier.append(tlp)
-	tlp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(tlp)
-	var tl := VBoxContainer.new()
-	tl.custom_minimum_size = Vector2(330, 0)
-	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tlp.add_child(tl)
-	tl.add_child(_label(Stunden.case_no(Spiel.fall), 13, GOLD))
-	tl.add_child(_label(game.hdef.name, 24, PARCH))
-	tl.add_child(Zier.leiste(0.0, "lotos", 14.0))
-	quest_box = VBoxContainer.new()
-	quest_box.add_theme_constant_override("separation", 1)
-	quest_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tl.add_child(quest_box)
+	# oben links: Stunde, Name und die Aufgaben (aufgaben.gd: knapp, halb durchsichtig, meldet sich bei Änderungen)
+	aufgaben = Aufgaben.new()
+	aufgaben.bauen(self, Stunden.case_no(Spiel.fall), game.hdef.name)
+	root.add_child(aufgaben)
+	quest_box = aufgaben.reihen
 	var hint := _label("Finger halten: laufen · Gegner antippen: angreifen · Fähigkeiten unten antippen" if game.touch else "Esc Menü · I Tasche · K Fähigkeiten · Tab Karte · E sprechen", 12, Color(DIM, 0.7))
 	hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -231,6 +223,7 @@ func _ready() -> void:
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_theme_constant_override("separation", 4)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN   # wächst nach oben, der untere Rand bleibt im Bild
 	root.add_child(bottom)
 	leiste = bottom
 	orb_hp = Kugel.new()
@@ -242,23 +235,47 @@ func _ready() -> void:
 	mid.add_theme_constant_override("separation", 3)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(mid)
+	# über der Platte: links die Segen, in der Mitte die Herzwaage, rechts der Hinweis auf freie Punkte
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(top)
-	l_lvl = _label("", 12, DIM)
-	l_lvl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l_lvl.size_flags_vertical = Control.SIZE_SHRINK_END
+	l_lvl = _label("", 12, DIM)   # seit 4.3.5 steht die Stufe im Siegel des Erfahrungsbalkens
+	l_lvl.visible = false
 	top.add_child(l_lvl)
-	waage = Control.new()
-	waage.custom_minimum_size = Vector2(96, 38)
-	waage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	waage.draw.connect(_draw_waage)
-	top.add_child(waage)
-	l_buff = _label("", 12, TEAL)
+	l_buff = _label("", 13, TEAL)
 	l_buff.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l_buff.size_flags_vertical = Control.SIZE_SHRINK_END
-	l_buff.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l_buff.add_theme_constant_override("outline_size", 5)
+	l_buff.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l_buff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l_buff.custom_minimum_size = Vector2(150, 0)
 	top.add_child(l_buff)
+	herzwaage = Herzwaage.new()
+	herzwaage.hud = self
+	herzwaage.size_flags_vertical = Control.SIZE_SHRINK_END
+	top.add_child(herzwaage)
+	waage = herzwaage
+	# freier Fähigkeitenpunkt (4.3.5): kleines Schild rechts über der Leiste, atmet leise, öffnet den Baum
+	var pr := Control.new()
+	pr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pr.custom_minimum_size = Vector2(150, 0)
+	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(pr)
+	punkt_btn = Button.new()
+	punkt_btn.focus_mode = Control.FOCUS_NONE
+	Zier.knopf_stil(punkt_btn, "zweit", 13)
+	punkt_btn.custom_minimum_size = Vector2(0, 30)
+	punkt_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	punkt_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	punkt_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	punkt_btn.add_theme_color_override("font_color", Zier.GOLD_HELL)
+	punkt_btn.visible = false
+	punkt_btn.pressed.connect(func(): game.toggle_tree())
+	pr.add_child(punkt_btn)
+	erfahrung = Erfahrung.new()
+	erfahrung.schrift = f_text
+	erfahrung.schrift_fett = f_fett
+	mid.add_child(erfahrung)
 	# Platte aus dunklem Leder mit Goldkante, an den Enden Papyrusdolden, die zu den Kugeln weisen
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", Zier.stil("platte"))
@@ -270,22 +287,10 @@ func _ready() -> void:
 	bar.add_child(slots)
 	for id in game.hero.ORDER:
 		slots.add_child(_skill_box(id))
-	bar_xp = _bar(GOLD, 5)
-	mid.add_child(bar_xp)
 	orb_en = Kugel.new()
 	orb_en.setup(Spiel.CLS[Spiel.cls].rc, Spiel.CLS[Spiel.cls].res, f_zier, 140.0)
 	orb_en.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(orb_en)
-	# freier Fähigkeitenpunkt: goldener Knopf mitten über der Leiste, pulsiert, öffnet den Baum
-	punkt_btn = Button.new()
-	punkt_btn.focus_mode = Control.FOCUS_NONE
-	Zier.knopf_stil(punkt_btn, "haupt", 15)
-	punkt_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	punkt_btn.position = Vector2(-170, -244)
-	punkt_btn.custom_minimum_size = Vector2(340, 44)
-	punkt_btn.visible = false
-	punkt_btn.pressed.connect(func(): game.toggle_tree())
-	root.add_child(punkt_btn)
 	leiste_skalieren.call_deferred()
 	if game.touch:
 		# Ausweichschritt für den Daumen, unten rechts
@@ -299,32 +304,8 @@ func _ready() -> void:
 		ab.pressed.connect(func(): game.hero.dodge())
 		root.add_child(ab)
 	punkt_tw = create_tween().set_loops()
-	punkt_tw.tween_property(punkt_btn, "modulate", Color(1.25, 1.2, 1.0, 1.0), 0.7)
-	punkt_tw.tween_property(punkt_btn, "modulate", Color(0.85, 0.85, 0.85, 1.0), 0.7)
-
-# Herzwaage: links die Feder der Maat, rechts das Herz. Ein leichtes Herz steigt, ein schweres sinkt.
-func _draw_waage() -> void:
-	var sz := waage.size
-	var c := Vector2(sz.x / 2.0, 9.0)
-	var ang := clampf(-Spiel.herz / 100.0, -1.0, 1.0) * 0.4
-	var d := Vector2(cos(ang), sin(ang)) * sz.x * 0.36
-	var gold := Color("c9a04a")
-	var dim := Color("7a5a26")
-	waage.draw_line(Vector2(c.x, 3), Vector2(c.x, sz.y - 3), gold, 2.0)
-	waage.draw_line(Vector2(c.x - 13, sz.y - 2), Vector2(c.x + 13, sz.y - 2), gold, 3.0)
-	waage.draw_line(c - d, c + d, gold, 2.5, true)
-	waage.draw_circle(c, 3.0, gold)
-	for side in [-1.0, 1.0]:
-		var e: Vector2 = c + d * side
-		var pan := e + Vector2(0, 14)
-		waage.draw_line(e, pan + Vector2(-8, 0), dim, 1.0, true)
-		waage.draw_line(e, pan + Vector2(8, 0), dim, 1.0, true)
-		waage.draw_arc(pan, 8.0, 0.0, PI, 10, gold, 2.0, true)
-		if side < 0.0:
-			waage.draw_line(pan + Vector2(-5, 1), pan + Vector2(5, -6), Color("f3ead2"), 3.0, true)
-		else:
-			waage.draw_circle(pan + Vector2(-2.2, -3), 3.2, Color("c22a22"))
-			waage.draw_circle(pan + Vector2(2.2, -3), 3.2, Color("c22a22"))
+	punkt_tw.tween_property(punkt_btn, "modulate", Color(1.15, 1.1, 1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE)
+	punkt_tw.tween_property(punkt_btn, "modulate", Color(0.85, 0.85, 0.85, 0.8), 1.2).set_trans(Tween.TRANS_SINE)
 
 # Zeichen der Aufgaben (3.0): kleine goldene Symbole statt eines Punktes; erledigt wird zum Haken
 const Q_ZEICHEN := {
@@ -340,7 +321,7 @@ var q_bilder := {}
 
 func _quest_bild(id: String) -> Texture2D:
 	if not q_bilder.has(id):
-		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">%s</svg>' % String(Q_ZEICHEN.get(id, Q_ZEICHEN.relikt)).replace("§", 'stroke="#5a3a12" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"')
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">%s</svg>' % String(Q_ZEICHEN.get(id, Fundstuecke.ZEICHEN.get(id, Q_ZEICHEN.relikt))).replace("§", 'stroke="#5a3a12" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"')
 		var img := Image.new()
 		img.load_svg_from_string(svg, 1.0)
 		q_bilder[id] = ImageTexture.create_from_image(img)
@@ -358,68 +339,14 @@ func _anteil(kurz: String) -> float:
 # Questbuch oben links (3.0): je Aufgabe ein Zeichen, der Titel, rechts der Stand, darunter ein Fortschrittsbalken
 # und ein Satz. Erledigtes schrumpft auf eine Zeile mit Haken.
 func _quests() -> void:
-	for c in quest_box.get_children():
-		quest_box.remove_child(c)
-		c.queue_free()
-	var offen := 0
-	for q in game.orte.quests:
-		if not q.done:
-			offen += 1
-	var kopf := _label("AUFGABEN DIESER STUNDE" + ("" if offen > 0 else " · ALLE ERLEDIGT"), 11, DIM)
-	quest_box.add_child(kopf)
-	for q in game.orte.quests:
-		var kurz: String = q.get("kurz", "")
-		var zeile := HBoxContainer.new()
-		zeile.add_theme_constant_override("separation", 7)
-		zeile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ic := TextureRect.new()
-		ic.texture = _quest_bild("erledigt" if q.done else q.id)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.custom_minimum_size = Vector2(22, 22)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		zeile.add_child(ic)
-		var sp := VBoxContainer.new()
-		sp.add_theme_constant_override("separation", 1)
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		zeile.add_child(sp)
-		var kz := HBoxContainer.new()
-		kz.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var titel := _label(q.titel.to_upper(), 12, DIM if q.done else GOLD)
-		titel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		titel.clip_text = true
-		kz.add_child(titel)
-		if not q.done and kurz != "":
-			kz.add_child(_label(kurz, 12, PARCH))
-		sp.add_child(kz)
-		quest_box.add_child(zeile)
-		if q.done:
-			continue
-		var an := _anteil(kurz)
-		if an >= 0.0:
-			var bahn := ColorRect.new()
-			bahn.color = Color(0.25, 0.17, 0.07, 0.35)
-			bahn.custom_minimum_size = Vector2(0, 4)
-			bahn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var voll := ColorRect.new()
-			voll.color = Color("8a5a16")
-			voll.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			voll.anchor_right = an
-			voll.anchor_bottom = 1.0
-			bahn.add_child(voll)
-			sp.add_child(bahn)
-		if game.touch:
-			continue   # auf dem Handy knapp: Zeichen, Titel, Stand
-		var l := _label(q.text, 13, PARCH)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(290, 0)
-		sp.add_child(l)
+	aufgaben.aktualisieren(game.orte.quests)
 	var segen := []
 	for id in game.orte.buffs:
 		for g in Orte.GOETTER:
 			if g.id == id:
 				segen.append("%s %d s" % [g.name, int(game.orte.buffs[id])])
+	if Spiel.segen.has("re"):
+		segen.append("Glut des Re")   # Lohn der Feuerschalen (feuerlohn.gd), bis zum Ende der Stunde
 	l_buff.text = "Segen: " + ", ".join(segen) if not segen.is_empty() else ""
 
 # Symbole aus ui/symbole/ tragen einen eigenen Goldrahmen: nur das Innere zeigen (wie im Fähigkeitenbaum)
@@ -725,6 +652,48 @@ func _announce_next() -> void:
 		p.queue_free()
 		_announce_next())
 
+# ---------------------------------------------------------------- Schriftzüge (4.3.5)
+# Großes Wort ohne Kasten über der Bildmitte (schriftzug.gd); mehrere stehen nacheinander an.
+# funke_zu: Stelle der Oberfläche, zu der am Ende ein Funke fliegt (null: keiner)
+func schriftzug(stempel: String, text: String, unter: Array, licht := Color(1.0, 0.8, 0.4), dauer := 2.2, funke_zu: Control = null) -> void:
+	schrift_queue.append([stempel, text, unter, licht, dauer, funke_zu])
+	if schrift_jetzt == null:
+		_schriftzug_naechster()
+
+func _schriftzug_naechster() -> void:
+	schrift_jetzt = null
+	if schrift_queue.is_empty():
+		return
+	var a: Array = schrift_queue.pop_front()
+	var z := Schriftzug.new()
+	z.licht = a[3]
+	z.dauer = a[4]
+	z.bauen(self, a[0], a[1], a[2])
+	var ziel: Control = a[5]
+	if ziel != null and is_instance_valid(ziel) and ziel.is_visible_in_tree():
+		z.ziel_funke = ziel.get_global_rect().get_center()
+	root.add_child(z)
+	schrift_jetzt = z
+	if banner_tw:   # der Schriftzug steht dort, wo das Banner stünde: das Banner tritt zurück
+		banner_tw.kill()
+	create_tween().tween_property(banner_box, "modulate:a", 0.0, 0.2)
+	z.fertig.connect(_schriftzug_naechster)
+	z.starten()
+
+# Stufenaufstieg (Befund A2): nur ein Schriftzug, kein Fenster. Was jetzt lernbar ist, steht als eine Zeile darunter;
+# der Funke fliegt zum Schild „Fähigkeitenpunkt frei“, das bleibt, bis die Punkte vergeben sind.
+func aufstieg(lvl: int, neu: Array) -> void:
+	var unter: Array = []
+	if not neu.is_empty():
+		var namen: Array = []
+		for id in neu:
+			namen.append(str(game.hero.SK[id].name))
+		unter.append("Jetzt lernbar: " + ", ".join(namen))
+	schriftzug("AUFSTIEG", "Stufe %d" % lvl, unter, Color(1.0, 0.82, 0.42), 1.8, punkt_btn if punkt_btn.visible or Spiel.tree_points() > 0 else erfahrung)
+	var tw := create_tween()
+	tw.tween_interval(2.6)
+	tw.tween_callback(func(): Zier.glanz(punkt_btn, 0.7))
+
 # ein Zeichen (Fähigkeit, Gegenstand) in einem vertieften Platz mit Goldfassung; farbe: Ring der Seltenheit
 func _zeichen_platz(t: Texture2D, groesse: float, farbe := Color(0, 0, 0, 0)) -> Control:
 	var c := Control.new()
@@ -764,10 +733,8 @@ func refresh() -> void:
 	if game.orte.dirty or not game.orte.buffs.is_empty():
 		game.orte.dirty = false
 		_quests()
-	if Spiel.herz != herz_alt:
-		herz_alt = Spiel.herz
-		waage.queue_redraw()
-	bar_xp.value = Spiel.xp / Daten.xp_need(Spiel.lvl)
+	herz_alt = Spiel.herz
+	erfahrung.pruefen(Spiel.tree_points())
 	l_lvl.text = "Stufe %d" % Spiel.lvl
 	if tasche_btn:
 		tasche_btn.add_theme_color_override("font_color", GOLD if Spiel.neu > 0 else PARCH)
@@ -776,7 +743,7 @@ func refresh() -> void:
 	var pts: int = Spiel.tree_points()
 	punkt_btn.visible = pts > 0 and overlay == null
 	if pts > 0:
-		punkt_btn.text = ("%d Fähigkeitenpunkt%s frei" % [pts, "" if pts == 1 else "e"]) + ("" if game.touch else "  ·  Taste K")
+		punkt_btn.text = ("◆ %d Fähigkeitenpunkt%s frei" % [pts, "" if pts == 1 else "e"]) + ("" if game.touch else " · K")
 	for id in h.ORDER:
 		var S: Dictionary = h.SK[id]
 		var u: Dictionary = skill_ui[id]
@@ -1066,6 +1033,24 @@ func _marken_zeichnen() -> void:
 		var m := Vector2(x, sz.y / 2.0)
 		boss_marken.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -9), m + Vector2(7, 0), m + Vector2(0, 9), m + Vector2(-7, 0)]), Color("d9a94e"))
 		boss_marken.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -4), m + Vector2(3, 0), m + Vector2(0, 4), m + Vector2(-3, 0)]), Color(0.2, 0.12, 0.05))
+	# was Feuerschalen und Entscheidungen ihm genommen haben (4.3.5, Befund A5): ausgegraut, mit Flammenzeichen
+	var abzug: float = game.orte.hueter_abzug() if game.orte else 0.0
+	if abzug > 0.001:
+		var x0: float = sz.x * (1.0 - abzug)
+		var r := Rect2(x0, 0, sz.x - x0, sz.y)
+		boss_marken.draw_rect(r, Color(0.16, 0.13, 0.11, 0.92))
+		var n := int(r.size.x / 7.0)
+		for k in n:
+			var xs := x0 + 3.0 + k * 7.0
+			boss_marken.draw_line(Vector2(xs, sz.y), Vector2(minf(xs + 6.0, sz.x), 0), Color(0.42, 0.34, 0.26, 0.55), 1.5)
+		boss_marken.draw_line(Vector2(x0, -3), Vector2(x0, sz.y + 3), Color(0, 0, 0, 0.8), 4.0)
+		boss_marken.draw_line(Vector2(x0, -3), Vector2(x0, sz.y + 3), Color(1.0, 0.62, 0.25), 2.0)
+		var fl := Vector2(x0 + r.size.x / 2.0 - (14.0 if r.size.x > 70.0 else 0.0), sz.y / 2.0)
+		_flamme(boss_marken, fl, 6.5)
+		if r.size.x > 70.0:
+			var tx := "−%d %%" % int(round(abzug * 100.0))
+			boss_marken.draw_string_outline(f_text, fl + Vector2(10, 5), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.9))
+			boss_marken.draw_string(f_text, fl + Vector2(10, 5), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.72, 0.4))
 	var ph: int = boss_marken.get_meta("ph", 1)
 	for i in boss_ph.size():
 		var x: float = sz.x * float(boss_ph[i])
@@ -1075,6 +1060,13 @@ func _marken_zeichnen() -> void:
 		boss_marken.draw_line(Vector2(x, -2), Vector2(x, sz.y + 2), col, 2.0)
 		var r := 5.0
 		boss_marken.draw_colored_polygon(PackedVector2Array([Vector2(x, -r - 3), Vector2(x + r, -3), Vector2(x, r - 3), Vector2(x - r, -3)]), col)
+
+# kleine Flamme (Lohn der Feuerschalen): äußere Glut, heller Kern
+func _flamme(c: CanvasItem, m: Vector2, r: float) -> void:
+	var aussen := PackedVector2Array([m + Vector2(0, -r * 1.5), m + Vector2(r * 0.55, -r * 0.4), m + Vector2(r * 0.75, r * 0.35), m + Vector2(r * 0.4, r * 0.85), m + Vector2(0, r * 1.0), m + Vector2(-r * 0.4, r * 0.85), m + Vector2(-r * 0.75, r * 0.35), m + Vector2(-r * 0.45, -r * 0.3)])
+	c.draw_colored_polygon(aussen, Color(1.0, 0.5, 0.15))
+	var innen := PackedVector2Array([m + Vector2(0, -r * 0.55), m + Vector2(r * 0.35, r * 0.25), m + Vector2(0, r * 0.75), m + Vector2(-r * 0.35, r * 0.25)])
+	c.draw_colored_polygon(innen, Color(1.0, 0.9, 0.55))
 
 # Gestalt-Zeichen links neben dem Namen, mit wenigen Strichen wie ein Hieroglyphenzeichen
 func _gestalt_zeichnen(c: Control, art: String) -> void:
@@ -1503,9 +1495,9 @@ func _hintergrund(c: Control, pfad: String, oben: float, unten: float, im_contai
 	c.add_child(schleier)
 
 # Bewegtes Bild (4.3.3): gibt es zum Hintergrund ein Video (Zier.video), läuft es als Schleife über dem stehenden Bild.
-# Das Bild bleibt darunter: Es zeigt sich, bis das erste Videobild da ist. Nicht bei niedriger Grafik.
+# Das Bild bleibt darunter: Es zeigt sich, bis das erste Videobild da ist. Nicht auf der kleinsten Grafikstufe.
 func _bewegt(c: Control, pfad: String, im_container: bool) -> void:
-	if im_container or (game != null and game.low_gfx):
+	if im_container or not Zier.videos_an(game):
 		return
 	var v := Zier.video(pfad, true)
 	if v:
@@ -1759,7 +1751,7 @@ func show_karte() -> void:
 	var leg := HFlowContainer.new()
 	leg.add_theme_constant_override("h_separation", 18)
 	for e in [["●", Color(1.0, 0.62, 0.25), "Feuerschale (entzündet: Rückkehrpunkt)"], ["▮", Color(0.55, 0.75, 1.0), "Schrein des Thot (umlernen)"],
-			["■", Color(0.95, 0.75, 0.4), "Werkstatt des Ptah"], ["●", Color(0.95, 0.82, 0.29), "Rudel"], ["◆", Color(1.0, 0.85, 0.4), "Fundstück der Stunde"],
+			["■", Color(0.95, 0.75, 0.4), "Werkstatt des Ptah"], ["●", Color(1.0, 0.82, 0.35), "Händler"], ["●", Color(0.95, 0.82, 0.29), "Rudel"], ["◆", Color(1.0, 0.85, 0.4), "Fundstück der Stunde"],
 			["○", Color(0.56, 0.89, 0.88), "Pforte"], ["▲", Color(1.0, 0.97, 0.88), "du"]]:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 6)
@@ -1844,7 +1836,6 @@ func leiste_skalieren() -> void:
 	var s: float = 1.0 if game.touch else clampf(float(Spiel.einst.get("leiste", 0.75)), 0.5, 1.0)
 	leiste.pivot_offset = Vector2(leiste.size.x / 2.0, leiste.size.y + 8.0)
 	leiste.scale = Vector2(s, s)
-	punkt_btn.position.y = -188.0 * s - 56.0
 
 var baum_ui: Baum
 var blatt: PanelContainer   # das Blatt des offenen Fensters (Papyrus oder dunkle Tafel)
@@ -2070,7 +2061,7 @@ func _class_card(c: String) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_ALL   # Gamepad: Steuerkreuz wählt die Klasse, A nimmt sie
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 96 if game.touch else 232)
+	b.custom_minimum_size = Vector2(0, 96 if game.touch else 172)   # zwei mal zwei in der Tafel am Rand
 	var sb: StyleBoxTexture = Zier.stil("platz", 8.0).duplicate()
 	var hov: StyleBoxTexture = sb.duplicate()
 	hov.modulate_color = Color(1.18, 1.1, 0.98)
@@ -2090,7 +2081,7 @@ func _class_card(c: String) -> Control:
 	tr.texture = Klassen.portrait(c)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if not game.touch else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 160)
+	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 108)
 	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not on:
@@ -2149,17 +2140,19 @@ func _hour_pick() -> Control:
 			row.add_child(b)
 		else:
 			var l := _label("%s · %s" % [Stunden.hour_txt(intro_fall), Stunden.def(intro_fall).name], 15, PARCH if intro_fall == Spiel.fall else TEAL)
-			l.custom_minimum_size = Vector2(380, 0)
+			l.custom_minimum_size = Vector2(240, 0)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			row.add_child(l)
 			row.add_child(b)
 	return row
 
 var _intro_anim := true   # das Titelblatt entfaltet sich nur beim ersten Zeigen, nicht bei jedem Klick darin
+var intro_stufe := 0       # Titel (titelbuehne.gd): 0 Vorhang (nur das bewegte Bild), 1 Wahl (Tafel am rechten Rand)
 
 func show_intro(force_new := false) -> void:
 	_close()
 	_intro_anim = true
+	intro_stufe = 1 if force_new else 0   # „Neue Figur“ aus der Tasche: gleich zur Wahl
 	intro_fall = Spiel.fall
 	intro_new = force_new or not Spiel.hat_stand
 	intro_diff = Spiel.diff
@@ -2169,42 +2162,29 @@ func show_intro(force_new := false) -> void:
 
 var _intro_fk := -1   # Fokusplatz vor dem Neuzeichnen (Gamepad): die Wahl einer Klasse soll den Fokus nicht verschieben
 
+# Titel (4.4, H2): erst nur das bewegte Bild mit Schriftzug und Startknopf, die Wahl der Figur danach als Tafel am
+# rechten Rand. Bühne, Vorhang und Tafel baut titelbuehne.gd, die Inhalte der Tafel stehen hier.
 func _render_intro() -> void:
-	_intro_fk = fokus_index(overlay)
-	# Aushängeschild: dunkle Tafel auf dem Titelbild, oben der Schriftzug in getriebenem Gold unter der Flügelsonne
-	var v := _sheet(1.0, 820, true, "", "dunkel", "sonne", _intro_anim)
+	_intro_fk = -1 if _intro_anim else fokus_index(overlay)
+	if intro_stufe == 0:
+		Titelbuehne.vorhang(self)
+		_intro_anim = false
+		return
+	var v := Titelbuehne.wahl(self, _intro_anim)
 	_intro_anim = false
-	v.add_theme_constant_override("separation", 6 if game.touch else 12)
-	var zug := TextureRect.new()
-	zug.texture = Zier.tex("schriftzug")
-	zug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	zug.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	zug.custom_minimum_size = Vector2(0, 54 if game.touch else 92)
-	zug.tooltip_text = "Herz und Feder"
-	v.add_child(zug)
-	v.add_child(_para("ZWÖLF STUNDEN DURCH DIE DUAT · FASSUNG " + Spiel.FASSUNG, 13, GOLD, true))
-	v.add_child(Zier.leiste(0.0, "lotos", 16.0))
-	if game.touch:
-		# auf dem Handy knapp, damit der Startknopf ohne Rollen zu sehen ist
-		v.add_child(_para("Unten steht die Waage still. Steig mit der letzten Laterne aus Sandtor hinab, Stunde um Stunde, und finde heraus, wer sie angehalten hat.", 14, PARCH, true))
-	else:
-		_intro_story(v)
 	_intro_rest(v)
 
-func _intro_story(v: VBoxContainer) -> void:
-	# in schlichten Worten: worum es geht, wer du bist, was du tun sollst (3.0)
-	v.add_child(_para("Die alten Ägypter erzählten: Jede Nacht fährt die Sonne in einer Barke durch die Unterwelt, die Duat. Zwölf Stunden dauert die Fahrt. Kommt die Barke an, wird es Morgen.", 15, PARCH))
-	v.add_child(_para("Seit drei Nächten geht die Sonne später auf. Tief unten steht die Waage still, auf der die Herzen der Toten gegen eine Feder gewogen werden. Ohne Gewogene zieht niemand die Barke.", 15, PARCH))
-	v.add_child(_para("In Sandtor, der letzten Stadt vor dem Westen, liegt deine kleine Schwester Nebet im Fieber. Es bricht im Morgengrauen, wenn eines kommt. Die Priester geben dir ihre letzte Laterne. Diese Nacht hat zwölf Stunden: Steig hinab und hol den Morgen. Jemand ist dir eine Stunde voraus. Was du unterwegs entscheidest, macht dein Herz leichter oder schwerer, und am Ende wird auch deins gewogen.", 15, DIM))
-
 func _intro_rest(v: VBoxContainer) -> void:
+	v.add_child(_para("WÄHLE DEINE KLASSE" if intro_new else "DEINE FIGUR", 13, GOLD, true))
+	v.add_child(Zier.leiste(0.0, "lotos", 14.0))
 	if not intro_new:
-		v.add_child(_para("Spielstand: %s%s, Stufe %d, %d von %d Seiten im Buch des Thot." % [Spiel.CLS[Spiel.cls].name, " (Hardcore)" if Spiel.hc else "", Spiel.lvl, Spiel.evid.size(), Daten.EVID.size()], 15, TEAL))
+		v.add_child(_para("%s%s, Stufe %d, %d von %d Seiten im Buch des Thot." % [Spiel.CLS[Spiel.cls].name, " (Hardcore)" if Spiel.hc else "", Spiel.lvl, Spiel.evid.size(), Daten.EVID.size()], 15, TEAL))
 	else:
-		if not game.touch:
-			v.add_child(_para("WÄHLE DEINE KLASSE", 12, GOLD, true))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		# zwei mal zwei Karten: die Tafel ist schmal, das Bild daneben soll frei bleiben
+		var row := GridContainer.new()
+		row.columns = 2
+		row.add_theme_constant_override("h_separation", 10)
+		row.add_theme_constant_override("v_separation", 10)
 		for c in Klassen.ORDER:
 			row.add_child(_class_card(c))
 		v.add_child(row)
@@ -2255,6 +2235,10 @@ func _intro_rest(v: VBoxContainer) -> void:
 	var go := func(): game.start_game(intro_new, intro_diff, intro_hc, intro_cls, intro_fall)
 	primary_btn = _button(_taste("  %s  [E]  " % ("Die Nacht betreten" if intro_new else "Weiterspielen")), true, go)
 	btns.add_child(primary_btn)
+	# zurück zum Vorhang (wie Esc und B)
+	var zurueck: Callable = secondary
+	btns.add_child(_button("  Zurück  ", false, zurueck))
+	(overlay.get_meta("fuss", v) as Control).add_child(btns)   # unten an der Tafel, ohne Rollen (titelbuehne.gd)
 	if not intro_new:
 		var nb := _button("  Neue Figur anlegen  ", false, func(): pass)
 		for c in nb.pressed.get_connections():
@@ -2263,28 +2247,10 @@ func _intro_rest(v: VBoxContainer) -> void:
 			game.sfx.play("ui")
 			intro_new = true
 			_render_intro())
-		btns.add_child(nb)
-	v.add_child(btns)
-	if not intro_new:
+		v.add_child(nb)
 		v.add_child(_para("„Neue Figur anlegen“ löscht den Spielstand, sobald die neue Figur die Nacht betritt.", 12, Color(DIM, 0.7)))
-	# Werkstatt (Fassung 2.3): Figuren aus der Figurenfabrik. Nur die Darstellung ändert sich, der Spielstand bleibt, wie er ist.
-	var werk := HBoxContainer.new()
-	werk.add_theme_constant_override("separation", 10)
-	var sk := _button("  Schaukasten  ", false, func(): pass)
-	for c in sk.pressed.get_connections():
-		sk.pressed.disconnect(c.callable)
-	sk.pressed.connect(func():
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://schau.tscn"))
-	sk.custom_minimum_size = Vector2(0, 36)
-	if game.touch:
-		# am Handy in die Reihe des Startknopfs: so bleibt alles ohne Rollen sichtbar
-		sk.custom_minimum_size = Vector2(0, 46)
-		btns.add_child(sk)
-	else:
-		werk.add_child(sk)
-		v.add_child(werk)
 	primary = go
+	secondary = zurueck
 	if _intro_fk >= 0 and pad_aktiv:
 		fokus_setze(overlay, _intro_fk)
 	else:

@@ -24,11 +24,19 @@ uniform float leib_z = 0.0;   // Mitte des Leibes (für die Welle)
 uniform float schwanz_z = -0.1; // ab hier wächst die Welle zum Schwanz hin
 uniform vec3 kopf_piv = vec3(0.0); // Halsansatz: Ohren drehen mit dem Kopf (Maus, Vierbeiner)
 
+// Höhe des Freilands (gelaende.gd): der Schatten des Vogels liegt auf den Dünen
+global uniform sampler2D gelaende_hoehe : filter_linear;
+global uniform vec4 gelaende_feld;
+
 instance uniform float gang = 0.0;
 instance uniform float tempo = 0.0;
 instance uniform vec4 pose = vec4(0.0);
 instance uniform vec4 farbe : source_color = vec4(1.0);
 instance uniform float zeit0 = 0.0;
+// Schnittebene (4.4): Was hinter ihr liegt, wird nicht gezeichnet. So schlüpft eine Eidechse in einen Mauerspalt
+// (Ebene = Mauerfläche) oder ein Käfer gräbt sich ein (Ebene = Boden). xyz Normale nach außen, w Abstand; 0 = aus.
+instance uniform vec4 schnitt = vec4(0.0);
+varying vec3 welt_p;
 
 varying float unten;
 varying float spitze;
@@ -234,12 +242,15 @@ void vertex() {
 	}
 	VERTEX = v;
 	NORMAL = normalize(n);
+	welt_p = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 #ifdef SCHATTEN
 	// Schatten eines fliegenden Vogels: flach auf den Boden gelegt, schräg versetzt wie vom Mond
 	vec4 w = MODEL_MATRIX * vec4(VERTEX, 1.0);
-	hoch = max(w.y, 0.0);
+	float boden = gelaende_feld.z > 0.0 ? texture(gelaende_hoehe, (w.xz - gelaende_feld.xy) * gelaende_feld.zw).r : 0.0;
+	hoch = max(w.y - boden, 0.0);
 	w.xz += vec2(0.3, 0.22) * hoch;
-	w.y = 0.04;
+	boden = gelaende_feld.z > 0.0 ? texture(gelaende_hoehe, (w.xz - gelaende_feld.xy) * gelaende_feld.zw).r : 0.0;
+	w.y = boden + 0.04;
 	VERTEX = (inverse(MODEL_MATRIX) * w).xyz;
 #endif
 }
@@ -249,6 +260,9 @@ void fragment() {
 	ALBEDO = vec3(0.03, 0.022, 0.015);
 	ALPHA = 0.5 * clamp(1.0 - hoch / 30.0, 0.3, 1.0);
 #else
+	if (dot(schnitt.xyz, schnitt.xyz) > 0.5 && dot(welt_p, schnitt.xyz) < schnitt.w) {
+		discard;
+	}
 	vec4 tx = texture(tafel, UV);
 	vec3 a = tx.rgb * farbe.rgb;
 	a = mix(a, bauch * farbe.rgb, unten * bauch_an);

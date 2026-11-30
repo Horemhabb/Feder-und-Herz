@@ -41,6 +41,7 @@ static func _boden(welt: Node) -> void:
 	boden_n.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	cs.shape = WorldBoundaryShape3D.new()
+	Gelaende.physik_boden(cs)   # Freiland: der Boden hat Hügel (gelaende.gd)
 	boden_n.add_child(cs)
 	welt.add_child(boden_n)
 
