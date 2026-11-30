@@ -67,9 +67,6 @@ static func setzen(g: Node, art: String, pos: Vector3, rot: float, gross := 1.0,
 	mi.global_position = pos
 	mi.rotation.y = rot
 	mi.scale = Vector3.ONE * gross
-	# jedes Exemplar etwas anders getönt: mal satter, mal staubiger
-	var t := randf_range(-1.0, 1.0)
-	mi.set_instance_shader_parameter("ton", Color(1.0 + t * 0.06, 1.0 + t * 0.02, 1.0 - t * 0.08) * randf_range(0.9, 1.08))
 	return mi
 
 # Palme an einem Platz der Karte (Oase, Allee): meist eine Dattelpalme, manchmal mit Schösslingen am Fuß,
