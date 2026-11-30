@@ -109,7 +109,7 @@ func _ground() -> void:
 	if not k.indoor:
 		# in vier Schritten (Raster, Abstand, Höhe, Netz), dazwischen darf ein Bild durch (aufbau.gd, 4.6.2)
 		for i in Gelaende.SCHRITTE.size():
-			Gelaende.schritt(g, k, i)
+			await Gelaende.schritt(g, k, i)
 			Aufbau.mark("boden:" + str(Gelaende.SCHRITTE[i]))
 			await Aufbau.atem(g)
 		return

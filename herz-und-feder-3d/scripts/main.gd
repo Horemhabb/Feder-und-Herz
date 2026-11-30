@@ -214,6 +214,7 @@ func _welt_bauen() -> void:
 	dunkel = Dunkel.einhaengen(self)
 	dunkel.setzen(Dunkel.stufe_der(karte))
 	Bildrate.einhaengen(self)   # Schatten und Auflösung sparsam (bildrate.gd, 4.6.2)
+	Sichtruhe.einhaengen(self)   # Animationen nur im Bild (sichtruhe.gd, 4.6.3)
 	# Karte der Stunde oben rechts, mit Kartennebel im Dungeon
 	karte_ui = KarteAnzeige.new()
 	karte_ui.setup(self, karte)
@@ -226,6 +227,8 @@ func _welt_bauen() -> void:
 	karte_ui.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			toggle_karte())
+	# erst mit dem Eintreten zu sehen: sonst lag sie über der Tafel, solange die Stunde noch entsteht (4.6.3)
+	karte_ui.visible = started
 	hud.root.add_child(karte_ui)
 	Aufbau.mark("rest:karte")
 	# Grafikstufe: von Hand Gewähltes gilt (gespeichert, guete.gd); von selbst Gesenktes nur bis zum Ende der Sitzung
@@ -354,6 +357,7 @@ func begin() -> void:
 		set_fullscreen(true)
 	sfx.hush()
 	started = true
+	karte_ui.visible = true
 	sfx.music_set(area_music())
 	klang.starten(karte.kind if karte.indoor else "")
 	get_tree().paused = false
@@ -2335,6 +2339,18 @@ func mouse_ground() -> Vector3:
 		return hero.global_position
 	return Gelaende.strahl(from, dir)   # schneidet das Gelände (im Dungeon die Ebene y = 0)
 
+# Bodenpunkt unter dem Zeiger für die Physikschritte: einmal je Bild genügt, denn Zeiger und Kamera ändern sich nur
+# zwischen den Bildern. Bei wenigen Bildern je Sekunde laufen bis zu acht Schritte je Bild, und jeder schnitt den
+# Strahl neu mit dem Gelände (gemessen: der größte Einzelposten der Physik, 4.6.3).
+var _maus_bild := -1
+var _maus_ort := Vector3.ZERO
+func _maus_im_bild() -> Vector3:
+	var f := Engine.get_process_frames()
+	if f != _maus_bild:
+		_maus_bild = f
+		_maus_ort = mouse_ground()
+	return _maus_ort
+
 func foe_near(p: Vector3, r: float) -> Foe:
 	var best: Foe = null
 	var bd := r
@@ -2639,7 +2655,7 @@ func _physics_process_innen(delta: float) -> void:
 		var dir := Vector3.ZERO
 		if v.length() > 0.1:
 			dir = (Vector3(1, 0, -1).normalized() * v.x + Vector3(1, 0, 1).normalized() * v.y).normalized()
-		var mg := mouse_ground()
+		var mg := _maus_im_bild()
 		hero.aim = mg
 		if pad:
 			# Gamepad: Abzüge als Tasten (RT Fähigkeit der rechten Maustaste, LT Rotbier), A gehalten greift an
@@ -2745,6 +2761,7 @@ func _physics_process_innen(delta: float) -> void:
 func _spar_tick() -> void:
 	sfx.schleifen_sparen(hero.global_position)
 	Bildrate.ferne(self)   # Teilchen fern vom Bild ruhen (bildrate.gd)
+	Sichtruhe.tick(self)   # Animationen und Skelette außerhalb des Bildes ruhen (sichtruhe.gd)
 	var c := cam_pos
 	# Lichter: nur die nächsten brennen (je nach Grafikstufe 14, 8, 5 oder 3). Im Kompatibilitäts-Renderer rechnet jeder
 	# Bildpunkt einer Fläche alle Lichter durch, die sie erreichen; viele Lichter sind dort das Teuerste überhaupt.
@@ -2762,9 +2779,15 @@ func _spar_tick() -> void:
 		if nah[i][1].visible != an:
 			nah[i][1].visible = an
 
+var _fern_t := 0.0
 func _foes_sleep_far() -> void:
 	if freeze_foes:
 		return
+	# viermal je Sekunde genügt (sie schlafen ja); vorher in jedem Physikschritt für alle Gegner (4.6.3)
+	_fern_t -= get_physics_process_delta_time()
+	if _fern_t > 0.0:
+		return
+	_fern_t = 0.25
 	var c := hero.global_position
 	for f in foes:
 		var far: bool = f.state == Foe.St.SLEEP and f.global_position.distance_squared_to(c) > 48.0 * 48.0

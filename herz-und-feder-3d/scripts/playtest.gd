@@ -1191,6 +1191,7 @@ func run() -> void:
 	await pruef_leistung(G3)
 	await pruef_gruft(G3)
 	await pruef_start()
+	await pruef_web()
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
@@ -2442,3 +2443,93 @@ func pruef_start() -> void:
 		var oben := r.position.y / ts.y
 		var unten := r.end.y / ts.y
 		check("Titel: Porträt auf %dx%d zeigt Kopf und Augen (Bild %.0f–%.0f %% der Höhe)" % [karte.x, karte.y, oben * 100.0, unten * 100.0], oben <= 0.12 and unten >= 0.36)
+
+# Webfassung auf dem Prozessor (4.6.3): Rechenzeit zerteilt, Animationen nur im Bild, die Karte erst mit dem Eintreten,
+# der Sand des Aufbaus in kleinen Stücken, Titelvideo im Browser als HTML-Video, Rechentempo des Browsers.
+func pruef_web() -> void:
+	# a) Rechenzeit: jedes Bild in Teile zerlegt, Animationen in ihrem eigenen Band
+	Protokoll.rechenzeit.abholen()
+	for i in 6:
+		await get_tree().process_frame
+	var rz: Dictionary = Protokoll.rechenzeit.abholen()
+	check("Web: Rechenzeit zerteilt jedes Bild (%d Bilder, %s)" % [rz.bilder, Rechenzeit.text(rz)], rz.bilder >= 5 and rz.has("Physik") and rz.has("Animationen") and rz.has("Zeichnen"))
+	# b) die Karte liegt nicht über der Tafel, solange die Stunde entsteht; der Sand rechnet nicht mehr am Stück
+	var alt := g()
+	Aufbau.gestuft_erzwingen = true
+	alt.go_hour(Spiel.fall)
+	var G: Node = null
+	var karte_zu_frueh := false
+	var karte_gesehen := false
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+		G = g()
+		if G == null or G == alt or G.get("hud") == null:
+			continue
+		if G.karte_ui != null:
+			karte_gesehen = true
+			if G.karte_ui.is_visible_in_tree() and not G.started:
+				karte_zu_frueh = true
+		if G.welt_bereit():
+			break
+	Aufbau.gestuft_erzwingen = false
+	check("Web: die Karte bleibt verborgen, solange die Stunde entsteht", G != null and karte_gesehen and not karte_zu_frueh)
+	var laengstes := 0.0
+	var wo := ""
+	for b in Aufbau.bild_zeiten:
+		if b[0] > laengstes:
+			laengstes = b[0]
+			wo = b[1]
+	var sand_schritte := Aufbau.bild_zeiten.filter(func(b): return str(b[1]).begins_with("boden:")).size()
+	check("Web: der Sand entsteht über viele Bilder (%d), das längste Bild des Aufbaus %.0f ms (bei %s)" % [sand_schritte, laengstes, wo], sand_schritte >= 4 and laengstes < 300.0)
+	await wait(1.4)
+	await key(KEY_E)
+	await wait(0.6)
+	check("Web: mit dem Eintreten ist die Karte da", G.started and G.karte_ui.is_visible_in_tree())
+	# c) Animationen und Skelette ruhen außer Sicht, im Bild laufen sie
+	G.freeze_foes = true
+	var fern: Foe = null
+	var nah: Foe = null
+	var ebenen: Array[Plane] = G.cam.get_frustum()
+	for f in G.foes:
+		if f.ap == null or f.skel == null or f.state == Foe.St.DEAD:
+			continue
+		var c: Vector3 = f.global_position + Vector3(0, Sichtruhe.MITTE, 0)
+		var drin := true
+		for e in ebenen:
+			if e.distance_to(c) > Sichtruhe.RAND:
+				drin = false
+		if not drin and fern == null:
+			fern = f
+		elif drin and nah == null:
+			nah = f
+	if nah == null and fern != null:
+		for f in G.foes:
+			if f != fern and f.ap != null and f.skel != null and f.state != Foe.St.DEAD:
+				nah = f
+				break
+		nah.global_position = G.hero.global_position + Vector3(2.5, 0, 0)
+	Sichtruhe.tick(G)
+	check("Web: Animation und Skelett eines Gegners außer Sicht ruhen", fern != null and fern.ap.process_mode == Node.PROCESS_MODE_DISABLED and fern.skel.process_mode == Node.PROCESS_MODE_DISABLED)
+	check("Web: Animation und Skelett eines Gegners im Bild laufen (%d ruhen)" % Sichtruhe.ruhend, nah != null and nah.ap.process_mode == Node.PROCESS_MODE_INHERIT and nah.skel.process_mode == Node.PROCESS_MODE_INHERIT and nah.ap.process_priority == Rechenzeit.BAND_ANIM)
+	check("Web: die Figur selbst animiert immer", G.hero.ap.process_mode == Node.PROCESS_MODE_INHERIT)
+	if fern:
+		var war: Vector3 = fern.global_position
+		fern.global_position = G.hero.global_position + Vector3(-2.5, 0, 1.0)
+		Sichtruhe.tick(G)
+		check("Web: kommt er ins Bild, läuft seine Animation weiter", fern.ap.process_mode == Node.PROCESS_MODE_INHERIT and not fern.ap.has_meta("sichtruhe"))
+		fern.global_position = war
+	G.freeze_foes = false
+	# d) Physik: der Zeiger wird einmal je Bild mit dem Gelände geschnitten
+	var m1: Vector3 = G._maus_im_bild()
+	check("Web: Bodenpunkt unter dem Zeiger je Bild einmal (gleich wie direkt gerechnet)", m1.distance_to(G.mouse_ground()) < 0.01)
+	# e) was nur im Browser gilt, lässt den Rechner, wie er war
+	check("Web: Spielfläche mit Alphakanal nur im Browser", ProjectSettings.has_setting("display/window/per_pixel_transparency/allowed.web") and not bool(ProjectSettings.get_setting("display/window/per_pixel_transparency/allowed", false)))
+	check("Web: auf dem Rechner kein HTML-Video und keine Tempomessung (Godot spielt das Titelvideo)", not Webfilm.moeglich() and Webtempo.messen() == "" and not Webtempo.ohne_jit)
+	check("Web: auf dem Rechner bleibt die Engine bei 8 Physikschritten je Bild", Engine.max_physics_steps_per_frame == 8 and Webtempo.WEB_SCHRITTE < 8)
+	var loch := Webfilm.Filmloch.new()
+	check("Web: das Filmloch schreibt Durchsicht (blend_disabled), auf dem Rechner gibt es keins", "blend_disabled" in (loch.material as ShaderMaterial).shader.code and Webfilm.loch("res://ui/titel.webp", null, true) == null)
+	loch.free()
+	var css := Webfilm.Filmloch.css([1.12, 0.0, 1.0], 0.5)
+	check("Web: Fahrt über den Film als CSS wie szene.gd (Zoom 1,12 mit Tiefe 0,5, unten: %s)" % css, "scale(1.06)" in css and ", 3.0%)" in css)
+	check("Web: Hinweis für Browser ohne Beschleunigung nennt den Weg", "Sicherheit" in Webtempo.text() or "Optimierung" in Webtempo.text())

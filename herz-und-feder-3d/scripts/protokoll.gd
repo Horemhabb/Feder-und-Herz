@@ -49,6 +49,7 @@ class Fanger extends Logger:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	konsole = "--protokoll-konsole" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(ORDNER)
 	_aufraeumen()
 	var jetzt := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
@@ -63,6 +64,7 @@ func _ready() -> void:
 		grafik = str(info)
 		schreib("Browser-Grafik: " + grafik)
 		schreib(Webtempo.messen())   # rechnet der Browser mit Beschleunigung (JIT)? (webtempo.gd)
+		Webtempo.einstellen()
 	else:
 		grafik = RenderingServer.get_video_adapter_name()
 	var g := grafik.to_lower()
@@ -72,7 +74,6 @@ func _ready() -> void:
 	fanger = Fanger.new()
 	fanger.p = self
 	OS.add_logger(fanger)
-	konsole = "--protokoll-konsole" in OS.get_cmdline_user_args()
 	rechenzeit = Rechenzeit.new()
 	add_child(rechenzeit)
 
@@ -174,13 +175,14 @@ func _abschnitt() -> void:
 	if g and "foes" in g and g.started:
 		var wach: int = g.foes.filter(func(f): return f.state == Foe.St.FIGHT).size()
 		var lichter: int = g.lichter.filter(func(l): return is_instance_valid(l) and l.visible).size() if "lichter" in g else -1
-		lage = " · 3D-Auflösung %d %%" % int(get_viewport().scaling_3d_scale * 100.0) + " · Stunde %d · Gegner %d (wach %d) · Lichter an %d · Raumklänge an %d · Grafik %s" % [Spiel.fall, g.foes.size(), wach, lichter, g.sfx.schleifen_aktiv, g.GUETE_NAME[g.guete]]
+		lage = " · 3D-Auflösung %d %%" % int(get_viewport().scaling_3d_scale * 100.0) + " · Stunde %d · Gegner %d (wach %d) · Lichter an %d · Raumklänge an %d · Grafik %s · außer Sicht ruhen %d Animationen und Skelette" % [Spiel.fall, g.foes.size(), wach, lichter, g.sfx.schleifen_aktiv, g.GUETE_NAME[g.guete], Sichtruhe.ruhend]
 	var pf := Engine.get_physics_frames()
 	var schritte := float(pf - physik_zuletzt) / maxf(1.0, bilder)
 	physik_zuletzt = pf
-	schreib("LEISTUNG %.1f Bilder/s · Zeitlupe %d %% · Physikschritte je Bild %.1f · schlechtestes Bild %.0f ms · Ruckler über 50 ms: %d · Zeichenaufrufe %d · Dreiecke %d · schlechtestes Bild der letzten Sekunde (ms): Verarbeitung samt Zeichnen %.1f, Physik %.1f%s" % [
+	schreib("LEISTUNG %.1f Bilder/s · Zeitlupe %d %% · Physikschritte je Bild %.1f · schlechtestes Bild %.0f ms · Ruckler über 50 ms: %d · Zeichenaufrufe %d (Oberfläche %d) · Dreiecke %d · schlechtestes Bild der letzten Sekunde (ms): Verarbeitung samt Zeichnen %.1f, Physik %.1f%s" % [
 		bilder / t, int(zeitlupe / t * 100.0), schritte, schlechtestes, ruckler,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, lage])
 	schreib("  " + Rechenzeit.text(rechenzeit.abholen()))

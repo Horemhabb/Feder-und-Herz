@@ -12,7 +12,7 @@ class_name Aufbau extends RefCounted
 # Solange die Welt nicht steht, wacht ein kleiner Knoten (Wacht): Die 3D-Welt bleibt ungezeichnet, und der Knopf
 # „Eintreten“ der Tafel zeigt den Fortschritt statt sich drücken zu lassen.
 
-const BUDGET := 45.0          # so lange darf ein Bild rechnen, bevor der Aufbau eins freigibt (ms)
+const BUDGET := 30.0          # so lange darf ein Bild rechnen, bevor der Aufbau eins freigibt (ms; 4.6.3: vorher 45)
 # ungefähre Anteile der Schritte am ganzen Aufbau (für den Fortschritt auf dem Knopf)
 const GEWICHT := {"plan": 0.1, "boden": 0.22, "mauern": 0.12, "baukunst": 0.06, "dinge": 0.12, "rudel": 0.14,
 	"orte": 0.04, "leben": 0.08, "gelaende": 0.03, "rest": 0.06}
