@@ -2707,6 +2707,8 @@ func _process_innen(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("cut_hero", hero.global_position)
 	var t := Time.get_ticks_msec() * 0.001
 	for tc in torches:
+		if not tc.l.visible:
+			continue   # abgeschaltet (_spar_tick): nicht flackern lassen, jedes Setzen geht an die Grafik
 		tc.l.light_energy = tc.get("e", 1.9) * (1.0 + sin(t * 9.0 + tc.ph) * 0.11 + sin(t * 23.0 + tc.ph * 2.0) * 0.06)
 	for w in wisps:
 		var n: Node3D = w.n

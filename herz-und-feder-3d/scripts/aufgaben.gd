@@ -136,6 +136,7 @@ func _zeile() -> Dictionary:
 	# Glanz hinter der Zeile (leuchtet bei einer Änderung auf)
 	var glanz := ColorRect.new()
 	glanz.color = Color(1.0, 0.78, 0.35, 0.0)
+	glanz.visible = false   # unsichtbar auch für die Grafik: ein durchsichtiges Rechteck kostet sonst einen Zeichenaufruf
 	glanz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(glanz)
 	var h := HBoxContainer.new()
@@ -208,7 +209,9 @@ func _melden(z: Dictionary, erledigt: bool) -> void:
 	z.satz_t = WACH_ZEIT
 	var tw: Tween = z.glanz.create_tween()
 	z.glanz.color.a = 0.42
+	z.glanz.visible = true
 	tw.tween_property(z.glanz, "color:a", 0.0, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(Callable(z.glanz, "hide"))
 	if erledigt:
 		var ic: TextureRect = z.ic
 		ic.pivot_offset = Vector2(6.5, 6.5)

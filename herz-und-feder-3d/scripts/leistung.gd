@@ -90,6 +90,9 @@ func abschnitt(name: String, dauer: float, waehrend := Callable()) -> Dictionary
 		mittel += b
 	mittel /= n
 	var p95: float = sortiert[mini(sortiert.size() - 1, int(sortiert.size() * 0.95))] if not sortiert.is_empty() else 0.0
+	# Ruckler: Bilder, die mehr als doppelt so lang dauern wie das mittlere (Shader übersetzen, Aufbau, Müllabfuhr …)
+	var median: float = sortiert[sortiert.size() / 2] if not sortiert.is_empty() else 0.0
+	var ruckler := sortiert.filter(func(b): return b > median * 2.0).size()
 	var teile := []
 	for k in Protokoll.zeiten:
 		var d: float = (Protokoll.zeiten[k] - z0.get(k, 0)) / 1000.0 / n
@@ -101,9 +104,9 @@ func abschnitt(name: String, dauer: float, waehrend := Callable()) -> Dictionary
 		skript += t[1]
 	var r := {"ms": mittel, "p95": p95, "draw": info.draw / n, "obj": info.obj / n, "prim": info.prim / n, "skript": skript,
 		"z3d": info.z_3d / n, "zsch": info.z_schatten / n, "zui": info.z_ui / n, "o3d": info.o_3d / n, "osch": info.o_schatten / n,
-		"schritte": float(Engine.get_physics_frames() - p0) / n, "bilder": n}
-	schreib("LEISTUNG %-14s Bild %6.1f ms (95 %%: %6.1f) · Zeichenaufrufe %4d (3D %d, Schatten %d, Oberfläche %d) · Objekte 3D %d, Schatten %d · Dreiecke %7d · Skript %.1f ms (%.1f Physikschritte) · %d Bilder" % [
-		name, mittel, p95, r.draw, r.z3d, r.zsch, r.zui, r.o3d, r.osch, r.prim, skript, r.schritte, n])
+		"schritte": float(Engine.get_physics_frames() - p0) / n, "bilder": n, "ruckler": ruckler}
+	schreib("LEISTUNG %-14s Bild %6.1f ms (95 %%: %6.1f) · Zeichenaufrufe %4d (3D %d, Schatten %d, Oberfläche %d) · Objekte 3D %d, Schatten %d · Dreiecke %7d · Skript %.1f ms (%.1f Physikschritte) · %d Bilder, %d Ruckler" % [
+		name, mittel, p95, r.draw, r.z3d, r.zsch, r.zui, r.o3d, r.osch, r.prim, skript, r.schritte, n, ruckler])
 	if not teile.is_empty():
 		schreib("    Teile (ms je Bild): " + ", ".join(teile.map(func(t): return "%s %.2f" % [t[0], t[1]])))
 	ergebnisse[name] = r
@@ -169,6 +172,33 @@ func art_von(gi: GeometryInstance3D) -> String:
 			return "Mesh %d Stoffe" % mi.mesh.get_surface_count()
 		return "Mesh"
 	return gi.get_class()
+
+# verschiedene Shader, grob: eigene Shader nach Pfad oder Code, StandardMaterial3D nach den Merkmalen, aus denen Godot
+# seinen Shader baut (Durchsicht, Schattierung, Texturen, Leuchten, Plakat …)
+func shader_arten(G: Node) -> int:
+	var arten := {}
+	for n in G.find_children("*", "GeometryInstance3D", true, false):
+		var mats := []
+		if n.material_override:
+			mats.append(n.material_override)
+		elif n is MeshInstance3D and n.mesh:
+			for i in n.mesh.get_surface_count():
+				var m: Material = n.get_active_material(i)
+				if m:
+					mats.append(m)
+		elif n is CPUParticles3D and n.mesh:
+			for i in n.mesh.get_surface_count():
+				if n.mesh.surface_get_material(i):
+					mats.append(n.mesh.surface_get_material(i))
+		for m in mats:
+			if m is ShaderMaterial and m.shader:
+				arten[m.shader.get_instance_id()] = true
+			elif m is BaseMaterial3D:
+				var b: BaseMaterial3D = m
+				arten["%d|%d|%d|%d|%d|%s|%s|%s|%s|%d|%d|%s|%s" % [b.transparency, b.shading_mode, b.blend_mode, b.cull_mode, b.billboard_mode,
+					b.albedo_texture != null, b.normal_enabled, b.emission_enabled, b.vertex_color_use_as_albedo, b.texture_filter, b.depth_draw_mode,
+					b.uv1_triplanar, b.alpha_scissor_threshold if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.0]] = true
+	return arten.size()
 
 func zur_tafel(alt_id: int, max_s := 120.0) -> Node:
 	var t0 := Time.get_ticks_msec()
@@ -299,6 +329,7 @@ func stunde_messen(G: Node, st: int) -> void:
 	var k := "S%d " % st
 	schreib("LEISTUNG Stunde %d (%s): %s" % [st, "Dungeon" if G.karte.indoor else "Freiland", zaehlen(G)])
 	schreib("    %s" % zaehlen(G, true))
+	schreib("    Shader-Arten in der Welt (jede wird beim ersten Zeichnen übersetzt, im Browser langsam): %d" % shader_arten(G))
 	await abschnitt(k + "start", 3.0)
 	# Laufen: vom Eingang zum ersten großen Rudel, 9 m davor anhalten
 	var f: Foe = erstes_rudel(G)

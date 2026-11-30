@@ -5,14 +5,14 @@ class_name Bildrate extends RefCounted
 # warfen beide Schatten: Im Freiland lief der Boden mit seinem Shader dreimal über den ganzen Bildschirm.
 # Hier steht, was ein Bild billiger macht, ohne dass man es sieht:
 #   - nur ein Licht wirft Schatten: draußen der Mond, in Grüften die Laterne (dort ist der Mond fast aus)
-#   - der Mondschatten reicht so weit, wie die Kamera sieht (45 statt 70 m): weniger Körper in der Schattenkarte,
+#   - der Mondschatten reicht so weit, wie die Kamera sieht (48 statt 70 m): weniger Körper in der Schattenkarte,
 #     und dieselbe Karte ist auf kleinerer Fläche schärfer
 #   - Teilchen, Schilder, Bildtafeln und leuchtende Flächen (ungeschattet, durchscheinend) werfen keinen Schatten
 #   - im Browser rechnet die 3D-Welt höchstens mit so vielen Bildpunkten, wie die Stufe erlaubt (großer Bildschirm:
 #     3440 × 1440 sind fünf Millionen Bildpunkte); die Oberfläche bleibt scharf
 # Einhängepunkte: main.gd (_ready, set_low, guete_setzen), dunkel.gd (setzen, _zurueck).
 
-const MOND_WEITE := 45.0
+const MOND_WEITE := 48.0   # Bildrand oben: etwa 35 m Tiefe (Torblick 37 m), die Schatten blenden ab 80 % aus
 # 3D-Bildpunkte je Stufe im Browser (Millionen): Hoch etwa 1920 × 1200, darunter jeweils deutlich weniger
 const WEB_PIXEL := [2.8, 1.4, 0.8, 0.45]
 
