@@ -91,12 +91,17 @@ const BUS_STIMMEN := "Stimmen"
 const BUS_REGLER := {"musik": "Musik", "gera": "Geraeusche", "stimme": "Stimmen"}
 
 static func buse_anlegen() -> void:
-	for n in [BUS_MUSIK, BUS_GERAEUSCHE, BUS_STIMMEN]:
-		if AudioServer.get_bus_index(n) < 0:
-			AudioServer.add_bus()
-			var i := AudioServer.bus_count - 1
-			AudioServer.set_bus_name(i, n)
-			AudioServer.set_bus_send(i, "Master")
+	var fehlt := [BUS_MUSIK, BUS_GERAEUSCHE, BUS_STIMMEN].filter(func(n): return AudioServer.get_bus_index(n) < 0)
+	if fehlt.is_empty():
+		return
+	# Alle auf einmal über die Zahl der Busse (4.6.2), nicht mit add_bus(): Im Browser schob add_bus() ohne Stelle die
+	# neuen Busse vor die Hauptleitung (Godot 4.7, web), und alles, was als Probe spielt (fast jeder Klang), lief ins
+	# Leere. Gemessen in Chromium: Musik und Wind am Titel völlig stumm, mit dieser Reihenfolge hörbar.
+	var erster := AudioServer.bus_count
+	AudioServer.bus_count = erster + fehlt.size()
+	for j in fehlt.size():
+		AudioServer.set_bus_name(erster + j, fehlt[j])
+		AudioServer.set_bus_send(erster + j, "Master")
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
