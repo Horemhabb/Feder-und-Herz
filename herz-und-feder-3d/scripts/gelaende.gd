@@ -129,16 +129,25 @@ static var ecken := 0         # Ecken des Bodennetzes (Spieltest, Protokoll)
 
 static func bauen(g: Node, k: Karte) -> void:
 	for i in SCHRITTE.size():
-		schritt(g, k, i)
+		await schritt(g, k, i)
+
+# Jeder Schritt gibt unterwegs Bilder frei (Aufbau.atem, 4.6.3): Im Browser stand sonst bei jedem Schritt das Bild
+# (Protokoll vom 30.11.: Netz 4,1 s, Höhe 3,3 s an einem Stück). Die Zeiten zählen nur das Rechnen, nicht die Bilder.
+static var _pause := 0
+static func _atem(g: Node) -> void:
+	var u := Time.get_ticks_usec()
+	await Aufbau.atem(g)
+	_pause += Time.get_ticks_usec() - u
 
 static func schritt(g: Node, k: Karte, i: int) -> void:
 	var u := Time.get_ticks_usec()
+	_pause = 0
 	match i:
-		0: _schritt_raster(k)
-		1: _schritt_abstand()
-		2: _schritt_hoehe(k)
-		3: _schritt_netz(g, k)
-	zeiten[SCHRITTE[i]] = (Time.get_ticks_usec() - u) / 1000.0
+		0: await _schritt_raster(g, k)
+		1: await _schritt_abstand(g)
+		2: await _schritt_hoehe(g, k)
+		3: await _schritt_netz(g, k)
+	zeiten[SCHRITTE[i]] = (Time.get_ticks_usec() - u - _pause) / 1000.0
 	if i == SCHRITTE.size() - 1:
 		_b.clear()
 		var summe := 0.0
@@ -147,7 +156,7 @@ static func schritt(g: Node, k: Karte, i: int) -> void:
 		Protokoll.schreib("GELAENDE %d × %d Punkte, %d Ecken im Netz · %.0f ms (Raster %.0f, Abstand %.0f, Höhe %.0f, Netz %.0f)" % [
 			nx, nz, ecken, summe, zeiten.raster, zeiten.abstand, zeiten.hoehe, zeiten.netz])
 
-static func _schritt_raster(k: Karte) -> void:
+static func _schritt_raster(g: Node, k: Karte) -> void:
 	var C := Karte.CELL
 	var bw := Karte.GW * C
 	var bh := Karte.GH * C
@@ -196,6 +205,8 @@ static func _schritt_raster(k: Karte) -> void:
 	for iz in nz:
 		zeilen.append(_zellen(z0 + iz, C))
 	for iz in nz:
+		if iz % 24 == 0:
+			await _atem(g)
 		var zz: Array = zeilen[iz]
 		var zeile_aus := true    # ganze Zeile außerhalb der Karte: dort liegt kein Pflaster
 		for cz in zz:
@@ -249,11 +260,11 @@ static func _schritt_raster(k: Karte) -> void:
 	_b.mauer = mauer
 	_b.pfl = pfl
 
-static func _schritt_abstand() -> void:
-	_abstand(_b.flach)
-	_abstand(_b.mauer)
+static func _schritt_abstand(g: Node) -> void:
+	await _abstand(_b.flach, g)
+	await _abstand(_b.mauer, g)
 
-static func _schritt_hoehe(k: Karte) -> void:
+static func _schritt_hoehe(g: Node, k: Karte) -> void:
 	var C := Karte.CELL
 	var bw := Karte.GW * C
 	var bh := Karte.GH * C
@@ -282,6 +293,8 @@ static func _schritt_hoehe(k: Karte) -> void:
 	var farbe := PackedColorArray()
 	farbe.resize(n)
 	for iz in nz:
+		if iz % 8 == 0:
+			await _atem(g)
 		for ix in nx:
 			var i := iz * nx + ix
 			var x: float = x0 + ix
@@ -331,6 +344,8 @@ static func _schritt_hoehe(k: Karte) -> void:
 			farbe[i] = Color(v, v * (0.97 + cn * 0.06), v * (0.92 - cn * 0.1), smoothstep(4.0, RAND - 4.0, sd))
 	# Kämme etwas heller (feiner, trockener Sand), Senken etwas dunkler
 	for iz in range(2, nz - 2):
+		if iz % 24 == 0:
+			await _atem(g)
 		for ix in range(2, nx - 2):
 			var i := iz * nx + ix
 			var mitte := (hf[i - 2] + hf[i + 2] + hf[i - 2 * nx] + hf[i + 2 * nx]) * 0.25
@@ -345,12 +360,16 @@ static func _schritt_hoehe(k: Karte) -> void:
 static func _schritt_netz(g: Node, k: Karte) -> void:
 	maske_bild = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, _b.maske)
 	maske_tex = ImageTexture.create_from_image(maske_bild)
+	await _atem(g)
 	var hb := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, hf.to_byte_array())
 	hb.convert(Image.FORMAT_RH)
 	hoehe_tex = ImageTexture.create_from_image(hb)
+	await _atem(g)
 	var feld4 := Vector4(x0 - 0.5, z0 - 0.5, 1.0 / nx, 1.0 / nz)
 	_globale(hoehe_tex, feld4)
-	_netz(g, _b.farbe, feld4)
+	await _atem(g)
+	await _netz(g, _b.farbe, feld4)
+	await _atem(g)
 	_geroell(g, k)
 
 # Pflaster der Häuser nur bis zur Mauer (Feinschliff 4.5): Die Hauszellen sind ganz gepflastert (karte.gd, flr 2), die
@@ -400,9 +419,11 @@ static func _zellen(w: float, C: float) -> Array:
 	return [int(floorf(q))]
 
 # Abstandskarte in zwei Durchläufen (Schritte 1 und √2): Startwerte bleiben, alles andere wird Abstand in Metern
-static func _abstand(d: PackedFloat32Array) -> void:
+static func _abstand(d: PackedFloat32Array, g: Node = null) -> void:
 	const D := 1.4142
 	for iz in nz:
+		if g and iz % 32 == 0:
+			await _atem(g)
 		for ix in nx:
 			var i := iz * nx + ix
 			var v := d[i]
@@ -416,6 +437,8 @@ static func _abstand(d: PackedFloat32Array) -> void:
 					v = minf(v, d[i - nx + 1] + D)
 			d[i] = v
 	for iz in range(nz - 1, -1, -1):
+		if g and iz % 32 == 0:
+			await _atem(g)
 		for ix in range(nx - 1, -1, -1):
 			var i := iz * nx + ix
 			var v := d[i]
@@ -434,14 +457,18 @@ static func _abstand(d: PackedFloat32Array) -> void:
 # (bei „Grafik niedrig“ 2 m). Ebene Stücke haben am Rand Höhe 0 wie ihre Nachbarn: keine Risse.
 static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 	var mat: ShaderMaterial = g.boden_mat("sand_aussen", true)
+	await _atem(g)
 	mat.set_shader_parameter("gelaende", true)
 	mat.set_shader_parameter("maske", maske_tex)
 	mat.set_shader_parameter("maske_feld", feld4)
 	# Sand ohne Foto (4.6.2): Farbe, Korn und Rippel rechnet boden.gdshader selbst
 	mat.set_shader_parameter("sand_farbe", SAND)
 	mat.set_shader_parameter("tex_korn", load("res://textures/sandkorn.png"))
+	await _atem(g)
 	var pf: StandardMaterial3D = g.surf("pflaster")
+	await _atem(g)
 	var we: StandardMaterial3D = g.surf("weg")
+	await _atem(g)
 	if pf:
 		mat.set_shader_parameter("tex_pflaster", pf.albedo_texture)
 		mat.set_shader_parameter("tex_pflaster_n", pf.normal_texture)
@@ -457,6 +484,7 @@ static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 	# dank dieser Normalen ebenfalls glatt.)
 	var fein := 2 if g.low_gfx else 1
 	ecken = 0
+	await _atem(g)
 	for sz in range(0, nz - 1, STUECK):
 		for sx in range(0, nx - 1, STUECK):
 			var ex := mini(sx + STUECK, nx - 1)
@@ -475,6 +503,7 @@ static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 			mi.mesh = _stueck(sx, sz, ex, ez, schritt, farbe, mat)
 			mi.set_meta("gelaende_fest", true)
 			g.add_child(mi)
+			await _atem(g)
 
 # wie viele Punktlichter ein Stück erreichen (Spieltest, Fotos): sichtbare OmniLight3D, deren Kugel den Kasten schneidet
 static func lichter_an(g: Node, bx: AABB) -> int:

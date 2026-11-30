@@ -74,6 +74,7 @@ func abschnitt(name: String, dauer: float, waehrend := Callable()) -> Dictionary
 	info = {"draw": 0, "obj": 0, "prim": 0, "z_3d": 0, "z_schatten": 0, "z_ui": 0, "o_3d": 0, "o_schatten": 0, "o_ui": 0}
 	var z0: Dictionary = Protokoll.zeiten.duplicate()
 	var p0 := Engine.get_physics_frames()
+	Protokoll.rechenzeit.abholen()
 	zuletzt = 0
 	messen = true
 	var t0 := Time.get_ticks_msec()
@@ -109,6 +110,8 @@ func abschnitt(name: String, dauer: float, waehrend := Callable()) -> Dictionary
 		name, mittel, p95, r.draw, r.z3d, r.zsch, r.zui, r.o3d, r.osch, r.prim, skript, r.schritte, n, ruckler])
 	if not teile.is_empty():
 		schreib("    Teile (ms je Bild): " + ", ".join(teile.map(func(t): return "%s %.2f" % [t[0], t[1]])))
+	r["rechenzeit"] = Protokoll.rechenzeit.abholen()
+	schreib("    " + Rechenzeit.text(r.rechenzeit))
 	ergebnisse[name] = r
 	return r
 
