@@ -1186,6 +1186,7 @@ func run() -> void:
 	await pruef_wirtschaft()
 	await pruef_kampfbild(G3)
 	await pruef_gelaende(G3)
+	await pruef_sand(G3)
 	await pruef_feinschliff(G3)
 	await pruef_gruft(G3)
 	await geschichte()
@@ -2193,3 +2194,81 @@ func pruef_gruft(G: Node) -> void:
 	if get_tree().paused:
 		await key(KEY_E)
 		await wait(0.4)
+
+# Sand ohne Kanten (4.6.2): glatte Normalen über das ganze Netz, auch über Stückgrenzen; jede Ecke von ihren Dreiecken
+# geteilt (keine flache Schattierung); Rippel und Korn im Shader statt des wiederholten Sandfotos; Korn mit Mipmaps;
+# warme Farbe; auf jeder Grafikstufe derselbe Sand-Weg; Rechenzeit des Aufbaus gemessen.
+func pruef_sand(G: Node) -> void:
+	if G == null or G.karte.indoor:
+		return
+	var mat: ShaderMaterial = G.boden_mat("sand_aussen", true)
+	var netze := []
+	for c in G.get_children():
+		if c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.surface_get_material(0) == mat:
+			netze.append(c.mesh)
+	# Normalen: an jeder Ecke wie aus dem Höhenraster, an Nähten in beiden Stücken gleich; keine doppelten Ecken
+	var gesehen := {}
+	var naht := 0
+	var naht_schief := 0
+	var doppelt := 0
+	var falsch := 0
+	var ecken := 0
+	for am in netze:
+		var arr: Array = am.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		ecken += v.size()
+		var hier := {}
+		for i in v.size():
+			var key := Vector2i(roundi(v[i].x), roundi(v[i].z))
+			if hier.has(key):
+				doppelt += 1
+			hier[key] = true
+			if gesehen.has(key):
+				naht += 1
+				if (gesehen[key] as Vector3).dot(nr[i]) < 0.9999:
+					naht_schief += 1
+			else:
+				gesehen[key] = nr[i]
+			var innen: bool = v[i].x > Gelaende.x0 + 1.5 and v[i].z > Gelaende.z0 + 1.5 and v[i].x < Gelaende.x0 + Gelaende.nx - 2.5 and v[i].z < Gelaende.z0 + Gelaende.nz - 2.5
+			if innen and nr[i].dot(Gelaende.normale(v[i].x, v[i].z)) < 0.995:
+				falsch += 1
+		if idx.size() < v.size() * 3:   # ein Gitter teilt jede innere Ecke unter sechs Dreiecken
+			doppelt += 1
+	check("Sand: Bodennetz da (%d Stücke, %d Ecken)" % [netze.size(), ecken], netze.size() > 10 and ecken == Gelaende.ecken)
+	check("Sand: Normalen an den Stücknähten gleich (%d Nahtecken, %d abweichend)" % [naht, naht_schief], naht > 100 and naht_schief == 0)
+	check("Sand: geteilte Ecken, keine flache Schattierung (%d doppelt), Normalen wie das Gelände (%d abweichend)" % [doppelt, falsch], doppelt == 0 and falsch == 0)
+	# Shader: Rippel und Korn selbst gerechnet, Korn mit Mipmaps und linearer Filterung, keine nächste-Nachbar-Filter
+	var code: String = mat.shader.code
+	var korn: Texture2D = mat.get_shader_parameter("tex_korn")
+	var imp := ConfigFile.new()
+	var mip := imp.load("res://textures/sandkorn.png.import") == OK and bool(imp.get_value("params", "mipmaps/generate", false))
+	check("Sand: Rippel im Shader, Korn mit Mipmaps (%s)" % ("ja" if mip else "nein"),
+		mat.get_shader_parameter("gelaende") == true and korn != null and mip and "rippel(" in code and "fwidth(" in code
+		and "uniform sampler2D tex_korn : filter_linear_mipmap" in code and not "filter_nearest" in code)
+	# Farbe: warm (rot vor grün vor blau) und hell genug für die Nacht
+	var sf: Color = mat.get_shader_parameter("sand_farbe")
+	check("Sand: warme Farbe %s" % str(sf), sf.r > sf.g and sf.g > sf.b and sf.b > 0.3 and sf.get_luminance() > 0.6)
+	# jede Grafikstufe: derselbe Sand-Weg, das Netz bleibt (keine gröbere Schattierung), nur der Aufwand sinkt
+	var von_hand: bool = Protokoll.guete_von_hand
+	var stufe0: int = G.guete
+	var stufen_ok := true
+	for st in 4:
+		G.guete_von_hand(st)
+		await wait(0.1)
+		var ecken_jetzt := 0
+		for c in G.get_children():
+			if c is MeshInstance3D and c.has_meta("gelaende_fest") and c.mesh is ArrayMesh and c.mesh.surface_get_material(0) == mat:
+				ecken_jetzt += c.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size()
+		stufen_ok = stufen_ok and ecken_jetzt == ecken and mat.get_shader_parameter("gelaende") == true and mat.get_shader_parameter("use_normal") == (st == 0)
+	if von_hand:
+		G.guete_von_hand(stufe0)
+	else:
+		G.guete_von_hand(-1)
+	check("Sand: auf jeder Grafikstufe dasselbe Netz und derselbe Sand-Weg", stufen_ok)
+	var z: Dictionary = Gelaende.zeiten
+	var summe := 0.0
+	for t in z.values():
+		summe += t
+	check("Sand: Aufbau in Schritten gemessen (%.0f ms: %s)" % [summe, str(z)], z.size() == Gelaende.SCHRITTE.size() and summe < 4000.0)

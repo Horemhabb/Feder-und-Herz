@@ -24,6 +24,10 @@ const STUECK := 32          # Stützpunkte je Netzstück
 const WIND := Vector2(0.83, 0.56)
 const FLACH_VON := 0.4      # bis hierher (m) ganz eben um Flaches ...
 const FLACH_BIS := 10.0     # ... ab hier volle Höhe
+# Farbe des Sandes (4.6.2): warm und hell genug, dass er unter dem blauen Mond nicht grau wird. Bis 4.6.1 wurde das
+# Sandfoto noch einmal mit Sandfarbe getönt; doppelt getönt war es orange und im Mondlicht braungrau.
+const SAND := Color(0.84, 0.70, 0.42)
+const FLECKEN := 0.42       # Stärke der Farbflecken in den Ecken (bis 4.6.1: 0,55, von oben wirkten sie wie Schmutz)
 
 static var an := false
 static var hf := PackedFloat32Array()
@@ -107,7 +111,39 @@ static func _globale(tex: Texture2D, feld: Vector4) -> void:
 	RenderingServer.global_shader_parameter_set("gelaende_feld", feld)
 
 # ---------------------------------------------------------------- Aufbau
+# Aufbau in Schritten (4.6.2): Jeder Schritt lässt sich einzeln aufrufen, etwa einer je Bild, damit der Aufbau im
+# Browser nicht in einem Stück hängt (bauen ruft alle nacheinander). Die Reihenfolge ist fest; der Zwischenstand liegt
+# in _b. Die Rechenzeit je Schritt steht in zeiten (Millisekunden) und im Protokoll.
+#   raster   Rauschen anlegen (zwei randi()), was eben bleibt, Pflaster und Weg je Stützpunkt
+#   abstand  Abstandskarten zu allem Flachen und zu den Mauern
+#   hoehe    Höhe, Maske für den Boden-Shader, Farbe der Ecken; danach gilt hoehe(x, z)
+#   netz     Texturen, Bodennetz, Geröll
+const SCHRITTE := ["raster", "abstand", "hoehe", "netz"]
+static var zeiten := {}
+static var _b := {}
+static var ecken := 0         # Ecken des Bodennetzes (Spieltest, Protokoll)
+
 static func bauen(g: Node, k: Karte) -> void:
+	for i in SCHRITTE.size():
+		schritt(g, k, i)
+
+static func schritt(g: Node, k: Karte, i: int) -> void:
+	var u := Time.get_ticks_usec()
+	match i:
+		0: _schritt_raster(k)
+		1: _schritt_abstand()
+		2: _schritt_hoehe(k)
+		3: _schritt_netz(g, k)
+	zeiten[SCHRITTE[i]] = (Time.get_ticks_usec() - u) / 1000.0
+	if i == SCHRITTE.size() - 1:
+		_b.clear()
+		var summe := 0.0
+		for t in zeiten.values():
+			summe += t
+		Protokoll.schreib("GELAENDE %d × %d Punkte, %d Ecken im Netz · %.0f ms (Raster %.0f, Abstand %.0f, Höhe %.0f, Netz %.0f)" % [
+			nx, nz, ecken, summe, zeiten.raster, zeiten.abstand, zeiten.hoehe, zeiten.netz])
+
+static func _schritt_raster(k: Karte) -> void:
 	var C := Karte.CELL
 	var bw := Karte.GW * C
 	var bh := Karte.GH * C
@@ -119,13 +155,13 @@ static func bauen(g: Node, k: Karte) -> void:
 	# Rauschen: so viele randi() wie früher in welt.gd › _ground (gleiche Karte bei gleichem --seed)
 	var s1 := randi()
 	var s2 := randi()
-	var nb := _rausch(s1, 0.012)        # weite Wellen
-	var nw := _rausch(s1 + 1, 0.02)     # verbiegt die Dünenkämme
-	var nf := _rausch(s1 + 2, 0.016)    # Dünenfelder: wo Kämme stehen und wo sie auslaufen
-	var nr := _rausch(s1 + 3, 0.018)    # einzelne Rücken
-	var nv := _rausch(s1 + 4, 0.35)     # Verwehung und Geröll ungleichmäßig
-	var nc := _rausch(s2, 0.035)        # Farbflecken (wie bisher)
-	var nc2 := _rausch(s2 + 1, 0.16)
+	_b.nb = _rausch(s1, 0.012)        # weite Wellen
+	_b.nw = _rausch(s1 + 1, 0.02)     # verbiegt die Dünenkämme
+	_b.nf = _rausch(s1 + 2, 0.016)    # Dünenfelder: wo Kämme stehen und wo sie auslaufen
+	_b.nr = _rausch(s1 + 3, 0.018)    # einzelne Rücken
+	_b.nv = _rausch(s1 + 4, 0.35)     # Verwehung und Geröll ungleichmäßig
+	_b.nc = _rausch(s2, 0.035)        # Farbflecken (wie bisher)
+	_b.nc2 = _rausch(s2 + 1, 0.16)
 	# --- was eben bleiben muss: Startwerte der Abstandskarte (0 auf Flachem, negativ = Halbmesser um einen Punkt)
 	var flach := PackedFloat32Array()
 	flach.resize(n)
@@ -147,23 +183,37 @@ static func bauen(g: Node, k: Karte) -> void:
 					flach[i] = 0.0
 					if w:
 						mauer[i] = 0.0
-	# Pflaster/Weg: Anteil der Zellen, die einen Stützpunkt berühren (Ecken 1/4, Kanten 1/2)
+	# Pflaster/Weg: Anteil der Zellen, die einen Stützpunkt berühren (Ecken 1/4, Kanten 1/2). Welche Zellen eine
+	# Spalte und eine Zeile berühren, steht vorab in Listen (4.6.2: vorher je Punkt neu gerechnet, das kostete).
+	var spalten := []
+	for ix in nx:
+		spalten.append(_zellen(x0 + ix, C))
+	var zeilen := []
 	for iz in nz:
+		zeilen.append(_zellen(z0 + iz, C))
+	for iz in nz:
+		var zz: Array = zeilen[iz]
+		var zeile_aus := true    # ganze Zeile außerhalb der Karte: dort liegt kein Pflaster
+		for cz in zz:
+			if cz >= 0 and cz < Karte.GH:
+				zeile_aus = false
+		if zeile_aus:
+			continue
 		for ix in nx:
-			var wx: float = x0 + ix
-			var wz: float = z0 + iz
+			var xs: Array = spalten[ix]
 			var a := 0.0
 			var b := 0.0
-			var cnt := 0
-			for cz in _zellen(wz, C):
-				for cx in _zellen(wx, C):
-					cnt += 1
+			for cz in zz:
+				for cx in xs:
 					if Karte.in_grid(cx, cz):
 						var f := k.flr[Karte.gi(cx, cz)]
 						if f == 2:
 							a += 1.0
 						elif f == 3:
 							b += 1.0
+			if a + b == 0.0:
+				continue
+			var cnt := float(zz.size() * xs.size())
 			var i := iz * nx + ix
 			pfl[i * 2] = int(a / cnt * 255.0)
 			pfl[i * 2 + 1] = int(b / cnt * 255.0)
@@ -191,12 +241,38 @@ static func bauen(g: Node, k: Karte) -> void:
 		var i := _idx(wp.x, wp.y)
 		if i >= 0:
 			flach[i] = minf(flach[i], -float(pr[1]))
-	_abstand(flach)
-	_abstand(mauer)
-	# --- Höhe
+	_b.flach = flach
+	_b.mauer = mauer
+	_b.pfl = pfl
+
+static func _schritt_abstand() -> void:
+	_abstand(_b.flach)
+	_abstand(_b.mauer)
+
+static func _schritt_hoehe(k: Karte) -> void:
+	var C := Karte.CELL
+	var bw := Karte.GW * C
+	var bh := Karte.GH * C
+	var n := nx * nz
+	var nb: FastNoiseLite = _b.nb
+	var nw: FastNoiseLite = _b.nw
+	var nf: FastNoiseLite = _b.nf
+	var nr: FastNoiseLite = _b.nr
+	var nv: FastNoiseLite = _b.nv
+	var nc: FastNoiseLite = _b.nc
+	var nc2: FastNoiseLite = _b.nc2
+	var flach: PackedFloat32Array = _b.flach
+	var mauer: PackedFloat32Array = _b.mauer
+	var pfl: PackedByteArray = _b.pfl
+	# Becken vorab als Listen (Mitte, Halbmesser in Metern): kein Nachschlagen in Wörterbüchern je Punkt
+	var becken_m := PackedVector2Array()
+	var becken_r := PackedFloat32Array()
+	for p in k.pools:
+		becken_m.append(p.p * C)
+		becken_r.append(float(p.r) * C)
+	var nb_ := becken_m.size()
+	hf = PackedFloat32Array()
 	hf.resize(n)
-	var nacht := PackedFloat32Array()
-	nacht.resize(n)
 	var maske := PackedByteArray()
 	maske.resize(n * 4)
 	var farbe := PackedColorArray()
@@ -210,35 +286,36 @@ static func bauen(g: Node, k: Karte) -> void:
 			var ax := maxf(-x, x - bw)
 			var az := maxf(-z, z - bh)
 			var sd := Vector2(maxf(ax, 0.0), maxf(az, 0.0)).length() + minf(maxf(ax, az), 0.0)
-			# Dünen: Kämme quer zum Wind, geschlängelt
-			var wx := nw.get_noise_2d(x, z) * 11.0
-			var wz := nw.get_noise_2d(x + 517.0, z - 291.0) * 11.0
-			var ph := ((x + wx) * WIND.x + (z + wz) * WIND.y) / 24.0 + nb.get_noise_2d(x * 0.7, z * 0.7) * 0.5
-			var s := ph - floorf(ph)
-			var duene := smoothstep(0.0, 0.68, s) if s < 0.68 else 1.0 - smoothstep(0.68, 1.0, s)
-			var feld := clampf(0.25 + nf.get_noise_2d(x, z) * 1.1, 0.0, 1.0)
-			var r := 1.0 - absf(nr.get_noise_2d(x, z))
-			var roh := duene * 1.9 * feld + nb.get_noise_2d(x, z) * 1.2 + pow(r, 5.0) * 1.5 - 0.45
-			# jenseits der Karte höhere Dünen, die ansteigen
-			roh *= 1.0 + 1.3 * smoothstep(0.0, 24.0, sd)
-			roh += 6.5 * smoothstep(-12.0, 30.0, sd)
-			# Wall um die Oase
-			for p in k.pools:
-				var dp: float = Vector2(x, z).distance_to(p.p * C) - float(p.r) * C
-				roh += 1.2 * exp(-pow((dp - 7.5) / 4.5, 2.0))
 			var m := smoothstep(FLACH_VON, FLACH_BIS, flach[i])
+			var vw := 0.5 + 0.5 * nv.get_noise_2d(x, z)
+			var roh := 0.0
+			# auf Flachem (m = 0) bleibt die Höhe 0: dort sparen wir uns die Dünen
+			if m > 0.0:
+				# Dünen: Kämme quer zum Wind, geschlängelt
+				var wx := nw.get_noise_2d(x, z) * 11.0
+				var wz := nw.get_noise_2d(x + 517.0, z - 291.0) * 11.0
+				var ph := ((x + wx) * WIND.x + (z + wz) * WIND.y) / 24.0 + nb.get_noise_2d(x * 0.7, z * 0.7) * 0.5
+				var s := ph - floorf(ph)
+				var duene := smoothstep(0.0, 0.68, s) if s < 0.68 else 1.0 - smoothstep(0.68, 1.0, s)
+				var feld := clampf(0.25 + nf.get_noise_2d(x, z) * 1.1, 0.0, 1.0)
+				var r := 1.0 - absf(nr.get_noise_2d(x, z))
+				roh = duene * 1.9 * feld + nb.get_noise_2d(x, z) * 1.2 + pow(r, 5.0) * 1.5 - 0.45
+				# jenseits der Karte höhere Dünen, die ansteigen
+				roh *= 1.0 + 1.3 * smoothstep(0.0, 24.0, sd)
+				roh += 6.5 * smoothstep(-12.0, 30.0, sd)
+			# Wall um die Oase, nasser Sand am Wasser
+			var nass := 0.0
+			for j in nb_:
+				var dm := Vector2(x, z).distance_to(becken_m[j]) - becken_r[j]
+				if m > 0.0:
+					roh += 1.2 * exp(-pow((dm - 7.5) / 4.5, 2.0))
+				nass = maxf(nass, 1.0 - smoothstep(0.0, 2.6 + vw * 1.4, dm - 0.5))
 			var pa := pfl[i * 2] / 255.0
 			var pw := pfl[i * 2 + 1] / 255.0
-			var vw := 0.5 + 0.5 * nv.get_noise_2d(x, z)
 			var nah := 1.0 - smoothstep(0.0, 2.2, mauer[i])
 			var verweht := 0.3 * nah * (0.45 + 0.55 * vw) * (1.0 - clampf(pa + pw, 0.0, 1.0))
 			hf[i] = roh * m + verweht
-			nacht[i] = smoothstep(4.0, RAND - 4.0, sd)
 			# Maske für den Boden-Shader
-			var nass := 0.0
-			for p in k.pools:
-				var dp: float = Vector2(x, z).distance_to(p.p * C) - (float(p.r) * C + 0.5)
-				nass = maxf(nass, 1.0 - smoothstep(0.0, 2.6 + vw * 1.4, dp))
 			var geroell := nah * (0.35 + 0.65 * vw) if mauer[i] > 0.01 else 0.0
 			maske[i * 4] = pfl[i * 2]
 			maske[i * 4 + 1] = pfl[i * 2 + 1]
@@ -246,26 +323,30 @@ static func bauen(g: Node, k: Karte) -> void:
 			maske[i * 4 + 3] = int(clampf(geroell, 0.0, 1.0) * 255.0)
 			# Farbflecken (hellere Verwehungen, dunklere Senken), Alpha: Übergang in die Nacht am Rand
 			var cn: float = nc.get_noise_2d(x, z) * 0.75 + nc2.get_noise_2d(x, z) * 0.25
-			var v := clampf(0.82 + cn * 0.55, 0.5, 1.25)
-			farbe[i] = Color(v, v * (0.97 + cn * 0.06), v * (0.92 - cn * 0.1), nacht[i])
+			var v := clampf(0.84 + cn * FLECKEN, 0.6, 1.2)
+			farbe[i] = Color(v, v * (0.97 + cn * 0.06), v * (0.92 - cn * 0.1), smoothstep(4.0, RAND - 4.0, sd))
 	# Kämme etwas heller (feiner, trockener Sand), Senken etwas dunkler
 	for iz in range(2, nz - 2):
 		for ix in range(2, nx - 2):
 			var i := iz * nx + ix
 			var mitte := (hf[i - 2] + hf[i + 2] + hf[i - 2 * nx] + hf[i + 2 * nx]) * 0.25
-			var c := farbe[i]
 			var f := clampf(1.0 + (hf[i] - mitte) * 0.9, 0.85, 1.15)
-			farbe[i] = Color(c.r * f, c.g * f, c.b * f, c.a)
+			if f != 1.0:
+				var c := farbe[i]
+				farbe[i] = Color(c.r * f, c.g * f, c.b * f, c.a)
+	_b.maske = maske
+	_b.farbe = farbe
 	an = true
-	# Texturen
-	maske_bild = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, maske)
+
+static func _schritt_netz(g: Node, k: Karte) -> void:
+	maske_bild = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, _b.maske)
 	maske_tex = ImageTexture.create_from_image(maske_bild)
 	var hb := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, hf.to_byte_array())
 	hb.convert(Image.FORMAT_RH)
 	hoehe_tex = ImageTexture.create_from_image(hb)
 	var feld4 := Vector4(x0 - 0.5, z0 - 0.5, 1.0 / nx, 1.0 / nz)
 	_globale(hoehe_tex, feld4)
-	_netz(g, farbe, feld4)
+	_netz(g, _b.farbe, feld4)
 	_geroell(g, k)
 
 # Pflaster der Häuser nur bis zur Mauer (Feinschliff 4.5): Die Hauszellen sind ganz gepflastert (karte.gd, flr 2), die
@@ -349,11 +430,12 @@ static func _abstand(d: PackedFloat32Array) -> void:
 # (bei „Grafik niedrig“ 2 m). Ebene Stücke haben am Rand Höhe 0 wie ihre Nachbarn: keine Risse.
 static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 	var mat: ShaderMaterial = g.boden_mat("sand_aussen", true)
-	mat.set_shader_parameter("tint", Color(0.86, 0.74, 0.56))
 	mat.set_shader_parameter("gelaende", true)
 	mat.set_shader_parameter("maske", maske_tex)
 	mat.set_shader_parameter("maske_feld", feld4)
-	mat.set_shader_parameter("periode", float(g.surf("sand_aussen").get_meta("period")))
+	# Sand ohne Foto (4.6.2): Farbe, Korn und Rippel rechnet boden.gdshader selbst
+	mat.set_shader_parameter("sand_farbe", SAND)
+	mat.set_shader_parameter("tex_korn", load("res://textures/sandkorn.png"))
 	var pf: StandardMaterial3D = g.surf("pflaster")
 	var we: StandardMaterial3D = g.surf("weg")
 	if pf:
@@ -365,7 +447,12 @@ static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 		var art: Array = g.BODEN_ART.get("t06_pflaster", [2, Vector2.ZERO, Vector2.ZERO])
 		mat.set_shader_parameter("pflaster_a", art[1])
 		mat.set_shader_parameter("pflaster_b", art[2])
+	# Die Normalen jeder Ecke kommen aus dem 1-m-Raster (Nachbarn links, rechts, vorn, hinten), auch über Stückgrenzen
+	# hinweg: Nachbarstücke haben an ihrer Naht dieselben Normalen, das Licht läuft ohne Kante durch. (4.6.2: Die
+	# grobe Stufe greift in der Praxis nie, weil die Grafikstufe erst nach dem Bau der Welt gesetzt wird; sie wäre
+	# dank dieser Normalen ebenfalls glatt.)
 	var fein := 2 if g.low_gfx else 1
+	ecken = 0
 	for sz in range(0, nz - 1, STUECK):
 		for sx in range(0, nx - 1, STUECK):
 			var ex := mini(sx + STUECK, nx - 1)
@@ -392,31 +479,50 @@ static func _stueck(sx: int, sz: int, ex: int, ez: int, schritt: int, farbe: Pac
 	var zs := range(sz, ez + 1, schritt)
 	if zs[-1] != ez:
 		zs.append(ez)
+	# Felder vorab in voller Größe (4.6.2): Anhängen Punkt für Punkt kostete im Browser spürbar Zeit
+	var w: int = xs.size()
+	var anz: int = w * zs.size()
 	var v := PackedVector3Array()
+	v.resize(anz)
 	var nr := PackedVector3Array()
+	nr.resize(anz)
 	var co := PackedColorArray()
+	co.resize(anz)
 	var uv := PackedVector2Array()
+	uv.resize(anz)
 	var tg := PackedFloat32Array()
+	tg.resize(anz * 4)
+	var j := 0
 	for iz in zs:
+		var oben: int = maxi(iz - 1, 0) * nx
+		var unten: int = mini(iz + 1, nz - 1) * nx
+		var z: float = z0 + iz
 		for ix in xs:
 			var i: int = iz * nx + ix
 			var x: float = x0 + ix
-			var z: float = z0 + iz
-			v.append(Vector3(x, hf[i], z))
+			v[j] = Vector3(x, hf[i], z)
 			var l: float = hf[iz * nx + maxi(ix - 1, 0)]
 			var r: float = hf[iz * nx + mini(ix + 1, nx - 1)]
-			var u: float = hf[maxi(iz - 1, 0) * nx + ix]
-			var d: float = hf[mini(iz + 1, nz - 1) * nx + ix]
-			nr.append(Vector3(l - r, 2.0, u - d).normalized())
-			co.append(farbe[i])
-			uv.append(Vector2(x, z))
-			tg.append_array([1.0, 0.0, 0.0, 1.0])
-	var w: int = xs.size()
+			nr[j] = Vector3(l - r, 2.0, hf[oben + ix] - hf[unten + ix]).normalized()
+			co[j] = farbe[i]
+			uv[j] = Vector2(x, z)
+			tg[j * 4] = 1.0
+			tg[j * 4 + 3] = 1.0
+			j += 1
 	var idx := PackedInt32Array()
-	for j in zs.size() - 1:
+	idx.resize((w - 1) * (zs.size() - 1) * 6)
+	var q := 0
+	for jz in zs.size() - 1:
 		for i in w - 1:
-			var a := j * w + i
-			idx.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
+			var a := jz * w + i
+			idx[q] = a
+			idx[q + 1] = a + 1
+			idx[q + 2] = a + w
+			idx[q + 3] = a + 1
+			idx[q + 4] = a + w + 1
+			idx[q + 5] = a + w
+			q += 6
+	ecken += v.size()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v

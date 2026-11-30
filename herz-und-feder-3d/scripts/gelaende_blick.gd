@@ -3,6 +3,8 @@ extends Fotos
 # Spielsicht und mit einer eigenen Kamera aus der Nähe und flach über dem Boden. So lässt sich vorher und nachher
 # vergleichen, ob der Sand nach Wüste aussieht oder nach Teppich: Kachelgrenzen, Ränder an Pflaster und Becken,
 # Hügel im Streiflicht, das Ende der Karte. Bilder nach test_out/fotos/gelaende_NN_<stelle>_<blick>.png.
+# „--stufe=0,1,2,3“ fotografiert dieselben Stellen auf jeder Grafikstufe (Hoch, Niedrig, Sparsam, Minimal; 4.6.2),
+# „--stellen=frei,start“ nur diese Stellen. Name dann gelaende_NN_<stelle>_<blick>_s<stufe>.png.
 
 var cam2: Camera3D
 
@@ -10,8 +12,13 @@ func run() -> void:
 	t_start = Time.get_ticks_msec()
 	await wait(1.6)
 	var G := g()
+	# erst der Vorhang, dann die Wahl der Figur (titelbuehne.gd): zweimal drücken
 	if not G.hud.press_primary():
 		fehler("der Startknopf ließ sich nicht drücken")
+		return ende()
+	await wait(0.8)
+	if not G.hud.press_primary():
+		fehler("der Startknopf der Wahl ließ sich nicht drücken")
 		return ende()
 	G = await auf_tafel(G)
 	if G == null:
@@ -22,7 +29,6 @@ func run() -> void:
 			G = await auf_tafel(G)
 			if G == null:
 				return ende()
-		G.guete_von_hand(0)
 		Spiel.merke("akt_%d_n%d" % [Stunden.akt(Spiel.fall), Stunden.night_of(Spiel.fall)])
 		await wait(0.3)
 		G.hud.press_primary()
@@ -31,9 +37,28 @@ func run() -> void:
 		ruhig(G)
 		await wait(1.0)
 		freimachen(G)
-		for st in stellen(G):
-			await stelle(G, h, st[0], st[1])
+		for stufe in stufen():
+			G.guete_von_hand(stufe)
+			endung = "" if stufen().size() == 1 and stufe == 0 else "_s%d" % stufe
+			for st in stellen(G):
+				if nur_stellen().is_empty() or st[0] in nur_stellen():
+					await stelle(G, h, st[0], st[1])
+		G.guete_von_hand(-1)
 	ende()
+
+var endung := ""
+
+func stufen() -> Array:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--stufe="):
+			return Array(a.substr(8).split(",")).map(func(t): return int(t))
+	return [0]
+
+func nur_stellen() -> Array:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--stellen="):
+			return Array(a.substr(10).split(","))
+	return []
 
 # Stellen: Eingang, offenes Land, Oase, Mauerfuß, Kartenrand
 func stellen(G: Node) -> Array:
@@ -78,17 +103,17 @@ func stelle(G: Node, h: int, name: String, p: Vector3) -> void:
 	G.cam_pos = p
 	ruhig(G)
 	await wait(0.8)
-	shot("gelaende_%02d_%s_spiel" % [h, name])
+	shot("gelaende_%02d_%s_spiel%s" % [h, name, endung])
 	var fuss: Vector3 = G.hero.global_position
 	# nah und schräg: halb so weit wie die Spielkamera, flacher
 	await eigene(fuss + Vector3(5.0, 5.5, 7.0), fuss + Vector3(-1.0, 0.4, -1.5))
-	shot("gelaende_%02d_%s_nah" % [h, name])
+	shot("gelaende_%02d_%s_nah%s" % [h, name, endung])
 	# flach über dem Boden: Hügel, Rippel und Ränder im Streiflicht
 	await eigene(fuss + Vector3(9.0, 2.4, 11.0), fuss + Vector3(-8.0, 0.2, -10.0))
-	shot("gelaende_%02d_%s_flach" % [h, name])
+	shot("gelaende_%02d_%s_flach%s" % [h, name, endung])
 	if name == "frei":
 		await eigene(fuss + Vector3(28.0, 46.0, 28.0), fuss)
-		shot("gelaende_%02d_%s_hoch" % [h, name])
+		shot("gelaende_%02d_%s_hoch%s" % [h, name, endung])
 	cam2.queue_free()
 	cam2 = null
 	G.cam.make_current()
