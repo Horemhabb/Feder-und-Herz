@@ -567,10 +567,14 @@ func run() -> void:
 	G.drop("shard", h.global_position, 5, "", h.global_position + Vector3(0, 0, 0.5))
 	G.drop("mat", h.global_position, 20, "staub", h.global_position + Vector3(-0.5, 0, 0))
 	var sh0 := Spiel.shards
-	await wait(1.0)
-	# gezählt wird, was bei der Figur liegen blieb: Der eben besiegte Gegner lässt je nach Karte selbst etwas fallen,
-	# das weiter weg liegt und die bloße Zahl der Beutestücke verschob (die Prüfung schwankte von Lauf zu Lauf)
-	var liegt: Array = G.loot.filter(func(b): return is_instance_valid(b) and Vector2(b.global_position.x - h.global_position.x, b.global_position.z - h.global_position.z).length() < 1.2)
+	# warten, bis bei der Figur nichts mehr liegt (höchstens fünf Sekunden): Der eben besiegte Gegner lässt je nach Karte
+	# selbst noch etwas fallen, das einen Augenblick später landet; eine feste Wartezeit schwankte von Lauf zu Lauf
+	var liegt: Array = []
+	for i in 25:
+		await wait(0.2)
+		liegt = G.loot.filter(func(b): return is_instance_valid(b) and Vector2(b.global_position.x - h.global_position.x, b.global_position.z - h.global_position.z).length() < 1.2)
+		if liegt.is_empty() and Spiel.shards >= sh0 + 5 and i >= 4:
+			break
 	check("Beute wird beim Darüberstehen aufgehoben (Scherben %d -> %d, bei der Figur liegen noch %d: %s)" % [sh0, Spiel.shards, liegt.size(), ", ".join(liegt.map(func(b): return str(b.kind)))], Spiel.shards >= sh0 + 5 and liegt.is_empty())
 	check("ein Ring für den leeren Platz wird direkt angelegt", Spiel.eq.has("ring"))
 	var ring: Dictionary = Spiel.eq.ring
