@@ -165,7 +165,9 @@ const engine = new Engine(GODOT_CONFIG);
 	const knopf = document.getElementById('ton');
 	const tipp = document.getElementById('tipp');
 	let ctx = null, pegel = null, quelle = null, an = true, geladen = null, fertigWeg = false;
-	try { an = localStorage.getItem('hf_ladeklang') !== 'aus'; } catch (e) {}
+	// eigener Schlüssel seit 4.6.3: Bis 4.6.1 schaltete der erste Druck auf den Knopf den Klang AUS und merkte sich das.
+	// Wer so einmal „Stille“ bekam, hörte danach beim Laden nie etwas, bis er zweimal drückte. Die alte Wahl gilt nicht mehr.
+	try { localStorage.removeItem('hf_ladeklang'); an = localStorage.getItem('hf_ladeklang2') !== 'aus'; } catch (e) {}
 	function knopfZeigen() { knopf.textContent = an ? '♪ Klang' : '♪ Stille'; knopf.classList.toggle('aus', !an); }
 	knopfZeigen();
 	function starten() {
@@ -214,7 +216,7 @@ const engine = new Engine(GODOT_CONFIG);
 		// Früher schaltete der erste Druck den Klang ab, und erst ein zweiter brachte ihn (4.6.2).
 		const hoerbar = quelle !== null && ctx !== null && ctx.state === 'running';
 		an = !(an && hoerbar);
-		try { localStorage.setItem('hf_ladeklang', an ? 'an' : 'aus'); } catch (e) {}
+		try { localStorage.setItem('hf_ladeklang2', an ? 'an' : 'aus'); } catch (e) {}
 		knopfZeigen();
 		if (an) starten(); else ausblenden(0.6);
 	});
