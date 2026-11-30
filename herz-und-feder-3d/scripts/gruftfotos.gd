@@ -67,7 +67,7 @@ func run() -> void:
 	shot("gruft_eingang_spiel")
 	# Abstieg: Blende, Titel der Gruft
 	await gr.hinab()
-	await wait(0.5)
+	await wait(1.1)
 	shot("gruft_abstieg")
 	await wait(2.6)
 	ruhig(G)

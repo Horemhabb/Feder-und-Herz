@@ -112,29 +112,34 @@ func _flamme_bauen(e: Dictionary) -> void:
 	var glut := _mat("duese", Color(0.4, 0.28, 0.14), Color(1.0, 0.4, 0.1), 0.0).duplicate()
 	kopf.material_override = glut
 	n.add_child(kopf)
-	var feuer := CPUParticles3D.new()
+	# Feuerstoß aus dem gemalten Glutbild (textures/fx), ohne Bild aus weichen Kugeln
+	var menge := 18 if game.low_gfx else 40
+	var feuer: CPUParticles3D = Zierwelt.teilchen("glut", menge, 0.55, 1.1, Color(1.8, 0.85, 0.3))
+	if feuer == null:
+		feuer = CPUParticles3D.new()
+		feuer.amount = menge
+		var qm := SphereMesh.new()
+		qm.radius = 0.22
+		qm.height = 0.44
+		qm.radial_segments = 6
+		qm.rings = 3
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.albedo_color = Color(2.2, 0.9, 0.25)
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		qm.material = fm
+		feuer.mesh = qm
 	feuer.emitting = false
-	feuer.amount = 18 if game.low_gfx else 36
 	feuer.lifetime = 0.55
 	feuer.direction = Vector3(0, 0, 1)
-	feuer.spread = 9.0
+	feuer.spread = 10.0
 	feuer.initial_velocity_min = 9.0
 	feuer.initial_velocity_max = 11.5
-	feuer.gravity = Vector3(0, 1.0, 0)
-	feuer.scale_amount_min = 0.6
-	feuer.scale_amount_max = 1.4
-	var qm := SphereMesh.new()
-	qm.radius = 0.22
-	qm.height = 0.44
-	qm.radial_segments = 6
-	qm.rings = 3
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.albedo_color = Color(2.2, 0.9, 0.25)
-	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	qm.material = fm
-	feuer.mesh = qm
+	feuer.gravity = Vector3(0, 1.5, 0)
+	feuer.scale_amount_min = 0.7
+	feuer.scale_amount_max = 1.6
+	feuer.local_coords = false
 	feuer.position = Vector3(0, 0.9, 0.35)
 	n.add_child(feuer)
 	var l := OmniLight3D.new()

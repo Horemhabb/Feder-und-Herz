@@ -365,6 +365,10 @@ func hinab(blende := true) -> void:
 	game.dunkel.setzen("")
 	game._set_light(karte.kind)
 	game.dunkel.setzen("gruft")
+	# das Dunkel trägt die Farbe der Stunde (ihre irrenden Lichter), in der überfluteten Kammer kälter
+	var farbe := Color(str(game.hdef.get("mote", "#bcd0e8")))
+	game.env.ambient_light_color = game.env.ambient_light_color.lerp(Color(0.35, 0.6, 0.75) if art == "flut" else farbe, 0.4)
+	game.env.fog_light_color = game.env.fog_light_color.lerp(farbe * 0.08, 0.6)
 	_klang(true)
 	var h: Hero = game.hero
 	h.global_position = Welt.cell_pos(karte.plan.start)
@@ -372,8 +376,10 @@ func hinab(blende := true) -> void:
 	h.face = atan2(-karte.plan.treppe.dir.x, -karte.plan.treppe.dir.y)
 	if game.pet:
 		game.pet.global_position = h.global_position + Vector3(-1.2, 0, 1.2)
-	game.cam_pos = h.global_position + Vector3(0, 3.0, 0)
 	game._place_cam(0.0, true)
+	# der Abstieg: Die Kamera kommt von den Stufen herab und weitet sich langsam (main.gd › _place_cam gleitet nach)
+	game.cam_pos = h.global_position + Vector3(karte.plan.treppe.dir.x, 0, karte.plan.treppe.dir.y) * 3.0 + Vector3(0, 3.5, 0)
+	game.cam.fov = 22.0
 	weg_von_treppe = false
 	raus_gefragt = false
 	Spiel.merke("gruft_betreten")
