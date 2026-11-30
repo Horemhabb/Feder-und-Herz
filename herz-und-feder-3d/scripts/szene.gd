@@ -171,6 +171,8 @@ func _ready() -> void:
 		hud_vorher = game.hud.root.visible
 		game.hud.root.visible = false
 	_bauen()
+	for x in daten.get("einstellungen", []):
+		Webfilm.vorladen(str(x.get("bild", "")))   # Filme der Szene schon laden (webfilm.gd)
 	vorhang.color = SCHWARZ
 	vorhang.modulate.a = 1.0
 	_naechste_einstellung()
@@ -523,6 +525,17 @@ func _bild(art: Array) -> void:
 			# hat seine eigene Fahrt; die Kamera fährt nur halb so weit mit, die Lichter-Ebene entfällt. Damit es nicht
 			# vor der Zeit stehen bleibt (H3), läuft es so viel langsamer oder schneller, dass es mit der Einstellung
 			# endet (höchstens ein Fünftel); danach trägt die Fahrt das letzte Bild weiter.
+			# im Browser spielt der Browser den Film selbst, hinter der Spielfläche, die Fahrt als CSS (webfilm.gd, 4.6.3)
+			var wl: Webfilm.Filmloch = null
+			if Zier.videos_an(game) and Webfilm.hat_film(art[1]):
+				wl = Webfilm.loch(art[1], buehne.get_child(-1), false, Vector2(0.5, 0.5), 0.0, clampf(Webfilm.laenge(art[1]) / maxf(1.0, dauer_e - 0.5), 0.8, 1.2))
+			if wl:
+				buehne.add_child(wl)
+				buehne.move_child(wl, 0)
+				var fw: Array = e.get("fahrt", [[1.04, 0.0, 0.0], [1.14, 0.0, -0.2]])
+				wl.fahrt(fw[0], fw[1], 0.5, dauer_e)
+				ebenen[-1][1] = 0.5
+				return
 			var v := _video(art[1], false)
 			if v:
 				buehne.add_child(v)

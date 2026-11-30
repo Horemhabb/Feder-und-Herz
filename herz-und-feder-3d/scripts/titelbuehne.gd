@@ -26,6 +26,8 @@ var hud                       # Hud (untypisiert wie überall: die Skripte kenne
 var unten: TextureRect        # Schleier unten: trägt Schriftzug und Knöpfe
 var rechts: TextureRect       # Schleier rechts: liegt hinter der Tafel der Wahl
 var video: Control
+var bild: Control             # das stehende Bild; im Browser geht es, sobald der Film dahinter läuft (webfilm.gd)
+var filmloch: Webfilm.Filmloch   # im Browser: dahinter spielt der Browser selbst das Video (webfilm.gd)
 var _t := 0.0
 var _gemeldet := false
 
@@ -49,10 +51,15 @@ func _ready() -> void:
 	name = "Titelbuehne"
 	mouse_filter = MOUSE_FILTER_IGNORE
 	process_mode = PROCESS_MODE_ALWAYS   # der Titel hält das Spiel an; das Video soll trotzdem laufen
-	var bild := Ausschnitt.neu(load(BILD), BILD_FOKUS)
+	bild = Ausschnitt.neu(load(BILD), BILD_FOKUS)
 	bild.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(bild)
-	var rahmen: Control = Zier.video(BILD, true, _web_zeit()) if Zier.videos_an(hud.game if hud else null, true) else null
+	# im Browser spielt der Browser selbst den Film, hinter der Spielfläche (webfilm.gd); sonst Godot
+	filmloch = Webfilm.loch(BILD, bild, true, BILD_FOKUS)
+	if filmloch:
+		add_child(filmloch)
+		move_child(bild, -1)   # das stehende Bild über dem Loch, bis der Film läuft
+	var rahmen: Control = Zier.video(BILD, true, _web_zeit()) if filmloch == null and Zier.videos_an(hud.game if hud else null, true) else null
 	if rahmen:
 		# das Video im selben Ausschnitt wie das Bild darunter
 		video = Deckend.new()
@@ -70,6 +77,7 @@ func _ready() -> void:
 	rechts = _verlauf(Vector2(0, 0), Vector2(1, 0), [0.0, 0.42, 0.62, 1.0], [0.0, 0.0, 0.45, 0.72])
 	rechts.modulate.a = 0.0
 	add_child(rechts)
+	Webtempo.hinweis(self)   # rechnet der Browser ohne Beschleunigung, steht oben, was zu tun ist (webtempo.gd)
 	# hinter der Bühne muss die 3D-Welt nicht gezeichnet werden: So läuft der Titel auch auf schwachen Geräten flüssig
 	# (main.gd prüft das nur, solange es selbst läuft; der Titel hält das Spiel aber an)
 	get_viewport().disable_3d = true
@@ -115,6 +123,8 @@ func _process(delta: float) -> void:
 			JavaScriptBridge.eval("window.hfTitelDa && window.hfTitelDa()", true)
 
 func _bild_steht() -> bool:
+	if filmloch:
+		return _t > 0.15 and filmloch.laeuft
 	if video == null:
 		return _t > 0.1
 	var vp: VideoStreamPlayer = video.get_child(0)

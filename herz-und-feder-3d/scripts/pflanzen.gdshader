@@ -12,7 +12,7 @@ uniform sampler2D tafel : source_color, filter_linear_mipmap, repeat_disable;
 uniform float wind = 1.0;          // 0 = still (niedrige Grafik bleibt beweglich, kostet fast nichts)
 uniform float schnitt = 0.42;
 uniform vec3 duerr : source_color = vec3(0.55, 0.42, 0.24);
-instance uniform vec4 ton : source_color = vec4(1.0);
+// Kein „instance uniform“ (4.6.4): Im Browser (WebGL) blieb es bei null, die Pflanzen waren ganz schwarz.
 
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
@@ -34,7 +34,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(tafel, UV);
-	vec3 col = c.rgb * ton.rgb;
+	vec3 col = c.rgb;
 	col = mix(col, duerr * (0.7 + 0.5 * c.g), COLOR.b);
 	ALBEDO = col * mix(0.45, 1.0, COLOR.a);
 	ALPHA = c.a;
