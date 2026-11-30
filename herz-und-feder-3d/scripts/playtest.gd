@@ -1707,7 +1707,7 @@ func pruef_kampfbild(G: Node) -> void:
 	await wait(0.2)
 	opfer.hit(1e9, h.global_position)
 	await wait(0.3)
-	check("Seelenlicht: der Gefallene gibt ein Licht frei (%d unterwegs)" % Wirkung.lichter, Wirkung.gezaehlt.seele == se0 + 1 and Wirkung.lichter >= 1)
+	check("Seelenlicht: der Gefallene gibt ein Licht frei (%d unterwegs)" % Wirkung.lichter, Wirkung.gezaehlt.seele >= se0 + 1 and Wirkung.lichter >= 1)   # >=: ein Gegner in der Nähe kann im selben Augenblick fallen (schwankte)
 	for i in 30:   # unter Last dauert der Flug zur Laterne länger als im Leerlauf: warten, bis beide fort sind
 		if Wirkung.lichter == 0 and Wirkung.steckende == 0:
 			break
