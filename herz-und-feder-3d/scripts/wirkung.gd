@@ -148,31 +148,38 @@ static func funkenstoss(g: Node, pos: Vector3, menge: int, farbe: Color, richtun
 	g.get_tree().create_timer(leben + 0.3, false).timeout.connect(p.queue_free)
 
 # ---------------------------------------------------------------- C1: Strahl des Re
+# Feinschliff 4.5: schlank statt einer weißen Wurst. Ein dünner, goldheller Kern; darum ein Mantel, in dem zwei Fäden
+# sich winden und Glutpakete von der Hand zum Ziel wandern. Die Macht zeigen Licht, Funken und Einschlag, nicht die Breite.
 const STRAHL_SHADER := """shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-uniform vec4 kern : source_color = vec4(1.0, 0.97, 0.86, 1.0);
-uniform vec4 mantel : source_color = vec4(1.0, 0.6, 0.16, 1.0);
+uniform vec4 kern : source_color = vec4(1.0, 0.9, 0.62, 1.0);
+uniform vec4 mantel : source_color = vec4(1.0, 0.52, 0.12, 1.0);
 uniform float kraft = 1.0;
 uniform float laenge = 10.0;
-uniform float halo = 0.0;      // 1: der weiche äußere Schein, 0: Kern und Mantel
+uniform float halo = 0.0;      // 1: der Mantel mit den Fäden, 0: der Kern
 uniform float wellen = 1.0;    // Stärke des Pulsierens (schlicht: weniger)
 varying float y_m;
 void vertex() {
 	y_m = (VERTEX.y + 0.5) * laenge;   // Meter ab der Hand (Zylinder der Höhe 1, +y zeigt nach vorn)
-	float p = 1.0 + wellen * (0.13 * sin(TIME * 31.0 - y_m * 1.4) + 0.07 * sin(TIME * 13.0 + y_m * 0.45));
+	float p = 1.0 + wellen * (0.16 * sin(TIME * 31.0 - y_m * 1.4) + 0.08 * sin(TIME * 13.0 + y_m * 0.45));
 	VERTEX.xz *= p;
 }
 void fragment() {
 	float mitte = abs(dot(NORMAL, VIEW));
+	// Glutpakete, die von der Hand zum Ziel laufen
 	float glut = 0.5 + 0.5 * sin(y_m * 1.6 - TIME * 26.0) * sin(y_m * 0.55 - TIME * 9.0 + 1.3);
 	float flacker = 0.9 + 0.1 * sin(TIME * 47.0) * sin(TIME * 23.0 + 0.7);
 	vec3 c;
 	if (halo > 0.5) {
-		c = mantel.rgb * pow(mitte, 2.2) * (0.22 + 0.3 * glut);
+		// zwei Fäden winden sich gegenläufig um den Kern
+		float a = UV.x * 6.2832;
+		float f1 = pow(0.5 + 0.5 * sin(a * 2.0 + y_m * 2.4 - TIME * 15.0), 6.0);
+		float f2 = pow(0.5 + 0.5 * sin(-a * 3.0 + y_m * 1.7 - TIME * 21.0 + 2.0), 8.0);
+		c = mantel.rgb * pow(mitte, 1.4) * (0.14 + 0.7 * (f1 * 0.8 + f2 * 0.55) * (0.6 + 0.6 * glut));
 	} else {
-		c = kern.rgb * pow(mitte, 5.0) * (1.25 + 0.45 * glut) + mantel.rgb * pow(mitte, 1.5) * (0.3 + 0.7 * glut);
+		c = kern.rgb * pow(mitte, 3.0) * (0.7 + 0.35 * glut) + mantel.rgb * pow(mitte, 1.2) * (0.2 + 0.45 * glut);
 	}
-	float ende = smoothstep(0.0, 0.35, y_m) * (1.0 - smoothstep(laenge - 1.4, laenge, y_m) * 0.85);
+	float ende = smoothstep(0.0, 0.5, y_m) * (1.0 - smoothstep(laenge - 1.4, laenge, y_m) * 0.85);
 	ALBEDO = c * kraft * ende * flacker;
 }"""
 
@@ -214,7 +221,9 @@ class Strahl extends Node3D:
 	var nach := 0.0
 	var vergeht := false
 	var laenge := 10.0
-	var breite := 0.2
+	const BREIT := 0.09       # Halbmesser des Kerns; der Mantel ist MANTEL-mal so breit
+	const MANTEL := 3.6
+	var breite := BREIT
 	var richtung := Vector3.FORWARD
 	var kern_mi: MeshInstance3D
 	var halo_mi: MeshInstance3D
@@ -237,10 +246,12 @@ class Strahl extends Node3D:
 		zyl.top_radius = 1.0
 		zyl.bottom_radius = 1.0
 		zyl.height = 1.0
-		zyl.radial_segments = 10 if not schlicht else 6
+		zyl.radial_segments = 8 if not schlicht else 6
 		zyl.rings = 28 if not schlicht else 14
 		zyl.cap_top = false
 		zyl.cap_bottom = false
+		var zyl_m: CylinderMesh = zyl.duplicate()   # der Mantel braucht mehr Kanten für die Fäden
+		zyl_m.radial_segments = 16
 		kern_mat = ShaderMaterial.new()
 		kern_mat.shader = Wirkung._strahl_shader()
 		kern_mat.set_shader_parameter("wellen", 0.6 if schlicht else 1.0)
@@ -249,14 +260,14 @@ class Strahl extends Node3D:
 			halo_mat = ShaderMaterial.new()
 			halo_mat.shader = Wirkung._strahl_shader()
 			halo_mat.set_shader_parameter("halo", 1.0)
-			halo_mi = _rohr(zyl, halo_mat)
-		hand = Wirkung.scheibe(Color(1.0, 0.85, 0.5), 1.9)
+			halo_mi = _rohr(zyl_m, halo_mat)
+		hand = Wirkung.scheibe(Color(1.0, 0.72, 0.36), 0.85)
 		add_child(hand)
 		boden = Wirkung.bodenfleck(Color(1.0, 0.62, 0.22, 0.32), Vector2(2.6, 1.0))
 		add_child(boden)
 		ende_n = Node3D.new()
 		add_child(ende_n)
-		ende_glanz = Wirkung.scheibe(Color(1.0, 0.78, 0.4), 1.6)
+		ende_glanz = Wirkung.scheibe(Color(1.0, 0.7, 0.32), 1.15)
 		ende_n.add_child(ende_glanz)
 		ende_funken = Wirkung.funken(6 if schlicht else 16, 0.45, 0.13, Color(1.0, 0.75, 0.35))
 		ende_funken.direction = Vector3(0, 0, 1)
@@ -266,7 +277,7 @@ class Strahl extends Node3D:
 		ende_funken.gravity = Vector3(0, -9.0, 0)
 		ende_funken.local_coords = false
 		ende_n.add_child(ende_funken)
-		glimmer = Wirkung.funken(6 if schlicht else 20, 0.5, 0.1, Color(1.0, 0.88, 0.55, 0.9))
+		glimmer = Wirkung.funken(6 if schlicht else 26, 0.55, 0.07, Color(1.0, 0.8, 0.45, 0.95))
 		glimmer.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		glimmer.direction = Vector3(0, 1, 0)
 		glimmer.spread = 180.0
@@ -308,7 +319,7 @@ class Strahl extends Node3D:
 		boden.position = Vector3(0, -von.y + 0.06, -laenge * 0.5)
 		boden.scale = Vector3(1.0, 1.0, laenge)
 		glimmer.position = Vector3(0, 0, -laenge * 0.5)
-		glimmer.emission_box_extents = Vector3(0.12, 0.12, laenge * 0.45)
+		glimmer.emission_box_extents = Vector3(0.16, 0.16, laenge * 0.45)
 		glimmer.emitting = true
 		if licht:
 			licht.position = Vector3(0, -0.4, -minf(laenge * 0.5, 6.0))
@@ -333,15 +344,15 @@ class Strahl extends Node3D:
 		var staerke := 1.0
 		if rest > 0.0:
 			rest -= delta
-			# gleich zu Beginn breit und gleißend, dann ein ruhiges, pulsierendes Brennen
-			breite = lerpf(breite, 0.2, 1.0 - exp(-delta * 10.0))
+			# gleich zu Beginn etwas breiter und heller, dann ein ruhiges, pulsierendes Brennen
+			breite = lerpf(breite, BREIT, 1.0 - exp(-delta * 10.0))
 			if hand_t > 0.12:
-				breite = 0.34
+				breite = BREIT * 1.6
 		else:
 			nach -= delta
 			vergeht = true
 			staerke = clampf(nach / NACH, 0.0, 1.0)
-			breite = lerpf(0.06, 0.2, staerke)
+			breite = lerpf(BREIT * 0.3, BREIT, staerke)
 			glimmer.emitting = false
 			ende_funken.emitting = false
 			if nach <= 0.0:
@@ -351,14 +362,14 @@ class Strahl extends Node3D:
 				return
 		var flacker := 0.85 + 0.15 * sin(t * 41.0) * sin(t * 17.0 + 0.4)
 		kern_mi.scale = Vector3(breite, laenge, breite)
-		kern_mat.set_shader_parameter("kraft", (1.0 + 0.6 * clampf(hand_t / 0.16, 0.0, 1.0)) * staerke)
+		kern_mat.set_shader_parameter("kraft", (1.0 + 0.35 * clampf(hand_t / 0.16, 0.0, 1.0)) * staerke)
 		if halo_mi:
-			halo_mi.scale = Vector3(breite * 3.4, laenge, breite * 3.4)
+			halo_mi.scale = Vector3(breite * MANTEL, laenge, breite * MANTEL)
 			halo_mat.set_shader_parameter("kraft", staerke * flacker)
 		hand_t = maxf(0.0, hand_t - delta)
-		var hs := 0.8 + 1.4 * (hand_t / 0.16) + 0.12 * sin(t * 37.0)
+		var hs := 0.75 + 0.7 * (hand_t / 0.16) + 0.1 * sin(t * 37.0)
 		hand.scale = Vector3.ONE * hs * maxf(staerke, 0.3)
-		(hand.material_override as StandardMaterial3D).albedo_color.a = (0.65 + 0.35 * hand_t / 0.16) * staerke
+		(hand.material_override as StandardMaterial3D).albedo_color.a = (0.5 + 0.3 * hand_t / 0.16) * staerke
 		ende_glanz.scale = Vector3.ONE * (0.9 + 0.25 * sin(t * 29.0)) * staerke
 		(boden.material_override as StandardMaterial3D).albedo_color.a = 0.3 * staerke * flacker
 		if licht:

@@ -102,13 +102,19 @@ static func _farbe(biege: float, flattern: float, duerr: float, licht: float) ->
 	return Color(clampf(biege, 0.0, 1.0), clampf(flattern, 0.0, 1.0), clampf(duerr, 0.0, 1.0), clampf(licht, 0.0, 1.0))
 
 # Stamm entlang eines Weges; Biegung wächst mit der Höhe
-static func _stamm(g: Gestalt, weg: Array, r: Array, rinde: String, hoehe: float, seg := 9, biege_oben := 0.25) -> void:
+# baender: [Phase, Frequenz 1, Frequenz 2] für helle und dunkle Bänder entlang des Stamms (leer: gleichmäßig)
+static func _stamm(g: Gestalt, weg: Array, r: Array, rinde: String, hoehe: float, seg := 9, biege_oben := 0.25, baender := []) -> void:
 	g.atlas = feld(rinde)
 	var l := 0.0
 	for i in weg.size() - 1:
 		l += (weg[i + 1] - weg[i]).length()
 	g.atlas_laenge = maxf(l, 3.0)
-	g.biege = func(p: Vector3) -> Color: return _farbe(pow(clampf(p.y / hoehe, 0.0, 1.0), 1.6) * biege_oben, 0.0, 0.0, 0.85 + 0.15 * clampf(p.y / hoehe, 0.0, 1.0))
+	if baender.is_empty():
+		g.biege = func(p: Vector3) -> Color: return _farbe(pow(clampf(p.y / hoehe, 0.0, 1.0), 1.6) * biege_oben, 0.0, 0.0, 0.85 + 0.15 * clampf(p.y / hoehe, 0.0, 1.0))
+	else:
+		g.biege = func(p: Vector3) -> Color:
+			var band: float = 0.5 * sin(p.y * float(baender[1]) + float(baender[0])) + 0.5 * sin(p.y * float(baender[2]) + p.x * 4.0)
+			return _farbe(pow(clampf(p.y / hoehe, 0.0, 1.0), 1.6) * biege_oben, 0.0, clampf(band - 0.55, 0.0, 0.4), (0.8 + 0.15 * clampf(p.y / hoehe, 0.0, 1.0)) * (0.88 + 0.12 * band))
 	g.ringe(weg, r.map(func(x): return Vector2(x, x)), seg, false)
 	g.biege = Callable()
 	g.atlas = Rect2()
@@ -133,7 +139,19 @@ static func _dattel(g: Gestalt, rng: RandomNumberGenerator, v: int) -> void:
 		var t := float(i) / n
 		weg.append(Vector3(0, hoehe * t, 0) + neig * hoehe * (t - 0.35 * t * t))
 		r.append(lerpf(0.3, 0.2, sqrt(t)) + (0.06 if i == n else 0.0) + (0.08 * (1.0 - t * 4.0) if t < 0.25 else 0.0))
-	_stamm(g, weg, r, "rinde_dattel", hoehe, 9, 0.22)
+	# Rinde nicht wie gestanzt (Feinschliff 4.5): mehr Ringe, deren Dicke ungleich springt (Wülste alter Blattansätze),
+	# und Bänder, die heller oder dunkler sind (der Stamm ist an manchen Stellen geschält, an anderen faserig)
+	var weg2 := []
+	var r2 := []
+	for i in weg.size() - 1:
+		for h in 2:
+			var tt := h * 0.5
+			weg2.append(weg[i].lerp(weg[i + 1], tt))
+			r2.append(lerpf(r[i], r[i + 1], tt) * rng.randf_range(0.9, 1.1))
+	weg2.append(weg[-1])
+	r2.append(r[-1])
+	var baender := [rng.randf_range(0.0, TAU), rng.randf_range(2.1, 3.7), rng.randf_range(5.3, 7.9)]
+	_stamm(g, weg2, r2, "rinde_dattel", hoehe, 9, 0.22, baender)
 	var krone: Vector3 = weg[-1]
 	# Kronenkopf: die jungen Wedelansätze
 	g.biege = func(p: Vector3) -> Color: return _farbe(0.24, 0.0, 0.2, 0.6)
@@ -226,39 +244,69 @@ static func _dum(g: Gestalt, rng: RandomNumberGenerator) -> void:
 		_stamm(g, [gabel, gabel + dir * l * 0.5, ende], [0.18, 0.16, 0.15], "rinde_dum", hoehe, 7, 0.3)
 		_faecherkrone(g, rng, ende)
 
+# Fächerkrone (Feinschliff 4.5): vorher lagen gleich große Fächer im goldenen Winkel flach um die Mitte, von oben ein
+# Wagenrad. Jetzt drei Ebenen, wie bei der echten Dumpalme: oben junge, steil aufgerichtete Fächer, in der Mitte
+# ausladende, unten alte, die herabhängen und vertrocknen. Jeder Fächer sitzt an einem eigenen Stiel, ist um seine
+# Achse gekippt, unterschiedlich groß und an den Spitzen nach unten gebogen; die Richtungen streuen frei.
 static func _faecherkrone(g: Gestalt, rng: RandomNumberGenerator, k: Vector3) -> void:
 	var ff := feld("faecher")
-	var zahl := rng.randi_range(10, 14)
+	var rf := feld("rinde_dum")
+	var zahl := rng.randi_range(16, 21)
+	var az0 := rng.randf() * TAU
 	for i in zahl:
-		var t := float(i) / zahl
-		var az := TAU * t * 2.618 + rng.randf_range(-0.3, 0.3)
-		var lage := fmod(t * 2.0, 1.0)
-		var steig := lerpf(1.0, -0.4, lage)
+		var ebene := rng.randf()
+		var steig: float
+		var stiel: float
+		var r: float
+		var duerr := 0.0
+		if ebene < 0.3:          # oben: jung und steil
+			steig = rng.randf_range(0.95, 1.4)
+			stiel = rng.randf_range(0.2, 0.45)
+			r = rng.randf_range(0.5, 0.7)
+		elif ebene < 0.75:       # Mitte: ausladend
+			steig = rng.randf_range(0.05, 0.7)
+			stiel = rng.randf_range(0.45, 0.85)
+			r = rng.randf_range(0.65, 0.92)
+		else:                    # unten: alt, hängend, oft dürr
+			steig = rng.randf_range(-1.15, -0.35)
+			stiel = rng.randf_range(0.3, 0.6)
+			r = rng.randf_range(0.55, 0.8)
+			duerr = rng.randf_range(0.3, 1.0) if rng.randf() < 0.7 else 0.0
+		# Richtungen frei gestreut, aber nicht alle auf einer Seite
+		var az := az0 + TAU * float(i) / zahl + rng.randf_range(-0.9, 0.9)
 		var waag := Vector3(cos(az), 0, sin(az))
 		var d := (waag * cos(steig) + Vector3.UP * sin(steig)).normalized()
-		var stiel := rng.randf_range(0.5, 0.8)
-		var p := k + d * stiel - Vector3(0, stiel * stiel * 0.15, 0)
-		var duerr := 0.0 if lage < 0.8 else rng.randf_range(0.3, 1.0)
+		var an := k + Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(-0.2, 0.15), rng.randf_range(-0.08, 0.08))
+		var p := an + d * stiel - Vector3(0, stiel * stiel * 0.12, 0)
 		# Blattstiel als schmales Band (Rinde)
-		var seite := Vector3.UP.cross(waag).normalized()
-		var rf := feld("rinde_dum")
+		var quer := Vector3.UP.cross(waag).normalized()
 		var cs := _farbe(0.3, 0.0, duerr, 0.7)
 		var cs2 := _farbe(0.55, 0.0, duerr, 0.8)
-		g.blatt([k - seite * 0.03, k + seite * 0.03, p + seite * 0.025, p - seite * 0.025], [_uv(rf, 0.3, 0.5), _uv(rf, 0.5, 0.5), _uv(rf, 0.5, 0.4), _uv(rf, 0.3, 0.4)], [cs, cs, cs2, cs2], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
-		# der Fächer: zwei Hälften, in der Mitte geknickt
-		var hin := (d + Vector3(0, -0.15, 0)).normalized()
-		var oben := hin.cross(seite).normalized()
+		g.blatt([an - quer * 0.03, an + quer * 0.03, p + quer * 0.025, p - quer * 0.025], [_uv(rf, 0.3, 0.5), _uv(rf, 0.5, 0.5), _uv(rf, 0.5, 0.4), _uv(rf, 0.3, 0.4)], [cs, cs, cs2, cs2], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		# die Blattfläche knickt am Stielende nach unten ab und ist um ihre Achse gekippt
+		var hin := (d + Vector3(0, -rng.randf_range(0.2, 0.55), 0)).normalized()
+		var seite := hin.cross(Vector3.UP)
+		if seite.length() < 0.1:
+			seite = quer
+		seite = seite.normalized().rotated(hin, rng.randf_range(-0.85, 0.85))
+		var oben := seite.cross(hin).normalized()
 		if oben.y < 0.0:
 			oben = -oben
-		var r := rng.randf_range(0.75, 0.95)
-		var knick := oben * 0.18 * r
-		var c0 := _farbe(0.55, 0.15, duerr, 0.75)
-		var c1 := _farbe(0.85, 0.7, duerr, 1.0)
-		var mitte_oben := p + hin * r + knick
+		var L := r * 1.7                                  # das gemalte Halbrund füllt nur die untere Hälfte des Feldes
+		var haengen := rng.randf_range(0.12, 0.35) * L    # die Spitzen biegen sich nach unten
+		var knick := oben * 0.2 * r
+		var spitze := p + hin * L + knick - Vector3.UP * haengen
+		var sl := p - seite * r + hin * L - Vector3.UP * haengen * 1.25
+		var sr := p + seite * r + hin * L - Vector3.UP * haengen * 1.25
+		var bl := p - seite * r - Vector3.UP * r * 0.18
+		var br := p + seite * r - Vector3.UP * r * 0.18
+		var licht := 0.62 if ebene >= 0.75 else (1.0 if ebene < 0.3 else 0.85)
+		var c0 := _farbe(0.55, 0.15, duerr, licht * 0.75)
+		var c1 := _farbe(0.85, 0.7, duerr, licht)
 		var n1 := (oben + seite * 0.3).normalized()
 		var n2 := (oben - seite * 0.3).normalized()
-		g.blatt([p - seite * r, p, mitte_oben, p - seite * r + hin * r], [_uv(ff, 0.0, 1.0), _uv(ff, 0.5, 1.0), _uv(ff, 0.5, 0.0), _uv(ff, 0.0, 0.0)], [c0, c0, c1, c1], [n1, n1, n1, n1])
-		g.blatt([p, p + seite * r, p + seite * r + hin * r, mitte_oben], [_uv(ff, 0.5, 1.0), _uv(ff, 1.0, 1.0), _uv(ff, 1.0, 0.0), _uv(ff, 0.5, 0.0)], [c0, c0, c1, c1], [n2, n2, n2, n2])
+		g.blatt([bl, p, spitze, sl], [_uv(ff, 0.0, 1.0), _uv(ff, 0.5, 1.0), _uv(ff, 0.5, 0.0), _uv(ff, 0.0, 0.0)], [c0, c0, c1, c1], [n1, n1, n1, n1])
+		g.blatt([p, br, sr, spitze], [_uv(ff, 0.5, 1.0), _uv(ff, 1.0, 1.0), _uv(ff, 1.0, 0.0), _uv(ff, 0.5, 0.0)], [c0, c0, c1, c1], [n2, n2, n2, n2])
 	if rng.randf() < 0.7:
 		var df := feld("dumfrucht")
 		var az := rng.randf() * TAU

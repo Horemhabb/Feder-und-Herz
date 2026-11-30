@@ -120,38 +120,62 @@ static func sarkophag(g: Node, pos: Vector3, rot: float) -> Node3D:
 		cache[k] = _commit([[s, stone(g, "dunkel", "granit", Color(0.8, 0.8, 0.9))], [au, gold()]])
 	return _put(g, cache[k], pos, rot)
 
-static func _rock_mesh(seed_i: int) -> ArrayMesh:
+# Fels (Feinschliff 4.5): vorher 4 × 7 Flächen, flach schattiert, sah aus wie ein Bauklotz. Jetzt ein feineres Netz,
+# mit Rauschen verbeult, mit Schichtung (verwitterter Sandstein) und weich schattiert, ein wenig Kante bleibt.
+static func _rock_mesh(seed_i: int, fein := true) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_i
-	var rings := 4
-	var segs := 7
+	var no := FastNoiseLite.new()
+	no.seed = seed_i
+	no.frequency = 0.9
+	no.fractal_octaves = 3
+	var rings := 9 if fein else 5     # grob für Geröll und Schutt (viele kleine Steine)
+	var segs := 14 if fein else 8
+	var schicht := rng.randf_range(7.0, 11.0)
 	var pts := []
 	for r in rings + 1:
 		var row := []
 		var phi := PI * r / rings
 		for s in segs:
-			var th := TAU * s / segs + r * 0.35
-			var rad := 1.0 if r == 0 or r == rings else rng.randf_range(0.7, 1.12)
-			row.append(Vector3(sin(phi) * cos(th) * rad, cos(phi) * 0.72 * rad, sin(phi) * sin(th) * rad))
+			var th := TAU * s / segs
+			var d := Vector3(sin(phi) * cos(th), cos(phi) * 0.72, sin(phi) * sin(th))
+			var rad := 1.0 + 0.28 * no.get_noise_3dv(d * 1.4) + 0.06 * no.get_noise_3dv(d * 4.0 + Vector3(9, 3, 1))
+			var p := d * rad
+			p.y *= 1.0 - 0.06 * absf(sin(p.y * schicht))     # Schichten
+			p.y = maxf(p.y, -0.42)                            # flacher Fuß (steckt im Sand)
+			row.append(p)
 		pts.append(row)
+	# weiche Normalen je Punkt aus den angrenzenden Flächen
+	var nrm := []
+	for r in rings + 1:
+		var row := []
+		for s in segs:
+			var a: Vector3 = pts[maxi(r - 1, 0)][s]
+			var b: Vector3 = pts[mini(r + 1, rings)][s]
+			var c: Vector3 = pts[r][(s + 1) % segs]
+			var d: Vector3 = pts[r][(s - 1 + segs) % segs]
+			var n: Vector3 = (c - d).cross(b - a)
+			if n.length() < 0.0001 or n.dot(pts[r][s]) < 0.0:
+				n = -n if n.length() >= 0.0001 else pts[r][s]
+			row.append(n.normalized())
+		nrm.append(row)
 	var st := _begin()
 	for r in rings:
 		for s in segs:
-			var a: Vector3 = pts[r][s]
-			var b: Vector3 = pts[r][(s + 1) % segs]
-			var c: Vector3 = pts[r + 1][(s + 1) % segs]
-			var d: Vector3 = pts[r + 1][s]
-			for tri in [[a, b, c], [a, c, d]]:
-				if (tri[0] - tri[1]).length() < 0.001 or (tri[1] - tri[2]).length() < 0.001 or (tri[0] - tri[2]).length() < 0.001:
+			var ids := [[r, s], [r, (s + 1) % segs], [r + 1, (s + 1) % segs], [r + 1, s]]
+			for tri in [[0, 1, 2], [0, 2, 3]]:
+				var q: Array = tri.map(func(k): return pts[ids[k][0]][ids[k][1]])
+				if (q[0] - q[1]).length() < 0.001 or (q[1] - q[2]).length() < 0.001 or (q[0] - q[2]).length() < 0.001:
 					continue
-				var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+				var fn: Vector3 = (q[1] - q[0]).cross(q[2] - q[0]).normalized()
 				var order: Array = tri
-				if n.dot(tri[0] + tri[1] + tri[2]) < 0.0:
-					n = -n
+				if fn.dot(q[0] + q[1] + q[2]) < 0.0:
+					fn = -fn
 				else:
 					order = [tri[0], tri[2], tri[1]]
-				for v in order:
-					st.set_normal(n)
+				for k in order:
+					var v: Vector3 = pts[ids[k][0]][ids[k][1]]
+					st.set_normal((nrm[ids[k][0]][ids[k][1]] * 0.7 + fn * 0.3).normalized())   # weich, eine Spur Kante
 					st.set_uv(Vector2(v.x, v.z))
 					st.add_vertex(v)
 	st.generate_tangents()
@@ -274,7 +298,7 @@ static func requisit(g: Node, art: String, pos: Vector3, rot := 0.0) -> MeshInst
 				rs.seed = 9 if art == "schutt" else 4
 				for i in (6 if art == "schutt" else 3):
 					var bb := Basis(Vector3.UP, rs.randf() * TAU).scaled(Vector3.ONE * rs.randf_range(0.18, 0.42))
-					f.append_from(_rock_mesh(40 + i), 0, Transform3D(bb, Vector3(rs.randf_range(-0.5, 0.5), 0.1, rs.randf_range(-0.5, 0.5))))
+					f.append_from(_rock_mesh(40 + i, false), 0, Transform3D(bb, Vector3(rs.randf_range(-0.5, 0.5), 0.1, rs.randf_range(-0.5, 0.5))))
 		var teile := []
 		if art == "korb":
 			var kb := _begin()

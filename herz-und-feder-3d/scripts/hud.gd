@@ -224,6 +224,9 @@ func _ready() -> void:
 	bottom.add_theme_constant_override("separation", 4)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN   # wächst nach oben, der untere Rand bleibt im Bild
+	# der untere Rand 16 Punkte über dem Bildrand (4.5): „position“ setzte ihn bei Größe null auf −196, die Leiste
+	# schwebte seit dem Erfahrungsbalken ein Fünftel des Bildes über dem Rand
+	bottom.offset_bottom = -16.0
 	root.add_child(bottom)
 	leiste = bottom
 	orb_hp = Kugel.new()
@@ -292,6 +295,7 @@ func _ready() -> void:
 	orb_en.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(orb_en)
 	leiste_skalieren.call_deferred()
+	bottom.resized.connect(leiste_skalieren)   # Drehpunkt mitführen, wenn die Leiste wächst (4.5)
 	if game.touch:
 		# Ausweichschritt für den Daumen, unten rechts
 		var ab := Button.new()

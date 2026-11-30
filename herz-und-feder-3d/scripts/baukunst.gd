@@ -47,13 +47,15 @@ static func oberflaeche(s: int) -> String:
 			return "kalk"
 	return "lehm"
 
-# Material mit Durchblick zur Oberfläche; „kalk“ ist Lehm mit heller Tönung (nicht in main.gd › SURF)
+# Material mit Durchblick zur Oberfläche; „kalk“ ist Lehm mit heller Tönung (nicht in main.gd › SURF).
+# Lehm der Häuser (Feinschliff 4.5): wärmer als die graue Tönung aus SURF, die bei Nachtlicht wie Stein wirkte
 static var kalk_cut := {}
+const TOENUNG := {"kalk": Color(1.45, 1.42, 1.38), "lehm": Color(1.14, 1.0, 0.8)}
 
 static func schnitt(g: Node, name: String) -> ShaderMaterial:
-	if name != "kalk":
+	if not TOENUNG.has(name):
 		return g.cut_mat(name)
-	var key: int = g.get_instance_id()
+	var key := "%s_%d" % [name, g.get_instance_id()]
 	if kalk_cut.has(key):
 		return kalk_cut[key]
 	var src: StandardMaterial3D = g.surf("lehm")
@@ -61,7 +63,8 @@ static func schnitt(g: Node, name: String) -> ShaderMaterial:
 	m.shader = g.MAUER_SHADER
 	m.set_shader_parameter("tex_albedo", src.albedo_texture)
 	var t: Color = src.albedo_color
-	m.set_shader_parameter("tint", Color(t.r * 1.45, t.g * 1.42, t.b * 1.38))
+	var f: Color = TOENUNG[name]
+	m.set_shader_parameter("tint", Color(t.r * f.r, t.g * f.g, t.b * f.b))
 	m.set_shader_parameter("tex_normal", src.normal_texture)
 	m.set_shader_parameter("use_normal", src.normal_texture != null and not g.low_gfx)
 	kalk_cut[key] = m
@@ -571,7 +574,11 @@ static func kalk() -> StandardMaterial3D:
 	return m
 
 static func holz() -> StandardMaterial3D:
-	return _mat("holz", "p02_holz", 1.2)
+	var neu := not mats.has("holz")
+	var m := _mat("holz", "p02_holz", 1.2)
+	if neu:
+		m.albedo_color = Color(1.75, 1.45, 1.12)   # das Holzbild ist sehr dunkel: Türflügel waren bei Nacht fast schwarz (4.5)
+	return m
 
 static func korb() -> StandardMaterial3D:
 	return _mat("korb", "p05_korb", 1.4)

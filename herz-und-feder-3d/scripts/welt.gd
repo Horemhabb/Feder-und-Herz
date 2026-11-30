@@ -20,6 +20,7 @@ const LOOK := {
 # Einrichtung (DPROPS-Nummern der 2D-Fassung) als KayKit-Stücke
 const DECO := {0: "barrel_large", 1: "crates_stacked", 2: "candle_triple", 3: "box_large", 6: "sword_shield_gold", 7: "coin_stack_large",
 	8: "rubble_large", 10: "trunk_large_A", 11: "rubble_half", 12: "candle_triple", 14: "barrel_small_stack", 15: "coin_stack_large"}
+const KRUG_HINDERNIS := [0, 1, 3, 14]   # Amphore, Kisten, Kiste, Krüge: zerbrechlich wie die Fässer (k.casks)
 
 var g: Node
 var k: Karte
@@ -321,7 +322,7 @@ func _baukunst() -> void:
 		holz.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for td in k.tueren:
 			Baukunst.tuer(k, td, stein, wand, holz)
-		for z in [[stein, g.cut_mat("sandstein_sims")], [wand, g.cut_mat("lehm")], [holz, Baukunst.holz()]]:
+		for z in [[stein, g.cut_mat("sandstein_sims")], [wand, Baukunst.schnitt(g, "lehm")], [holz, Baukunst.holz()]]:
 			var st: SurfaceTool = z[0]
 			var arr := st.commit_to_arrays()
 			if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
@@ -524,6 +525,15 @@ func _obstacles() -> void:
 			"d":
 				if o.v == 9:
 					_column(pos, r)
+				elif o.v in KRUG_HINDERNIS:
+					# Krüge und Kisten im Weg (Feinschliff 4.5): sehen aus wie die zerbrechlichen, also zerbrechen sie auch,
+					# geben aber fast nichts her (main.gd › smash_around, „karg“)
+					var n: Node3D = g._piece(DECO.get(o.v, "box_large"), pos, randf() * TAU, Vector3.ONE * clampf(r * 1.6, 0.6, 1.4))
+					var kb: StaticBody3D = g._box(pos, Vector3(r * 1.5, 1.6, r * 1.5))
+					kb.collision_layer = LOW_LAYER if r < 0.6 else 1
+					g.astar.set_point_solid(g._sub(pos), true)
+					g.breakables.append({"n": n, "body": kb, "sub": g._sub(pos), "pos": pos, "karg": true})
+					continue
 				else:
 					g._piece(DECO.get(o.v, "box_large"), pos, randf() * TAU, Vector3.ONE * clampf(r * 1.6, 0.6, 1.4))
 		var body: StaticBody3D = g._box(pos, Vector3(r * 1.5, 1.6, r * 1.5))

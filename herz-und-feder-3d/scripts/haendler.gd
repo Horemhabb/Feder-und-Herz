@@ -265,7 +265,7 @@ static func aufstellen(g: Node, orte: Orte, s: Dictionary, pos: Vector3) -> void
 	s["vis"] = {"n": stand, "npc": npc}
 	if h.get("esel", false):
 		# der Esel steht neben dem Stand und grast (tier.gd); er gehört zur lebendigen Welt und wird dort bewegt
-		var e := Tier.neu(g, "esel", pos + Vector3(1.9, 0, -0.2).rotated(Vector3.UP, rot))
+		var e := Tier.neu(g, "esel", pos + Vector3(2.3, 0, -0.2).rotated(Vector3.UP, rot))
 		e.fest = true
 		e.n.rotation.y = rot + PI / 2
 		g.get_tree().process_frame.connect(func():
@@ -509,7 +509,14 @@ func _kauf_knopf(o: Dictionary) -> Button:
 	var b := _knopf("Kaufen · %d" % int(o.preis), kann, func(): _kaufen(o), kann)
 	b.custom_minimum_size = Vector2(128, 42)
 	if not kann:
-		b.tooltip_text = "Es fehlen %d Scherben." % (int(o.preis) - Spiel.shards)
+		# zu wenig Scherben: der Fehlbetrag steht im Knopf, in warmem Rot statt blass (Feinschliff 4.5)
+		var fehlt := int(o.preis) - Spiel.shards
+		b.text = "Preis %d\nes fehlen %d" % [int(o.preis), fehlt]
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_constant_override("line_spacing", -3)
+		b.add_theme_color_override("font_disabled_color", Color(0.93, 0.6, 0.44))
+		b.tooltip_text = "Es fehlen %d Scherben." % fehlt
+		b.set_meta("fehlt", fehlt)
 	return b
 
 func _kaufen(o: Dictionary) -> void:
