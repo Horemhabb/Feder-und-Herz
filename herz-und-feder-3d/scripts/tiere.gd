@@ -629,3 +629,10 @@ static func _vierbeiner(art: String) -> ArrayMesh:
 			[Vector2(o * 1.1, o), Vector2(o * 0.9, o * 0.9), Vector2(dick * 0.75, dick * 0.75), Vector2(dick * 0.6, dick * 0.6), huf, huf],
 			teil, [0.0, 0.25, 0.5, 0.75, 0.95, 1.0], top, 6, [false, true])
 	return f.fertig()
+
+# Wert für ein einzelnes Tier setzen (4.6.4): früher „instance uniform“, das im Browser bei null blieb. Jedes Tier trägt
+# eine eigene Kopie seines Stoffs (tier.gd), darum geht der Wert in genau diesen Stoff.
+static func setze(mi: GeometryInstance3D, name: String, wert) -> void:
+	var m := mi.material_override as ShaderMaterial
+	if m != null:
+		m.set_shader_parameter(name, wert)

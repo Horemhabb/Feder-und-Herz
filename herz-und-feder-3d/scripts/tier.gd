@@ -80,7 +80,7 @@ static func neu(g, a: String, wo: Vector3) -> Tier:
 	e._gestalt(NETZ.get(a, a))
 	e.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	e.mi.extra_cull_margin = 0.8
-	e.mi.set_instance_shader_parameter("zeit0", randf() * 50.0)
+	Tiere.setze(e.mi, "zeit0", randf() * 50.0)
 	match a:
 		"eidechse":
 			e.gross = randf_range(1.25, 1.45)
@@ -142,7 +142,7 @@ static func neu(g, a: String, wo: Vector3) -> Tier:
 			e.schatten_form = Vector2(0.75, 1.3)
 			e.schritt_laenge = {"esel": 0.7, "schaf": 0.4, "ziege": 0.42, "katze": 0.22}[a]
 			e.zustand = "grast" if a != "katze" else "sitzt"
-			e.mi.set_instance_shader_parameter("farbe", Color.from_hsv(randf_range(0.05, 0.1), randf_range(0.0, 0.15), randf_range(0.82, 1.05)))
+			Tiere.setze(e.mi, "farbe", Color.from_hsv(randf_range(0.05, 0.1), randf_range(0.0, 0.15), randf_range(0.82, 1.05)))
 	e.zeit = randf_range(0.5, 5.0)
 	e.n.scale = Vector3.ONE * e.gross
 	e.laenge = e.mi.mesh.get_aabb().size.z * e.gross if e.mi.mesh else 0.4
@@ -150,14 +150,14 @@ static func neu(g, a: String, wo: Vector3) -> Tier:
 
 func _gestalt(netz: String) -> void:
 	mi.mesh = Tiere.netz(netz)
-	mi.material_override = Tiere.stoff(netz)
+	mi.material_override = Tiere.stoff(netz).duplicate()   # eigener Stoff je Tier (Tiere.setze)
 
 # Schatten des fliegenden Vogels: dasselbe Netz mit einem Stoff, der es flach auf den Boden legt (tiere.gdshader mit
 # SCHATTEN). Die Flügel schlagen auch im Schatten.
 func _flugschatten() -> void:
 	bild_flug = MeshInstance3D.new()
 	bild_flug.mesh = mi.mesh
-	bild_flug.material_override = Tiere.schatten_stoff()
+	bild_flug.material_override = Tiere.schatten_stoff().duplicate()
 	bild_flug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bild_flug.extra_cull_margin = 40.0
 	n.add_child(bild_flug)
@@ -211,12 +211,12 @@ func tick(d: float, hp: Vector3) -> void:
 	else:
 		gang = fmod(gang + v * d / (schritt_laenge * gross) * TAU, TAU * 64.0)
 	pose = pose.lerp(pose_soll, 1.0 - exp(-d * 7.0))
-	mi.set_instance_shader_parameter("gang", gang)
-	mi.set_instance_shader_parameter("tempo", tempo)
-	mi.set_instance_shader_parameter("pose", pose)
+	Tiere.setze(mi, "gang", gang)
+	Tiere.setze(mi, "tempo", tempo)
+	Tiere.setze(mi, "pose", pose)
 	if bild_flug and bild_flug.visible:
-		bild_flug.set_instance_shader_parameter("gang", gang)
-		bild_flug.set_instance_shader_parameter("pose", pose)
+		Tiere.setze(bild_flug, "gang", gang)
+		Tiere.setze(bild_flug, "pose", pose)
 
 # ---------------------------------------------------------------- Hilfen
 func _frei(p: Vector3) -> bool:
@@ -353,7 +353,7 @@ func _renne(d: float, zu_tempo: float, wende := 30.0) -> bool:
 
 # Schnittebene an den Shader: was hinter der Fläche liegt, verschwindet (Normale null = aus)
 func _schnitt(normale: Vector3, punkt: Vector3) -> void:
-	mi.set_instance_shader_parameter("schnitt", Vector4(normale.x, normale.y, normale.z, normale.dot(punkt)) if normale != Vector3.ZERO else Vector4.ZERO)
+	Tiere.setze(mi, "schnitt", Vector4(normale.x, normale.y, normale.z, normale.dot(punkt)) if normale != Vector3.ZERO else Vector4.ZERO)
 
 const IN_FLUCHT := ["flieht", "flieht_frei", "zoegert", "schluepft", "versteckt", "lugt"]
 

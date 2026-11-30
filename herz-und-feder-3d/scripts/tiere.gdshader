@@ -28,14 +28,16 @@ uniform vec3 kopf_piv = vec3(0.0); // Halsansatz: Ohren drehen mit dem Kopf (Mau
 global uniform sampler2D gelaende_hoehe : filter_linear;
 global uniform vec4 gelaende_feld;
 
-instance uniform float gang = 0.0;
-instance uniform float tempo = 0.0;
-instance uniform vec4 pose = vec4(0.0);
-instance uniform vec4 farbe : source_color = vec4(1.0);
-instance uniform float zeit0 = 0.0;
+// Kein „instance uniform“ (4.6.4): Im Browser (WebGL) blieben sie bei null, die Tiere waren schwarz und standen still.
+// Jedes Tier hat darum seinen eigenen Stoff (tier.gd › _gestalt, Tiere.setze).
+uniform float gang = 0.0;
+uniform float tempo = 0.0;
+uniform vec4 pose = vec4(0.0);
+uniform vec4 farbe : source_color = vec4(1.0);
+uniform float zeit0 = 0.0;
 // Schnittebene (4.4): Was hinter ihr liegt, wird nicht gezeichnet. So schlüpft eine Eidechse in einen Mauerspalt
 // (Ebene = Mauerfläche) oder ein Käfer gräbt sich ein (Ebene = Boden). xyz Normale nach außen, w Abstand; 0 = aus.
-instance uniform vec4 schnitt = vec4(0.0);
+uniform vec4 schnitt = vec4(0.0);
 varying vec3 welt_p;
 
 varying float unten;

@@ -508,7 +508,7 @@ func _tiere() -> void:
 		var t: Array = r[0]
 		var mi := MeshInstance3D.new()
 		mi.mesh = Tiere.netz(t[0])
-		mi.material_override = Tiere.stoff(t[0])
+		mi.material_override = Tiere.stoff(t[0]).duplicate()
 		mi.extra_cull_margin = 1.0
 		mi.position = Vector3(x + r[2] * 0.5, 0.18 + t[1], 3.2 if r[1] == 1.0 else 4.0)
 		mi.rotation.y = 0.5
@@ -523,9 +523,9 @@ func _tiere_tick(delta: float) -> void:
 	var geht := fmod(t, 8.0) < 4.0
 	for mi: MeshInstance3D in tiere:
 		var fl := mi.position.y > 0.6   # Flieger schlagen mit den Flügeln
-		mi.set_instance_shader_parameter("gang", t * (9.0 if fl else 6.0))
-		mi.set_instance_shader_parameter("tempo", 1.0 if geht else 0.0)
-		mi.set_instance_shader_parameter("pose", Vector4(0, 0, 0.8, 0.1) if fl else (Vector4.ZERO if geht else Vector4(0.6 * sin(t * 0.7), 0.5 * sin(t * 0.9), maxf(0.0, sin(t * 1.3)), 0.5)))
+		Tiere.setze(mi, "gang", t * (9.0 if fl else 6.0))
+		Tiere.setze(mi, "tempo", 1.0 if geht else 0.0)
+		Tiere.setze(mi, "pose", Vector4(0, 0, 0.8, 0.1) if fl else (Vector4.ZERO if geht else Vector4(0.6 * sin(t * 0.7), 0.5 * sin(t * 0.9), maxf(0.0, sin(t * 1.3)), 0.5)))
 
 # Prüfbilder für den Bericht: feste Blickwinkel, dann Ende
 func _pruefbilder(ordner: String) -> void:
