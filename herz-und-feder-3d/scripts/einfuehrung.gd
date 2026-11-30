@@ -26,7 +26,7 @@ var ausblenden := false    # der Hinweis blendet gerade aus
 var champion: Node         # der Champion, auf den der Hinweis zeigt
 
 const MAX_ZEIT := 45.0     # länger als so lange steht ein Hinweis nie; danach gilt er als gesagt
-const REIHE := ["laufen", "angreifen", "baum", "faehigkeit", "trank", "beute", "tasche", "feuer", "waage", "krug", "schrein",
+const REIHE := ["laufen", "angreifen", "baum", "faehigkeit", "trank", "beute", "tasche", "feuer", "gruft", "waage", "krug", "schrein",
 	"thot", "champion", "hueter", "pforte"]
 const PAD_FAEHIGKEIT := ["X", "Y", "LB", "RB", "RT"]
 
@@ -187,6 +187,12 @@ func _def(id: String) -> Dictionary:
 				"text": "Geh nah heran, dann entzündet sie sich. Das heilt etwas, und nach einer Niederlage erwachst du an der letzten brennenden Schale.",
 				"wenn": _ort_nah("feuer", 12.0) and not _kampf(),
 				"erfuellt": game.orte.count("feuer", true) > 0}
+		"gruft":
+			# Nebengruft (gruft.gd, 4.6): beim ersten Grabeingang
+			return {"titel": "GRABEINGANG", "bild": "",
+				"text": "Eine Treppe führt in eine Nebengruft. Freiwillig: unten ist es dunkel, es gibt Fallen, einen Schatz und einen Wächter. Geh auf die Stufen, um hinabzusteigen.",
+				"wenn": game.gruft != null and game.gruft.eingang_nah(14.0) and not _kampf(),
+				"erfuellt": Spiel.gesehen("gruft_betreten")}
 		"waage":
 			# seit 4.3.5: sobald sich die Waage zum ersten Mal bewegt hat; erfüllt, wenn ihre Erklärung einmal offen war
 			return {"titel": "HERZWAAGE", "bild": "",

@@ -1182,6 +1182,7 @@ func run() -> void:
 	await pruef_wirtschaft()
 	await pruef_kampfbild(G3)
 	await pruef_gelaende(G3)
+	await pruef_gruft(G3)
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
@@ -1857,3 +1858,204 @@ func pruef_gelaende(G: Node) -> void:
 	var mitte := get_viewport().get_visible_rect().size * 0.5
 	var ziel := Gelaende.strahl(cam.project_ray_origin(mitte), cam.project_ray_normal(mitte))
 	check("Gelände: Mauszeiger trifft den Boden (%.2f m daneben)" % absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)), absf(ziel.y - Gelaende.hoehe(ziel.x, ziel.z)) < 0.05)
+
+# Nebengrüfte und Lichtkreis (4.6, Befund G1): Eingang in den Stunden 1 bis 4, hinab, jede Kammer erreichbar, Tür und
+# Siegel mit Hebel, Falle löst aus und ist ausweichbar, Kleinhüter fällt, Schatz, hinauf mit erhaltenem Zustand,
+# gleiche Gruft bei gleichem Samen. Wartet auf Zustände, setzt Stellen selbst.
+func pruef_gruft(G: Node) -> void:
+	if G == null or G.gruft == null:
+		check("Gruft: Knoten der Nebengruft vorhanden", false)
+		return
+	if get_tree().paused:
+		G.hud._close()
+		get_tree().paused = false
+	var gr: Gruft = G.gruft
+	var h: Hero = G.hero
+	check("Gruft: Grabeingang in Stunde 1 (%s)" % gr.titel, gr.hat_eingang())
+	if not gr.hat_eingang():
+		return
+	check("Gruft: Eingang vom Anfang der Stunde erreichbar", not G.find_path(G.start_pos, gr.eingang.vorn).is_empty())
+	check("Gruft: freiwilliger Eintrag in der Aufgabenliste", not G.orte.quest("gruft").is_empty())
+	# gleicher Samen, gleiche Gruft; anderer Samen, andere
+	var gw0 := Karte.GW
+	var gh0 := Karte.GH
+	Karte.GW = Karte.GRUFT_W
+	Karte.GH = Karte.GRUFT_H
+	var ks := []
+	for s in [gr.samen, gr.samen, gr.samen + 1]:
+		seed(s)
+		var kk := Karte.new()
+		kk.gen_gruft(gr.art)
+		ks.append(kk)
+	Karte.GW = gw0
+	Karte.GH = gh0
+	randomize()
+	check("Gruft: zweimal derselbe Samen, zweimal dieselbe Gruft", ks[0].grid == ks[1].grid and ks[0].plan.start == ks[1].plan.start)
+	check("Gruft: anderer Samen, andere Gruft", ks[0].grid != ks[2].grid)
+	# Zustand draußen merken: ein besiegter Gegner, eine offene Truhe, die Zahl der Gegner, Gelände an
+	var lebend: Array = G.foes.filter(func(f): return f.state != Foe.St.DEAD and f.kind != "boss")
+	var opfer: Foe = lebend[0] if not lebend.is_empty() else null
+	if opfer:
+		opfer.die()
+	var truhe: Dictionary = G.chests[0] if not G.chests.is_empty() else {}
+	if not truhe.is_empty():
+		truhe.open = true
+	var n_foes: int = G.foes.size()
+	var kills0: int = G.kills
+	var karte0: Karte = G.karte
+	await wait(0.3)
+	h.global_position = gr.eingang.vorn
+	await gr.hinab(false)
+	await wait(0.4)
+	var k: Karte = G.karte
+	check("Gruft: hinab, eigene Karte (%d × %d, %s)" % [Karte.GW, Karte.GH, gr.art], gr.innen and k != karte0 and Karte.GW == Karte.GRUFT_W and k.plan.has("treppe"))
+	check("Gruft: die Welt der Stunde ist beiseitegelegt", opfer == null or not opfer.is_inside_tree())
+	check("Gruft: unten ist es dunkel (Lichtkreis)", G.dunkel.stufe == "gruft" and G.env.ambient_light_energy < 0.12 and not Gelaende.an)
+	# jede Kammer liegt im Raster am Weg, nur die Siegeltür und das Tor sperren
+	var f0: PackedInt32Array = k.flood(int(k.plan.start.x), int(k.plan.start.y))
+	var alle := true
+	for r in k.plan.raeume:
+		if f0[Karte.gi(int(r.cx), int(r.cy))] < 0:
+			alle = false
+	check("Gruft: jede Kammer ist erreichbar (%d Kammern)" % k.plan.raeume.size(), alle and k.plan.raeume.size() >= 8)
+	var raum := func(rolle: String) -> Dictionary:
+		for r in k.plan.raeume:
+			if r.rolle == rolle:
+				return r
+		return {}
+	var start: Vector3 = G.start_pos
+	var schatz_p := Welt.cell_pos(k.plan.schatz)
+	check("Gruft: die Siegeltür sperrt den Weg zum Schatz", G.find_path(start, schatz_p).is_empty())
+	for f in G.foes:
+		if f != gr.kleinhueter:
+			f.die()   # die Rudel haben ihre eigenen Prüfungen; hier geht es um Türen, Fallen und den Kleinhüter
+	await wait(0.3)
+	h.inv = 0.0
+	h.hp = h.max_hp
+	# Holztür: geht auf, wenn man davorsteht
+	var holz: Array = gr.tueren.filter(func(d): return d.art == "holz")
+	if not holz.is_empty():
+		h.global_position = holz[0].pos - Vector3(2.0, 0, 2.0).normalized() * 2.6 + Vector3(0, 0, 0)
+		h.global_position = holz[0].pos + (start - holz[0].pos).normalized() * 2.4
+		for i in 20:
+			await wait(0.1)
+			if holz[0].offen:
+				break
+		check("Gruft: die Holztür geht auf", holz[0].offen)
+	# Hebel: das Siegel löst sich
+	h.global_position = gr.hebel.pos + Vector3(0.6, 0, 0.6)
+	var siegel: Dictionary = gr.tueren.filter(func(d): return d.art == "siegel")[0]
+	for i in 40:
+		await wait(0.1)
+		if siegel.offen:
+			break
+	check("Gruft: der Hebel löst das Siegel", gr.hebel.gezogen and siegel.offen and not G.find_path(start, schatz_p).is_empty())
+	# Druckplatte: wer weitergeht, entkommt; wer stehen bleibt, wird getroffen
+	var platte: Dictionary = {}
+	for e in gr.fallen.liste:
+		if e.art == "pfeil":
+			platte = e
+	gr.fallen.ruhe = 0.0
+	var aus0: int = gr.fallen.ausgeloest
+	var traf0: int = gr.fallen.getroffen
+	h.global_position = platte.pos
+	for i in 20:
+		await get_tree().physics_frame
+		if platte.bis > 0.0:
+			break
+	var dd: Vector2 = platte.dir
+	h.global_position = platte.pos + Vector3(-dd.y, 0, dd.x) * 2.6   # quer aus dem Streifen, den Gang entlang
+	for i in 30:
+		await wait(0.05)
+		if gr.fallen.ausgeloest > aus0:
+			break
+	check("Gruft: die Druckplatte löst aus, wer weitergeht, entkommt", gr.fallen.ausgeloest > aus0 and gr.fallen.getroffen == traf0)
+	platte.sperre = 0.0
+	h.global_position = platte.pos
+	h.inv = 0.0
+	for i in 40:
+		await wait(0.05)
+		if gr.fallen.getroffen > traf0:
+			break
+	check("Gruft: wer stehen bleibt, wird getroffen", gr.fallen.getroffen > traf0)
+	h.hp = h.max_hp
+	# Kleinhüter: das Tor geht auf, er erwacht, sagt an und fällt
+	var tor: Dictionary = gr.tueren.filter(func(d): return d.art == "hueter")[0]
+	var zum_schatz: Vector3 = Welt.cell_pos(k.plan.schatz) - tor.pos
+	h.global_position = tor.pos + (Vector3(signf(zum_schatz.x), 0, 0) if k.plan.tueren.filter(func(d): return d.art == "hueter")[0].achse == 0 else Vector3(0, 0, signf(zum_schatz.z))) * 2.2
+	for i in 30:
+		await wait(0.1)
+		if tor.offen:
+			break
+	check("Gruft: das Tor des Kleinhüters geht auf", tor.offen)
+	var kh: Foe = gr.kleinhueter
+	h.inv = 9999.0
+	kh.wake()
+	h.global_position = Welt.cell_pos(k.plan.hueter) + Vector3(2.5, 0, 0)
+	for i in 120:
+		await wait(0.1)
+		if gr.kh.phase == "ansage":
+			break
+	check("Gruft: %s sagt seinen Angriff am Boden an" % kh.disp_name, gr.kh.phase == "ansage")
+	kh.hit(1e9, kh.global_position - kh.forward() * 3.0)   # von hinten und über 1e8: Schilde der Eigenschaften halten nicht
+	for i in 30:
+		await wait(0.1)
+		if gr.fertig:
+			break
+	check("Gruft: der Kleinhüter fällt, der Schacht öffnet sich, der Spielstand merkt es", gr.fertig and gr.schacht.offen and Spiel.gesehen("gruft_%d" % Spiel.fall))
+	# Schatz: die Prunktruhe und das Sichere dazu
+	var loot0: int = G.loot.size()
+	var funde0 := 0
+	for a in Spiel.funde:
+		funde0 += int(Spiel.funde[a])
+	G._open_chest(gr.schatz.truhe)
+	await wait(0.2)
+	G.hud.press_primary()
+	for i in 20:
+		if gr.schatz.extra:
+			break
+		await wait(0.1)
+	await wait(0.2)
+	var funde1 := 0
+	for a in Spiel.funde:
+		funde1 += int(Spiel.funde[a])
+	check("Gruft: Schatz mit sicherem Teil und Fundstück (Beute %d → %d, Funde %d → %d)" % [loot0, G.loot.size(), funde0, funde1], gr.schatz.extra and G.loot.size() > loot0 and funde1 == funde0 + 1)
+	Bauwerk.kruege_entscheiden(gr, true)
+	check("Gruft: die Krüge mit den Herzen von Sandtor sind entschieden", gr.kruege.done)
+	if get_tree().paused:
+		G.hud._close()
+		get_tree().paused = false
+	# hinauf durch den Schacht: draußen ist alles, wie es war
+	h.global_position = gr.schacht.pos
+	for i in 60:
+		await wait(0.1)
+		if not gr.innen and not gr.wechsel:
+			break
+	check("Gruft: durch den Schacht hinauf", not gr.innen and G.karte == karte0 and Karte.GW == gw0 and G.dunkel.stufe == "")
+	check("Gruft: draußen erhalten (Gegner %d, besiegter liegt, Truhe offen, Gelände an)" % G.foes.size(), G.foes.size() == n_foes and G.kills == kills0
+		and (opfer == null or (opfer.state == Foe.St.DEAD and opfer.is_inside_tree())) and (truhe.is_empty() or truhe.open) and Gelaende.an)
+	check("Gruft: die Figur steht vor dem Eingang", h.global_position.distance_to(gr.eingang.vorn) < 2.0)
+	h.inv = 0.0
+	# Stunden 2 bis 4: Eingang vorhanden und erreichbar, dort der Lichtkreis der Stunde
+	for st in [2, 3, 4]:
+		var alt := g()
+		Spiel.max_fall = maxi(Spiel.max_fall, st)
+		alt.go_hour(st)
+		var neu: Node = null
+		for i in 120:
+			await wait(0.25)
+			neu = g()
+			if neu != null and neu != alt and neu.get("gruft") != null and neu.get("dunkel") != null:
+				break
+		var ok: bool = neu != null and neu != alt and neu.gruft != null and neu.gruft.hat_eingang()
+		check("Gruft: Grabeingang in Stunde %d vorhanden und erreichbar" % st, ok and not neu.find_path(neu.start_pos, neu.gruft.eingang.vorn).is_empty())
+		check("Gruft: Lichtkreis in der Gruft der Stunde %d" % st, neu != null and neu.dunkel.stufe == "stunde")
+	var alt2 := g()
+	alt2.go_hour(1)
+	for i in 120:
+		await wait(0.25)
+		if g() != alt2 and g() != null and g().get("gruft") != null:
+			break
+	if get_tree().paused:
+		await key(KEY_E)
+		await wait(0.4)
