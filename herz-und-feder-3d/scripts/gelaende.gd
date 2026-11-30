@@ -360,9 +360,11 @@ static func _schritt_hoehe(g: Node, k: Karte) -> void:
 static func _schritt_netz(g: Node, k: Karte) -> void:
 	maske_bild = Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, _b.maske)
 	maske_tex = ImageTexture.create_from_image(maske_bild)
+	await _atem(g)
 	var hb := Image.create_from_data(nx, nz, false, Image.FORMAT_RF, hf.to_byte_array())
 	hb.convert(Image.FORMAT_RH)
 	hoehe_tex = ImageTexture.create_from_image(hb)
+	await _atem(g)
 	var feld4 := Vector4(x0 - 0.5, z0 - 0.5, 1.0 / nx, 1.0 / nz)
 	_globale(hoehe_tex, feld4)
 	await _netz(g, _b.farbe, feld4)
@@ -477,6 +479,7 @@ static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 	# dank dieser Normalen ebenfalls glatt.)
 	var fein := 2 if g.low_gfx else 1
 	ecken = 0
+	await _atem(g)
 	for sz in range(0, nz - 1, STUECK):
 		for sx in range(0, nx - 1, STUECK):
 			var ex := mini(sx + STUECK, nx - 1)

@@ -266,7 +266,9 @@ func _welt_bauen() -> void:
 	print(Aufbau.letzter_bericht)
 	# Shader der Stunde übersetzen, bevor die Welt zum ersten Mal gezeigt wird (aufbau.gd): sonst steht der Browser
 	# beim ersten Bild der Welt viele Sekunden still
+	var vorrat := Vorrat.probe(self)   # was später zum ersten Mal brennt, schon jetzt laden und übersetzen (vorrat.gd)
 	await Aufbau.vorwaermen(self)
+	Vorrat.verbergen(vorrat)
 	vorgewaermt = true
 
 # Fertig zum Zeigen: gebaut und vorgewärmt (die Szene wartet darauf vor einer Einstellung in der Welt)

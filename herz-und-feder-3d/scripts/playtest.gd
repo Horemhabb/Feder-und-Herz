@@ -2520,6 +2520,8 @@ func pruef_web() -> void:
 		check("Web: kommt er ins Bild, läuft seine Animation weiter", fern.ap.process_mode == Node.PROCESS_MODE_INHERIT and not fern.ap.has_meta("sichtruhe"))
 		fern.global_position = war
 	G.freeze_foes = false
+	var probe: Node3D = G.get_node_or_null("Vorratsprobe")
+	check("Web: die Probe-Schale des Vorwärmens steht verborgen und ruht (ihre Bilder bleiben geladen)", probe != null and not probe.visible and probe.process_mode == Node.PROCESS_MODE_DISABLED and probe.get_child_count() >= 2)
 	# d) Physik: der Zeiger wird einmal je Bild mit dem Gelände geschnitten
 	var m1: Vector3 = G._maus_im_bild()
 	check("Web: Bodenpunkt unter dem Zeiger je Bild einmal (gleich wie direkt gerechnet)", m1.distance_to(G.mouse_ground()) < 0.01)
