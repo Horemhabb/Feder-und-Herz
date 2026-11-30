@@ -46,7 +46,7 @@ static func vorladen(bild: String) -> void:
 			var s = document.createElement('source'); s.src = q[0]; s.type = q[1]; v.appendChild(s);
 		});
 		var c = document.getElementById('canvas');
-		c.style.position = 'relative'; c.style.zIndex = '1';
+		if (getComputedStyle(c).position === 'static') c.style.position = 'relative'; c.style.zIndex = '1';
 		document.body.insertBefore(v, c);
 	})()""" % [name, name, name, name], true)
 
@@ -77,7 +77,7 @@ static func loch(bild: String, bild_node: CanvasItem, schleife: bool, fokus := V
 					var s = document.createElement('source'); s.src = q[0]; s.type = q[1]; v.appendChild(s);
 				});
 				var c = document.getElementById('canvas');
-				c.style.position = 'relative'; c.style.zIndex = '1';
+				if (getComputedStyle(c).position === 'static') c.style.position = 'relative'; c.style.zIndex = '1';
 				document.body.insertBefore(v, c);
 			}
 			v.style.cssText = 'position:fixed;left:0;top:0;width:100%%;height:100%%;object-fit:cover;object-position:%s%% %s%%;z-index:0;pointer-events:none;background:#05050a;transform-origin:50%% 50%%';
@@ -104,7 +104,8 @@ static func loch(bild: String, bild_node: CanvasItem, schleife: bool, fokus := V
 class Filmloch extends ColorRect:
 	var id := ""
 	var bild_node: CanvasItem     # das stehende Bild darüber: blendet aus, sobald der Film läuft
-	var laeuft := false
+	var laeuft := false           # der Film läuft und ist zu sehen
+	var _t := 0.0
 
 	func _init() -> void:
 		name = "Filmloch"
@@ -129,14 +130,22 @@ class Filmloch extends ColorRect:
 		if OS.has_feature("web") and id != "":
 			JavaScriptBridge.eval("(function(){var v=document.getElementById('%s');if(v){v.pause();v.remove();}})()" % id, true)
 
-	func _process(_d: float) -> void:
-		if laeuft or id == "":
+	# Läuft der Film, und sieht man ihn? Im Vollbild der Spielfläche (Godot stellt nur die Fläche selbst auf Vollbild)
+	# liegt nichts dahinter: dann wieder das stehende Bild. Viermal je Sekunde gefragt.
+	func _process(d: float) -> void:
+		if id == "":
 			return
-		var r = JavaScriptBridge.eval("(function(){var v=document.getElementById('%s');return (v && !v.paused && v.readyState >= 3 && v.currentTime > 0)?'ja':'nein';})()" % id, true)
-		if str(r) == "ja":
-			laeuft = true
-			if bild_node and is_instance_valid(bild_node):
-				create_tween().tween_property(bild_node, "modulate:a", 0.0, 0.5)
+		_t -= d
+		if _t > 0.0:
+			return
+		_t = 0.25
+		var r = JavaScriptBridge.eval("(function(){var v=document.getElementById('%s');var c=document.getElementById('canvas');return (v && !v.paused && v.readyState >= 3 && v.currentTime > 0 && document.fullscreenElement !== c)?'ja':'nein';})()" % id, true)
+		var sicht := str(r) == "ja"
+		if sicht == laeuft:
+			return
+		laeuft = sicht
+		if bild_node and is_instance_valid(bild_node):
+			create_tween().tween_property(bild_node, "modulate:a", 0.0 if sicht else 1.0, 0.5)
 
 	# Kamerafahrt über den Film (wie szene.gd › _fahrt für eine Ebene mit dieser Tiefe): als CSS-Übergang, den der
 	# Browser selbst flüssig zeichnet, auch wenn das Spiel gerade rechnet. von/nach: [Zoom, x, y] wie in szenen.gd,

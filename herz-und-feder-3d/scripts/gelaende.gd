@@ -367,6 +367,7 @@ static func _schritt_netz(g: Node, k: Karte) -> void:
 	await _atem(g)
 	var feld4 := Vector4(x0 - 0.5, z0 - 0.5, 1.0 / nx, 1.0 / nz)
 	_globale(hoehe_tex, feld4)
+	await _atem(g)
 	await _netz(g, _b.farbe, feld4)
 	await _atem(g)
 	_geroell(g, k)
@@ -456,14 +457,18 @@ static func _abstand(d: PackedFloat32Array, g: Node = null) -> void:
 # (bei „Grafik niedrig“ 2 m). Ebene Stücke haben am Rand Höhe 0 wie ihre Nachbarn: keine Risse.
 static func _netz(g: Node, farbe: PackedColorArray, feld4: Vector4) -> void:
 	var mat: ShaderMaterial = g.boden_mat("sand_aussen", true)
+	await _atem(g)
 	mat.set_shader_parameter("gelaende", true)
 	mat.set_shader_parameter("maske", maske_tex)
 	mat.set_shader_parameter("maske_feld", feld4)
 	# Sand ohne Foto (4.6.2): Farbe, Korn und Rippel rechnet boden.gdshader selbst
 	mat.set_shader_parameter("sand_farbe", SAND)
 	mat.set_shader_parameter("tex_korn", load("res://textures/sandkorn.png"))
+	await _atem(g)
 	var pf: StandardMaterial3D = g.surf("pflaster")
+	await _atem(g)
 	var we: StandardMaterial3D = g.surf("weg")
+	await _atem(g)
 	if pf:
 		mat.set_shader_parameter("tex_pflaster", pf.albedo_texture)
 		mat.set_shader_parameter("tex_pflaster_n", pf.normal_texture)
