@@ -23,6 +23,8 @@ Fassung 2 (23.11.) beruhte auf Berichten von Spieldirektor, Technikdirektor und 
 | **Bewegtes Titelbild** (MAGI-2, zehn Sekunden als Schleife, `ui/videos/titel.ogv`); und das bewegte Tor im Auftakt | 4.3.3, 4.3.4 |
 | B2 Fotos nach dem Hüter, B3 Code für die Entscheidungsbilder (Bilder kommen aus Nacht 6), B4 Einführung (14 Hinweise, abschaltbar), B8 Gamepad in allen Fenstern und Regler für Musik, Geräusche, Stimmen; Meldetaste F9 (Protokoll jetzt F10) | 4.4.0 |
 | **Großer Wurf nach dem Spieltest vom 29.11.** (`BEFUNDE.md`): neue Oberfläche (Aufgabenliste, Aufstieg, Erfahrungsbalken, Waage, Lohn der Feuerschalen, Grafik-Automatik), Händler und neue Beuteregeln, Kampfbild (Strahl, Pfeile, Seelenlicht, Phiolen), Pflanzen, Standbilder, Tiere mit Versteck, dünne Mauern mit Türen und eingerichteten Häusern, Säulengang, Gelände mit Dünen, Titel mit Vorhang und Video auf der Ladeseite | 4.5.0 |
+| Feinschliff nach unabhängiger Kritik (untere Leiste, Felsen, Strahl, Palme, Pflaster, Karten, Aufgabenliste halb so groß) | 4.5.1 |
+| **Grüfte mit Diablo-Gefühl:** Lichtkreis der Laterne, freiwillige Nebengruft je Stunde mit Türen, Hebel, Fallen, Sarkophagen, Schatzkammer, Kleinhüter und einer Wahl über Herzen aus Sandtor | 4.6.0 |
 
 ## 3. Etappe B: Akt 1 rund (etwa 6 Wochen, Auftraggeber etwa 20 Stunden)
 

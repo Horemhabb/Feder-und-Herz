@@ -63,7 +63,7 @@ static func test_lauf() -> bool:
 	for a in ["--playtest", "--bosstest", "--klassentest", "--autotest", "--mess"]:
 		if a in args:
 			return true
-	return Fotos.laeuft()
+	return Fotos.laeuft() or Array(args).any(func(a): return a.begins_with("--gruftfotos"))   # Fotoweg der Nebengrüfte (gruftfotos.gd)
 
 # Steht diese Sequenz noch aus? (gibt es sie, ist sie noch nicht gesehen, und läuft kein Test)
 static func offen(name: String) -> bool:

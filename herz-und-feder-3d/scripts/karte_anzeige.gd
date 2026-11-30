@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
 	Protokoll.zeit("karte", _u)
 
 func _process_innen(delta: float) -> void:
-	if karte == null:
+	if karte == null or seen.size() != Karte.GW * Karte.GH:
 		return
 	t -= delta
 	if t > 0.0:
@@ -158,7 +158,7 @@ func _seen_at(p: Vector3) -> bool:
 	return Karte.in_grid(c.x, c.y) and seen[Karte.gi(c.x, c.y)] == 1
 
 func _draw() -> void:
-	if karte == null:
+	if karte == null or seen.size() != Karte.GW * Karte.GH:   # beim Wechsel in die Nebengruft (gruft.gd)
 		return
 	# durchsichtig: nur ein dunkler Hauch, damit die Zeichen auf hellem Sand lesbar bleiben; groß ein Grund aus
 	# Pergament, wenn gemalt vorhanden (ui/zier/gemalt/karte_grund), sonst dunkles Blau wie Lapislazuli
@@ -225,6 +225,8 @@ func _draw() -> void:
 			"such":
 				if not st.done and game.orte.helfer_talked:
 					draw_circle(q, 1.8 * z, Color(0.95, 0.95, 0.85))
+	if game.get("gruft") != null:
+		game.gruft.karte_zeichnen(self, z)   # Grabeingang, unten Treppe, Türen, Schalen und Schacht (gruft.gd)
 	if game.gate:
 		draw_arc(_to_px(game.gate.global_position), 5.0 * z, 0.0, TAU, 16, Color(0.56, 0.89, 0.88), 1.5 * z)
 	# Fassung (4.3): vertiefter Goldrahmen mit Nieten wie die Plätze der Fähigkeiten; groß dazu eine Windrose
