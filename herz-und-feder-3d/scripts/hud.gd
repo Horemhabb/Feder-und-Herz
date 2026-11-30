@@ -2081,10 +2081,14 @@ func _class_card(c: String) -> Control:
 	box.offset_bottom = -9
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 6)
-	var tr := TextureRect.new()
-	tr.texture = Klassen.portrait(c)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if not game.touch else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var tr: Control
+	if game.touch:
+		tr = TextureRect.new()
+		tr.texture = Klassen.portrait(c)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	else:
+		tr = Titelbuehne.portraet(Klassen.portrait(c))   # Ausschnitt oben bündig: das Gesicht bleibt ganz (4.6.2)
 	tr.custom_minimum_size = Vector2(64, 0) if game.touch else Vector2(0, 108)
 	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE

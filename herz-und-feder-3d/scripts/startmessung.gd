@@ -3,6 +3,8 @@ extends Node
 #   -- --neu --startmessung [--ueberspringen]       (im Browser: ?startmessung oder ?startmessung&ueberspringen)
 # Schreibt „STARTMESSUNG …“: Zeit bis zur Antwort, längstes Bild, alle Bilder über 100 ms. Am Rechner ohne Bildschirm
 # zählt nur die Rechenzeit der Skripte; im Browser auch das Zeichnen (und das Übersetzen der Shader).
+# Fotos des Titels in jeder Fenstergröße: -- --neu --titelfotos (mit Bildschirm, --resolution BxH), Bilder nach
+# test_out/titel/titel_<B>x<H>_vorhang.png und …_wahl.png.
 
 var t0 := 0
 var zuletzt := 0
@@ -16,7 +18,10 @@ var ueberspringen := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	ueberspringen = "--ueberspringen" in OS.get_cmdline_user_args() or Spiel.web_frage("ueberspringen")
-	_ablauf()
+	if "--titelfotos" in OS.get_cmdline_user_args():
+		_titelfotos()
+	else:
+		_ablauf()
 
 func _process(_d: float) -> void:
 	var jetzt := Time.get_ticks_usec()
@@ -107,3 +112,24 @@ func _ablauf() -> void:
 	if not OS.has_feature("web"):
 		get_tree().quit()
 
+func _foto(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img: Image = get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test_out/titel"))
+	var vs := Vector2i(get_viewport().get_visible_rect().size)
+	var f := "res://test_out/titel/titel_%dx%d_%s.png" % [img.get_width(), img.get_height(), name]
+	img.save_png(f)
+	print("TITELFOTO %s (Fenster %dx%d, sichtbar %dx%d)" % [f, img.get_width(), img.get_height(), vs.x, vs.y])
+
+func _titelfotos() -> void:
+	for i in 600:
+		await warte(0.1)
+		var G := g()
+		if G and G.get("hud") and G.hud.overlay and G.hud.overlay.has_meta("titel"):
+			break
+	await warte(1.5)
+	await _foto("vorhang")
+	g().hud.press_primary()
+	await warte(1.2)
+	await _foto("wahl")
+	get_tree().quit()

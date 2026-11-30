@@ -298,7 +298,7 @@ func _pruefer_einhaengen() -> void:
 		var bf: Node = load("res://scripts/baufotos.gd").new()   # Nahaufnahmen von Mauern, Häusern, Säulen (4.5)
 		bf.name = "Baufotos"
 		get_tree().root.add_child.call_deferred(bf)
-	if ("--startmessung" in OS.get_cmdline_user_args() or Spiel.web_frage("startmessung")) and not get_tree().root.has_node("Startmessung"):
+	if ("--startmessung" in OS.get_cmdline_user_args() or "--titelfotos" in OS.get_cmdline_user_args() or Spiel.web_frage("startmessung")) and not get_tree().root.has_node("Startmessung"):
 		var sm: Node = load("res://scripts/startmessung.gd").new()   # Start Bild für Bild messen (aufbau.gd, 4.6.2)
 		sm.name = "Startmessung"
 		get_tree().root.add_child.call_deferred(sm)
