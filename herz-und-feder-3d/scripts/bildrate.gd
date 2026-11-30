@@ -7,7 +7,8 @@ class_name Bildrate extends RefCounted
 #   - nur ein Licht wirft Schatten: draußen der Mond, in Grüften die Laterne (dort ist der Mond fast aus)
 #   - der Mondschatten reicht so weit, wie die Kamera sieht (48 statt 70 m): weniger Körper in der Schattenkarte,
 #     und dieselbe Karte ist auf kleinerer Fläche schärfer
-#   - Teilchen, Schilder, Bildtafeln und leuchtende Flächen (ungeschattet, durchscheinend) werfen keinen Schatten
+#   - Teilchen, Schilder, Bildtafeln und leuchtende Flächen (ungeschattet, durchscheinend) werfen keinen Schatten,
+#     ebenso der Boden des Freilands (gelaende.gd): Was darauf steht, wirft weiter Schatten auf ihn
 #   - im Browser rechnet die 3D-Welt höchstens mit so vielen Bildpunkten, wie die Stufe erlaubt (großer Bildschirm:
 #     3440 × 1440 sind fünf Millionen Bildpunkte); die Oberfläche bleibt scharf
 # Einhängepunkte: main.gd (_ready, set_low, guete_setzen), dunkel.gd (setzen, _zurueck).
@@ -39,6 +40,13 @@ static func einhaengen(g: Node) -> void:
 	aufloesung_setzen(g)
 	schatten(g)
 
+# Bodenplatten (boden.gdshader: Sand, Pflaster, Gruft) liegen flach: ihr Schatten fiele unter sie
+static func _ist_boden(n: GeometryInstance3D) -> bool:
+	var m: Material = n.material_override
+	if m == null and n is MeshInstance3D and n.mesh != null and n.mesh.get_surface_count() == 1:
+		m = n.mesh.surface_get_material(0)
+	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path == "res://scripts/boden.gdshader"
+
 # Teilchen außerhalb des Bildes rechnen nicht (alle 0,3 s aus main.gd › _spar_tick): Jedes Feuer, jeder Sandfall
 # und jeder Staub im Licht bewegte sonst jedes Bild alle seine Teilchen und schickte sie neu an die Grafik
 static func ferne(g: Node) -> void:
@@ -59,19 +67,24 @@ static func _neu(n: Node) -> void:
 	if n is GeometryInstance3D:
 		_ohne_schatten(n)
 
-# Dinge, deren Schatten man nicht sieht: Teilchen, Schrift, Bildtafeln, leuchtende und durchscheinende Flächen
+# Dinge, deren Schatten man nicht sieht: Teilchen, Schrift, Bildtafeln, leuchtende durchscheinende Flächen
 static func _ohne_schatten(n: GeometryInstance3D) -> void:
 	if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		return
-	var aus := n is CPUParticles3D or n is GPUParticles3D or n is Label3D or n is SpriteBase3D
+	# der Boden selbst wirft keinen Schatten: Dünen und Senken sind zu flach, Platten liegen flach, aber jedes Stück ging
+	# mit allen Punkten in die Schattenkarte, bei der Laterne sechsmal (gemessen: ein Zehntel der Bildzeit). Was auf
+	# ihm steht, wirft weiter Schatten auf ihn.
+	var aus := n is CPUParticles3D or n is GPUParticles3D or n is Label3D or n is SpriteBase3D or n.get_meta("gelaende_fest", false) or _ist_boden(n)
 	if not aus:
 		var m: Material = n.material_override
 		if m == null and n is MeshInstance3D and n.mesh != null and n.mesh.get_surface_count() == 1:
 			m = n.mesh.surface_get_material(0)
 		if m is BaseMaterial3D:
 			var b := m as BaseMaterial3D
-			aus = b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or (b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and b.blend_mode != BaseMaterial3D.BLEND_MODE_MIX) \
-				or b.blend_mode == BaseMaterial3D.BLEND_MODE_ADD
+			# leuchtend und durchscheinend (Ringe, Glanz, Funken, Hof) oder aufaddiert; Festes wirft weiter Schatten,
+			# auch wenn es ungeschattet leuchtet (der Irrende Ba, Augen …)
+			var durch := b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			aus = b.blend_mode == BaseMaterial3D.BLEND_MODE_ADD or (durch and b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED)
 	if aus:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -89,7 +102,9 @@ static func schatten(g: Node) -> void:
 # bleibt scharf, nur die Welt wird hochgerechnet); auf dem Rechner wie bisher der Anteil der Stufe
 static func aufloesung_setzen(g: Node) -> void:
 	var w := Vector2(DisplayServer.window_get_size())
-	g.get_viewport().scaling_3d_scale = anteil(g.guete, g.GUETE_3D[g.guete] * (0.85 if g.touch and g.guete >= 1 else 1.0), w.x * w.y, OS.has_feature("web"))
+	# „--wie-im-browser“: der Messlauf rechnet auf dem Rechner mit derselben Grenze (leistung.gd)
+	var web := OS.has_feature("web") or "--wie-im-browser" in OS.get_cmdline_user_args()
+	g.get_viewport().scaling_3d_scale = anteil(g.guete, g.GUETE_3D[g.guete] * (0.85 if g.touch and g.guete >= 1 else 1.0), w.x * w.y, web)
 
 # Anteil der 3D-Auflösung für eine Stufe bei px Bildpunkten im Fenster (für den Spieltest frei aufrufbar)
 static func anteil(stufe: int, vorgabe: float, px: float, web: bool) -> float:

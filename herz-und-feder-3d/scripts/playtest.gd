@@ -2222,6 +2222,7 @@ func pruef_leistung(G: Node) -> void:
 	leucht.mesh = SphereMesh.new()
 	var lm := StandardMaterial3D.new()
 	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	leucht.material_override = lm
 	probe.append(leucht)
 	var fest := MeshInstance3D.new()

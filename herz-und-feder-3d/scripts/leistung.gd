@@ -404,23 +404,53 @@ func _bildrate():
 
 # vorher und nachher im selben Lauf: dreimal abwechselnd je 2,5 s
 func vergleich(G: Node, was: String, waehrend := Callable()) -> void:
+	# --probe=gelaende: Gelände ohne Schattenwurf; --probe=lichter: 8 statt 14 Lichter; sonst die Schatten wie vor 4.6.2
+	var probe := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--probe="):
+			probe = a.substr(8)
+	var umschalten := func(vorher: bool) -> void:
+		match probe:
+			"gelaende":
+				for n in G.find_children("*", "GeometryInstance3D", true, false):
+					if n.get_meta("gelaende_fest", false) and n is MeshInstance3D:
+						n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if vorher else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			"lichter":
+				G.guete = 0 if vorher else 1
+				G._spar_tick()
+			"paraboloid":
+				# beide Lichter mit Schatten; vorher die Laterne als Würfel (sechs Bilder), jetzt als Doppel-Paraboloid (zwei)
+				G.moon.shadow_enabled = true
+				G.hero.lantern.shadow_enabled = true
+				G.hero.lantern.omni_shadow_mode = OmniLight3D.SHADOW_CUBE if vorher else OmniLight3D.SHADOW_DUAL_PARABOLOID
+			"laterne":
+				# vorher: nur der Mond (jetzt); jetzt: dazu die Laterne, ohne dass Gelände und Kleinkram für sie Schatten werfen
+				for n in G.find_children("*", "GeometryInstance3D", true, false):
+					if n.get_meta("gelaende_fest", false):
+						n.layers = n.layers | (1 << 10)
+				G.hero.lantern.shadow_caster_mask = 0xFFFFF & ~2 & ~(1 << 10)
+				G.hero.lantern.shadow_enabled = not vorher
+			_:
+				if vorher and not G.low_gfx:
+					G.moon.directional_shadow_max_distance = 70.0
+					G.moon.shadow_enabled = true
+					G.hero.lantern.shadow_enabled = true
+				else:
+					var br = _bildrate()
+					G.moon.directional_shadow_max_distance = br.MOND_WEITE
+					br.schatten(G)
 	var summe := {"vorher": [0.0, 0.0, 0.0], "jetzt": [0.0, 0.0, 0.0]}
 	for runde in 3:
 		for art in ["vorher", "jetzt"]:
-			if art == "vorher" and not G.low_gfx:
-				G.moon.directional_shadow_max_distance = 70.0
-				G.moon.shadow_enabled = true
-				G.hero.lantern.shadow_enabled = true
-			else:
-				var br = _bildrate()
-				G.moon.directional_shadow_max_distance = br.MOND_WEITE
-				br.schatten(G)
+			umschalten.call(art == "vorher")
 			var r: Dictionary = await abschnitt("V %s %s" % [was, art], 2.5, waehrend)
 			summe[art][0] += r.ms / 3.0
 			summe[art][1] += r.draw / 3.0
 			summe[art][2] += r.prim / 3.0
-	schreib("    VERGLEICH %s: vorher %.1f ms, %d Zeichenaufrufe, %d Dreiecke · jetzt %.1f ms, %d Zeichenaufrufe, %d Dreiecke · %.0f %% der Bildzeit" % [
-		was, summe.vorher[0], summe.vorher[1], summe.vorher[2], summe.jetzt[0], summe.jetzt[1], summe.jetzt[2], 100.0 * summe.jetzt[0] / maxf(0.001, summe.vorher[0])])
+	if probe != "":
+		umschalten.call(probe == "lichter")   # Lichter: wie die Stufe sie will; Gelände: wie gebaut (wirft Schatten)
+	schreib("    VERGLEICH %s%s: vorher %.1f ms, %d Zeichenaufrufe, %d Dreiecke · jetzt %.1f ms, %d Zeichenaufrufe, %d Dreiecke · %.0f %% der Bildzeit" % [
+		was, (" (" + probe + ")") if probe != "" else "", summe.vorher[0], summe.vorher[1], summe.vorher[2], summe.jetzt[0], summe.jetzt[1], summe.jetzt[2], 100.0 * summe.jetzt[0] / maxf(0.001, summe.vorher[0])])
 
 # Freiland zerlegt: je einen Teil abschalten und messen, was das Bild dann kostet (danach wieder an)
 func zerlegen(G: Node) -> void:
