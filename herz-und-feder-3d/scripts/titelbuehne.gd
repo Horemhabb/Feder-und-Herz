@@ -324,11 +324,13 @@ class Ausschnitt extends Control:
 	func _draw() -> void:
 		if tex == null or size.x < 1.0 or size.y < 1.0:
 			return
-		var ts := tex.get_size()
-		var k := maxf(size.x / ts.x, size.y / ts.y)
-		var teil := size / k                      # so viel vom Bild passt hinein (in Bildpunkten)
-		var ecke := (ts - teil) * fokus
-		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), Rect2(ecke, teil))
+		draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), Titelbuehne.teil(tex.get_size(), size, fokus))
+
+# Welcher Teil eines Bildes der Größe ts füllt eine Fläche der Größe flaeche, mit dem Überstand nach fokus verteilt?
+static func teil(ts: Vector2, flaeche: Vector2, fokus: Vector2) -> Rect2:
+	var k := maxf(flaeche.x / ts.x, flaeche.y / ts.y)
+	var t := flaeche / k                      # so viel vom Bild passt hinein (in Bildpunkten)
+	return Rect2((ts - t) * fokus, t)
 
 # Behälter, der sein Kind (das Video) bildfüllend in 16:9 legt, mit demselben Blickpunkt
 class Deckend extends Container:

@@ -1188,6 +1188,7 @@ func run() -> void:
 	await pruef_gelaende(G3)
 	await pruef_feinschliff(G3)
 	await pruef_gruft(G3)
+	await pruef_start()
 	await geschichte()
 	await zwischensequenzen()
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
@@ -2193,3 +2194,63 @@ func pruef_gruft(G: Node) -> void:
 	if get_tree().paused:
 		await key(KEY_E)
 		await wait(0.4)
+
+# Start und Laden (4.6.2, Helfer M): Die Stunde entsteht in Schritten hinter der Tafel (aufbau.gd), der Knopf wartet
+# auf die Welt, das Überspringen des Auftakts führt sofort zurück, die Porträts behalten auf breiten Karten das Gesicht.
+func pruef_start() -> void:
+	# a) Aufbau in Schritten: dieselbe Stunde noch einmal, diesmal so, wie sie im Spiel entsteht
+	var alt := g()
+	var fall := Spiel.fall
+	Aufbau.gestuft_erzwingen = true
+	alt.go_hour(fall)
+	var G: Node = null
+	for i in 200:
+		await get_tree().process_frame
+		G = g()
+		if G != null and G != alt and G.get("hud") != null and G.hud.overlay != null:
+			break
+	var frueh: bool = G != null and G != alt and not G.aufbau_fertig
+	var knopf_frueh: Button = G.hud.primary_btn if G != null and G.get("hud") != null else null
+	var text_frueh := knopf_frueh.text if knopf_frueh else ""
+	check("Start: die Tafel steht, bevor die Welt fertig ist (%s)" % ("ja" if frueh else "nein"), frueh and G.hud.overlay != null)
+	check("Start: der Knopf wartet und zeigt den Fortschritt („%s“)" % text_frueh.strip_edges(), knopf_frueh != null and knopf_frueh.disabled and "entsteht" in text_frueh)
+	check("Start: „Eintreten“ geht nicht, solange die Welt entsteht", frueh and not G.hud.press_primary() and not G.started)
+	var t0 := Time.get_ticks_msec()
+	while G != null and not G.welt_bereit() and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	Aufbau.gestuft_erzwingen = false
+	check("Start: die Welt steht nach %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0), G != null and G.welt_bereit())
+	# Jedes Bild des Aufbaus bleibt kurz; nur der Sand (gelaende.gd, eigenes Revier) rechnet noch am Stück.
+	# Die Grenze ist großzügig (unter Last rechnen mehrere Läufe zugleich): Vorher stand alles in einem einzigen Bild.
+	var laengstes := 0.0
+	var wo := ""
+	for b in Aufbau.bild_zeiten:
+		if b[1] != "boden" and b[0] > laengstes:
+			laengstes = b[0]
+			wo = b[1]
+	check("Start: Aufbau in %d Bildern, das längste ohne den Sand %.0f ms (bei %s)" % [Aufbau.bild_zeiten.size(), laengstes, wo], Aufbau.bild_zeiten.size() >= 8 and laengstes < 400.0)
+	await wait(1.2)
+	var knopf: Button = G.hud.primary_btn
+	check("Start: danach ist „Eintreten“ frei und heißt wieder so", knopf != null and not knopf.disabled and "Eintreten" in knopf.text)
+	check("Start: dieselbe Karte wie im Zug gebaut (Gegner %d, Truhen %d)" % [G.foes.size(), G.chests.size()], G.foes.size() > 10 and G.chests.size() > 0 and G.karte != null)
+	# b) Überspringen: Esc beendet den Auftakt sofort (Ausblenden 0,45 s), danach steht wieder die Tafel
+	var fertig := [false]
+	Szene.spielen(G, "auftakt", func(): fertig[0] = true, true)
+	await wait(1.5)
+	var t1 := Time.get_ticks_msec()
+	await key(KEY_ESCAPE)
+	while not fertig[0] and Time.get_ticks_msec() - t1 < 5000:
+		await get_tree().process_frame
+	var dauer := (Time.get_ticks_msec() - t1) / 1000.0
+	check("Start: Überspringen des Auftakts ist nach %.2f s durch" % dauer, fertig[0] and dauer < 1.2 and not Szene.laeuft())
+	check("Start: nach dem Überspringen steht die Tafel, das Spiel wartet", G.hud.overlay != null and not G.started)
+	await key(KEY_E)
+	await wait(0.5)
+	check("Start: E betritt die Stunde", G.started and not get_tree().paused)
+	# c) Porträts: breite Karte (Ultrabreitbild) und schmale; der Ausschnitt beginnt über dem Kopf und schließt die Augen ein
+	var ts := Vector2(540, 723)
+	for karte in [Vector2(260, 108), Vector2(200, 108), Vector2(240, 150)]:
+		var r := Titelbuehne.teil(ts, karte, Titelbuehne.PORTRAET_FOKUS)
+		var oben := r.position.y / ts.y
+		var unten := r.end.y / ts.y
+		check("Titel: Porträt auf %dx%d zeigt Kopf und Augen (Bild %.0f–%.0f %% der Höhe)" % [karte.x, karte.y, oben * 100.0, unten * 100.0], oben <= 0.12 and unten >= 0.36)

@@ -66,7 +66,7 @@ func _ablauf() -> void:
 	var auftakt_da := false
 	var tafel_da := false
 	var bereit_da := false
-	for i in 3000:
+	while Time.get_ticks_usec() - t0 < 240000000:   # höchstens vier Minuten
 		await get_tree().process_frame
 		G = g()
 		if G == null or G == alt:

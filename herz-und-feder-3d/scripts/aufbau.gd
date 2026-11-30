@@ -25,6 +25,7 @@ static var schritte: Array = []      # [Name, ms]
 static var laengster := 0.0
 static var laengster_name := ""
 static var bilder := 0               # so viele Bilder hat der Aufbau freigegeben
+static var bild_zeiten: Array = []   # je Bild: [ms, Schritt, in dem es endete] (für playtest › pruef_start)
 static var anteil := 0.0             # Fortschritt des Baus (0 bis 1)
 static var waerme := 0.0             # Fortschritt des Vorwärmens (0 bis 1)
 static var gestuft := true           # false: alles in einem Zug (Prüfläufe, die feste Wartezeiten haben)
@@ -41,6 +42,7 @@ static func beginn() -> void:
 	laengster = 0.0
 	laengster_name = ""
 	bilder = 0
+	bild_zeiten.clear()
 	anteil = 0.0
 	waerme = 0.0
 	gestuft = gestuft_erzwingen or not Szene.test_lauf()
@@ -69,6 +71,7 @@ static func atem(n: Node) -> void:
 	if im_bild > laengster:
 		laengster = im_bild
 		laengster_name = schritte[-1][0] if not schritte.is_empty() else ""
+	bild_zeiten.append([im_bild, schritte[-1][0] if not schritte.is_empty() else ""])
 	await n.get_tree().process_frame
 	bilder += 1
 	t_bild = Time.get_ticks_usec()
@@ -80,6 +83,7 @@ static func ende() -> String:
 	if im_bild > laengster:
 		laengster = im_bild
 		laengster_name = schritte[-1][0] if not schritte.is_empty() else ""
+	bild_zeiten.append([im_bild, schritte[-1][0] if not schritte.is_empty() else ""])
 	anteil = 1.0
 	var teile := []
 	var summe := 0.0
@@ -87,8 +91,13 @@ static func ende() -> String:
 		summe += s[1]
 		if s[1] >= 4.0:
 			teile.append("%s %.0f" % [s[0], s[1]])
-	letzter_bericht = "AUFBAU %.0f ms gerechnet in %d Bildern (%.0f ms bis fertig) · längstes Bild %.0f ms (bei %s) · %s" % [
-		summe, bilder + 1, (jetzt - t_start) / 1000.0, laengster, laengster_name, ", ".join(teile)]
+	var lange := bild_zeiten.duplicate()
+	lange.sort_custom(func(x, y): return x[0] > y[0])
+	var spitzen := []
+	for b in lange.slice(0, 4):
+		spitzen.append("%.0f (%s)" % [b[0], b[1]])
+	letzter_bericht = "AUFBAU %.0f ms gerechnet in %d Bildern (%.0f ms bis fertig) · längste Bilder %s · Schritte: %s" % [
+		summe, bilder + 1, (jetzt - t_start) / 1000.0, ", ".join(spitzen), ", ".join(teile)]
 	return letzter_bericht
 
 # ---------------------------------------------------------------- Wacht
@@ -151,6 +160,7 @@ static func knopf_warten(game: Node) -> void:
 	w.text = b.text
 	w.seit = 0.0
 	b.disabled = true
+	b.text = "  Die Stunde entsteht … %d %%  " % roundi(fortschritt() * 100.0)
 
 # ---------------------------------------------------------------- Vorwärmen
 # Der Startblick: Die Kamera steht schon an ihrem Platz über der Figur, die Welt ist gebaut, aber alles Sichtbare ist
