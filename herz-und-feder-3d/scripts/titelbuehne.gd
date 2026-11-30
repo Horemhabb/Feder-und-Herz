@@ -70,6 +70,7 @@ func _ready() -> void:
 	rechts = _verlauf(Vector2(0, 0), Vector2(1, 0), [0.0, 0.42, 0.62, 1.0], [0.0, 0.0, 0.45, 0.72])
 	rechts.modulate.a = 0.0
 	add_child(rechts)
+	Webtempo.hinweis(self)   # rechnet der Browser ohne Beschleunigung, steht oben, was zu tun ist (webtempo.gd)
 	# hinter der Bühne muss die 3D-Welt nicht gezeichnet werden: So läuft der Titel auch auf schwachen Geräten flüssig
 	# (main.gd prüft das nur, solange es selbst läuft; der Titel hält das Spiel aber an)
 	get_viewport().disable_3d = true

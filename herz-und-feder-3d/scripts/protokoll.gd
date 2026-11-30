@@ -33,6 +33,8 @@ var zeitlupe := 0.0     # so viel echte Zeit ging in diesem Abschnitt verloren, 
 var fanger: Fanger
 var grafik := ""        # echter Name der Grafik (im Browser über WEBGL_debug_renderer_info)
 var software := false   # ohne Grafikkarte gerechnet (SwiftShader, llvmpipe …)
+var rechenzeit: Rechenzeit   # zerteilt jedes Bild in Physik, Skripte, Animationen, Videos … (rechenzeit.gd)
+var konsole := false          # jede Zeile auch in die Konsole (Messläufe im Browser: Seitenargument --protokoll-konsole)
 var _sperre := Mutex.new()
 var _eingang := PackedStringArray()   # vom Logger (kann aus anderen Fäden kommen)
 
@@ -60,6 +62,7 @@ func _ready() -> void:
 		var info = JavaScriptBridge.eval("(function(){try{var c=document.createElement('canvas');var g=c.getContext('webgl2')||c.getContext('webgl');var e=g&&g.getExtension('WEBGL_debug_renderer_info');return [(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'unbekannt'),(e?g.getParameter(e.UNMASKED_VENDOR_WEBGL):''),window.devicePixelRatio,navigator.hardwareConcurrency,screen.width+'x'+screen.height,navigator.userAgent].join(' | ')}catch(x){return 'unbekannt'}})()")
 		grafik = str(info)
 		schreib("Browser-Grafik: " + grafik)
+		schreib(Webtempo.messen())   # rechnet der Browser mit Beschleunigung (JIT)? (webtempo.gd)
 	else:
 		grafik = RenderingServer.get_video_adapter_name()
 	var g := grafik.to_lower()
@@ -69,6 +72,9 @@ func _ready() -> void:
 	fanger = Fanger.new()
 	fanger.p = self
 	OS.add_logger(fanger)
+	konsole = "--protokoll-konsole" in OS.get_cmdline_user_args()
+	rechenzeit = Rechenzeit.new()
+	add_child(rechenzeit)
 
 # Im Browser zeichnet das Spiel so viele Bildpunkte, wie der Bildschirm hat (bei 150 % Skalierung 2,25-mal, auf Handys
 # bis 9-mal so viele wie die Seite groß ist). Ab der Stufe „Sparsam“ rechnet es mit einfacher Dichte: Der Browser
@@ -103,6 +109,8 @@ func schreib(text: String) -> void:
 	if datei:
 		datei.store_line(z)
 		datei.flush()
+	if konsole:
+		print(z)
 
 # Rechenzeit eines Teilsystems: u = Time.get_ticks_usec() vom Anfang
 func zeit(name: String, u: int) -> void:
@@ -110,6 +118,12 @@ func zeit(name: String, u: int) -> void:
 	zeiten[name] = zeiten.get(name, 0) + d
 	if d > spitzen.get(name, 0):
 		spitzen[name] = d
+	if d > _bild_spitze:
+		_bild_spitze = d
+		_bild_spitze_name = name
+
+var _bild_spitze := 0          # längster gemessene Teil seit dem letzten Bild (für RUCKLER)
+var _bild_spitze_name := ""
 
 func _process(delta: float) -> void:
 	_sperre.lock()
@@ -138,7 +152,13 @@ func _process(delta: float) -> void:
 		var wo := ""
 		if g and "hero" in g and g.hero:
 			wo = " bei (%d, %d)" % [int(g.hero.global_position.x), int(g.hero.global_position.z)]
-		schreib("RUCKLER %.0f ms%s" % [ms, wo])
+		var teile := rechenzeit.seit_text(false)
+		if _bild_spitze >= 5000:
+			teile += "%s(darin %s %.0f)" % [", " if teile != "" else "", _bild_spitze_name, _bild_spitze / 1000.0]
+		schreib("RUCKLER %.0f ms%s%s" % [ms, wo, " · " + teile if teile != "" else ""])
+	rechenzeit.seit_text()
+	_bild_spitze = 0
+	_bild_spitze_name = ""
 	t += delta
 	if t >= ABSCHNITT:
 		_abschnitt()
@@ -158,11 +178,12 @@ func _abschnitt() -> void:
 	var pf := Engine.get_physics_frames()
 	var schritte := float(pf - physik_zuletzt) / maxf(1.0, bilder)
 	physik_zuletzt = pf
-	schreib("LEISTUNG %.1f Bilder/s · Zeitlupe %d %% · Physikschritte je Bild %.1f · schlechtestes Bild %.0f ms · Ruckler über 50 ms: %d · Zeichenaufrufe %d · Dreiecke %d · Skript (ms je Bild): Verarbeitung %.1f, Physik %.1f%s" % [
+	schreib("LEISTUNG %.1f Bilder/s · Zeitlupe %d %% · Physikschritte je Bild %.1f · schlechtestes Bild %.0f ms · Ruckler über 50 ms: %d · Zeichenaufrufe %d · Dreiecke %d · schlechtestes Bild der letzten Sekunde (ms): Verarbeitung samt Zeichnen %.1f, Physik %.1f%s" % [
 		bilder / t, int(zeitlupe / t * 100.0), schritte, schlechtestes, ruckler,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, lage])
+	schreib("  " + Rechenzeit.text(rechenzeit.abholen()))
 	if not teile.is_empty():
 		schreib("  TEILE (ms je Bild, Spitze ms): " + ", ".join(teile))
 	zeitlupe = 0.0

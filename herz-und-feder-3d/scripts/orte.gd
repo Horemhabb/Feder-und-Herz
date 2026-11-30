@@ -324,16 +324,21 @@ func tick(delta: float) -> void:
 		if s.kind == "helfer":
 			if not helfer_talked and dist < 3.2 and not s.asked:
 				s.asked = true
+				var _uh := Time.get_ticks_usec()
 				talk_helfer()
+				Protokoll.zeit("orte:helfer", _uh)   # Ruckler zuordnen (protokoll.gd)
 				return
 			continue
 		if s.kind == "figur":
 			if not talked and dist < 3.2 and not s.asked:
 				s.asked = true
+				var _ut := Time.get_ticks_usec()
 				talk()
+				Protokoll.zeit("orte:figur", _ut)
 				return
 			continue
 		if dist < 1.9 and not s.asked:
+			var _ua := Time.get_ticks_usec()
 			match s.kind:
 				"such":
 					_found(s)
@@ -344,11 +349,12 @@ func tick(delta: float) -> void:
 				"krug":
 					s.asked = true
 					_ask_jar(s)
-					return
 				"relikt":
 					s.asked = true
 					_ask_relic(s)
-					return
+			Protokoll.zeit("orte:" + s.kind, _ua)   # Ruckler zuordnen (protokoll.gd)
+			if s.kind == "krug" or s.kind == "relikt":
+				return
 	# Segen laufen ab
 	for id in buffs.keys():
 		buffs[id] -= delta
@@ -362,7 +368,9 @@ func tick(delta: float) -> void:
 			dirty = true
 	# dein Ba meldet sich kurz nach dem Eintreten
 	if t > 6.0 and not ba_done.has("start") and frei:
+		var _ub := Time.get_ticks_usec()
 		ba("start", G.ba)
+		Protokoll.zeit("orte:ba", _ub)
 	var q := quest("hueter")
 	var txt := hueter_text()
 	if q.text != txt:
