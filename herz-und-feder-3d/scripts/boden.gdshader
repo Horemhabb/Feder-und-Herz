@@ -166,7 +166,10 @@ void fragment() {
 			vec2 kz = floor(p * 7.0);
 			float h1 = hash(kz + 0.5);
 			float h2 = hash(kz * 1.7 + 3.1);
-			float kies = step(h1, ge * 0.55 + (rr - 0.5) * 0.3);
+			// runde Steinchen statt Quadrate (4.5): je Zelle ein Kiesel um einen verschobenen Mittelpunkt
+			vec2 kp = fract(p * 7.0) - 0.5 - (vec2(h2, hash(kz + 7.3)) - 0.5) * 0.4;
+			float rund = 1.0 - smoothstep(0.18 + 0.12 * h1, 0.3 + 0.12 * h1, length(kp * vec2(1.0, 1.3)));
+			float kies = step(h1, ge * 0.55 + (rr - 0.5) * 0.3) * rund;
 			vec3 kc = col * mix(vec3(0.62, 0.6, 0.58), vec3(1.15, 1.08, 0.98), h2);
 			col = mix(col, kc, kies);
 			col *= 1.0 - ge * 0.12;

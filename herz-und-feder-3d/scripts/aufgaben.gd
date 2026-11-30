@@ -4,7 +4,7 @@ class_name Aufgaben extends PanelContainer
 # etwas ändert: Die Liste wird deckend, die geänderte Zeile leuchtet golden auf, ihr Satz steht kurz darunter,
 # ein Haken setzt sich mit einem kleinen Sprung. Maus darüber (oder antippen): alles deckend, mit allen Sätzen.
 # Ein Lohn (z. B. bei den Feuerschalen) steht schon vorher klein unter der Aufgabe (Feld „lohn“ in orte.quests).
-# 4.5.1: halb so groß wie in 4.3.5. In Ruhe steht je Aufgabe nur eine Zeile (Zeichen, Titel, Zähler); Satz und Lohn
+# Feinschliff 4.5: halb so groß wie in 4.3.5. In Ruhe steht je Aufgabe nur eine Zeile (Zeichen, Titel, Zähler); Satz und Lohn
 # erscheinen erst beim Aufleuchten oder unter der Maus, die Kopfzeile „Aufgaben“ nur unter der Maus.
 
 const RUHE := 0.55          # Deckkraft im Ruhezustand
