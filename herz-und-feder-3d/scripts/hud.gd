@@ -1895,6 +1895,7 @@ func _bewegt(c: Control, pfad: String, im_container: bool) -> void:
 # als das sichtbare Bild: Wird der Inhalt länger, rollt er IM Fenster, Titel und „Schließen“ bleiben stehen. Früher
 # rollte das ganze Fenster, und sein unteres Ende hing unter dem Bildrand.
 var blatt_rand: MarginContainer      # Rand um das Blatt (16 E, oben mehr unter einer Bekrönung)
+var fuss_platz: VBoxContainer        # fester Fuß unter dem Rollbereich (Pforte: die Knöpfe bleiben am Handy sichtbar)
 var kopf_platz: VBoxContainer        # fester Kopf des offenen Fensters (fenster_kopf legt Titel und Knopf hinein)
 var blatt_rollen: ScrollContainer    # der Rollbereich im Blatt
 var blatt_inhalt: VBoxContainer      # was _sheet zurückgibt
@@ -1994,8 +1995,12 @@ func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papy
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(v)
 	blatt_inhalt = v
+	fuss_platz = VBoxContainer.new()
+	fuss_platz.visible = false   # erst wer Knöpfe hineinlegt, zeigt ihn
+	aussen.add_child(fuss_platz)
 	v.minimum_size_changed.connect(_blatt_passt)
 	kopf_platz.minimum_size_changed.connect(_blatt_passt)
+	fuss_platz.minimum_size_changed.connect(_blatt_passt)
 	overlay.resized.connect(_blatt_passt)
 	_blatt_passt()
 	_pass_all.call_deferred(overlay)
@@ -2014,6 +2019,8 @@ func _blatt_passt() -> void:
 		frei -= innen.get_theme_constant("margin_top") + innen.get_theme_constant("margin_bottom")
 	if kopf_platz.visible:
 		frei -= kopf_platz.get_combined_minimum_size().y + 14.0
+	if is_instance_valid(fuss_platz) and fuss_platz.visible:
+		frei -= fuss_platz.get_combined_minimum_size().y + 14.0
 	var h := minf(ceilf(blatt_inhalt.get_combined_minimum_size().y), maxf(floorf(frei), 120.0))
 	if absf(blatt_rollen.custom_minimum_size.y - h) > 0.5:
 		blatt_rollen.custom_minimum_size.y = h
@@ -2198,7 +2205,9 @@ func show_gate(stamp: String, title: String, epi: String, stats: Array, next_no:
 	primary_btn = _button(_taste("  Durch die Pforte gehen  [E]  "), true, go)
 	btns.add_child(primary_btn)
 	btns.add_child(_button(_taste("  Noch bleiben  [Esc]  "), false, stay))
-	v.add_child(btns)
+	# fest unter dem Rollbereich: am Handy reicht die Höhe nicht für alles, die Knöpfe sollen trotzdem zu sehen sein
+	fuss_platz.add_child(btns)
+	fuss_platz.visible = true
 	primary = go
 	secondary = stay
 	primary_btn.grab_focus()

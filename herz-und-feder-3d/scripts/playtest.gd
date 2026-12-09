@@ -428,13 +428,15 @@ func einfuehrung() -> void:
 	alle.call("laufen")
 	E.start_pos = Vector3.INF
 	# 4.7: solange eine Ankündigung in der Mitte steht, wartet der Hinweis (nie zwei übereinander)
-	G.hud.announce(null, "HINWEIS", "Probe", "Eine Ankündigung steht.", 5.0)
+	G.hud.announce(null, "HINWEIS", "Probe", "Eine Ankündigung steht.", 0.1)
 	E.tick(0.1)
 	check("Einführung: wartet, solange eine Ankündigung steht", is_instance_valid(G.hud.ann_box) and not E.panel.visible)
+	# die Ankündigungen von selbst vergehen lassen (nicht entfernen: ihr Ablauf hängt am HUD, Gegenprüfung T12)
 	G.hud.ann_queue.clear()
-	if is_instance_valid(G.hud.ann_box):
-		G.hud.ann_box.queue_free()
-	G.hud.ann_box = null
+	for i in 80:
+		if not is_instance_valid(G.hud.ann_box):
+			break
+		await wait(0.2)
 	E.pause_t = 0.0
 	E.tick(0.1)
 	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
@@ -2937,6 +2939,9 @@ func pruef_grafik() -> void:
 	H.show_gate("ERSTE STUNDE · VOLLENDET", "Probe", "Hinter dir schließt sich der Sand.", [["12:40", "Zeit"], ["84", "Gegner"]], "HINTER DER PFORTE", "Probe", "Vor dir liegt Wasser.", nichts, nichts)
 	await wait(0.25)
 	check("Pforte: gemaltes Tor hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_PFORTE) and _im_bild(H.blatt))
+	# die Knöpfe stehen fest unter dem Rollbereich: auch wenn am Handy der Inhalt rollt, bleiben sie sichtbar (Gegenprüfung T1)
+	check("Pforte: „Durch die Pforte gehen“ steht fest unter dem Rollbereich und im Bild",
+		H.fuss_platz.visible and H.fuss_platz.is_ancestor_of(H.primary_btn) and not H.blatt_rollen.is_ancestor_of(H.primary_btn) and _im_bild(H.primary_btn))
 	H.show_dead("Die Schatten haben dich zu Boden gezogen.", nichts)
 	await wait(0.25)
 	check("Niederlage: erloschene Laterne hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_NIEDERLAGE) and _im_bild(H.blatt))
