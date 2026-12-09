@@ -44,6 +44,7 @@ static func holen(h) -> Titelbuehne:
 		h.root.add_child(b)
 	# gleich unter das Fenster: über der Leiste und der Karte des Spiels, unter den Knöpfen des Titels
 	h.root.move_child(b, -1)
+	b.z_index = 40   # wie jedes Fenster über allem, was sich aus der Leiste hebt (Erfahrungsbalken, hud.gd › _sheet)
 	h.root.move_child(h.overlay, -1)
 	return b
 
@@ -150,6 +151,7 @@ static func decke(h) -> Control:
 	o.color = Color(0, 0, 0, 0)
 	o.set_anchors_preset(PRESET_FULL_RECT)
 	o.set_meta("titel", true)
+	o.z_index = 40
 	h.root.add_child(o)
 	h.overlay = o
 	holen(h)

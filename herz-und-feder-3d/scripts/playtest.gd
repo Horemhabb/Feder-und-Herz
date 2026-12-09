@@ -1508,12 +1508,36 @@ func pruef_natur(G: Node) -> void:
 				break
 		check("Tiere: das gefundene Schaf trottet zum Hirten und bleibt sichtbar (%.1f m vor dem Ziel)" % schaf.n.global_position.distance_to(ziel), schaf.n.global_position.distance_to(ziel) < 2.6 and is_equal_approx(schaf.n.scale.x, gr) and schaf.sichtbar)
 	schaf.entfernen()
+# was von der Spielfläche über dem offenen Fenster (oder dem Titel) liegt: Namen, leer ist richtig. Gezählt wird die
+# wirksame Ebene (z_index samt Eltern); „Bitte das Gerät quer halten“ darf darüber.
+func _ueber_fenster(H) -> Array:
+	var drueber := []
+	if H.overlay == null:
+		return drueber
+	var b: Node = H.root.get_node_or_null("Titelbuehne")
+	for c in H.root.find_children("*", "CanvasItem", true, false):
+		var ci := c as CanvasItem
+		if ci == H.overlay or H.overlay.is_ancestor_of(ci) or (b != null and (ci == b or b.is_ancestor_of(ci))) or not ci.is_visible_in_tree() or ci == H.l_quer:
+			continue
+		var z := 0
+		var k: Node = ci
+		while k is CanvasItem:
+			z += (k as CanvasItem).z_index
+			if not (k as CanvasItem).z_as_relative:
+				break
+			k = k.get_parent()
+		if z >= H.overlay.z_index:
+			drueber.append(ci.name)
+	return drueber
+
 # Titel und bewegte Bilder (Gruppe H, 4.4): die Bühne bleibt beim Neuzeichnen stehen, das Video läuft auf jeder Stufe
 # außer „Minimal“ (auf dem Titel auch dort), B führt von der Wahl zurück zum Vorhang, ohne Titel ist die Bühne fort.
 func pruef_titel(G3: Node) -> void:
 	var H = G3.hud
 	var b: Titelbuehne = H.root.get_node_or_null("Titelbuehne")
 	check("Titel: die Bühne liegt gleich unter dem Fenster", b != null and b.get_index() == H.overlay.get_index() - 1)
+	var ueber := _ueber_fenster(H)
+	check("Titel: nichts aus der Leiste liegt über Bild und Wahl (%s)" % ", ".join(ueber.slice(0, 3)), ueber.is_empty())
 	var vp: VideoStreamPlayer = b.spieler() if b else null
 	check("Titel: das Titelvideo läuft als Schleife", vp != null and vp.loop and vp.is_playing())
 	await wait(0.3)
@@ -2864,20 +2888,7 @@ func pruef_grafik() -> void:
 		check("%s: Fenster passt ins Bild (%.0f von %.0f E hoch, Inhalt %.0f E), Kopf steht fest" % [name, H.blatt.size.y, vs.y, H.blatt_inhalt.size.y],
 			_im_bild(H.blatt) and kopf_fest and H.blatt_rollen.size.y >= 119.0)
 		# nichts von der Spielfläche liegt über dem Fenster (4.7: der Erfahrungsbalken mit z_index 1 lag über der Tasche)
-		var drueber := []
-		for c in H.root.find_children("*", "CanvasItem", true, false):
-			var ci := c as CanvasItem
-			if ci == H.overlay or H.overlay.is_ancestor_of(ci) or not ci.is_visible_in_tree() or ci == H.l_quer:
-				continue
-			var z := 0
-			var k: Node = ci
-			while k is CanvasItem:
-				z += (k as CanvasItem).z_index
-				if not (k as CanvasItem).z_as_relative:
-					break
-				k = k.get_parent()
-			if z >= H.overlay.z_index:
-				drueber.append(ci.name)
+		var drueber := _ueber_fenster(H)
 		check("%s: nichts von der Spielfläche liegt darüber (%s)" % [name, ", ".join(drueber.slice(0, 3))], drueber.is_empty())
 	# Einstellungen: die längste Seite des Menüs
 	H._close()
