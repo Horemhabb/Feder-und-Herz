@@ -1531,6 +1531,15 @@ func _bewegt(c: Control, pfad: String, im_container: bool) -> void:
 # art: "papyrus" (Schriftstück) oder "dunkel" (Basalt mit Goldfassung); krone: Bekrönung über dem Blatt
 # ("sonne", "udjat", "lotos"); anim: das Fenster entfaltet sich (nicht beim Neuzeichnen desselben Fensters);
 # schleier: wie dunkel der Verlauf über dem Bild „hinter“ ist (oben, unten)
+#
+# Aufbau seit 4.7: Abdeckung › Rand › Mitte › Blatt › [Kopf (steht fest), Rollbereich › Inhalt]. Das Blatt ist nie höher
+# als das sichtbare Bild: Wird der Inhalt länger, rollt er IM Fenster, Titel und „Schließen“ bleiben stehen. Früher
+# rollte das ganze Fenster, und sein unteres Ende hing unter dem Bildrand.
+var blatt_rand: MarginContainer      # Rand um das Blatt (16 E, oben mehr unter einer Bekrönung)
+var kopf_platz: VBoxContainer        # fester Kopf des offenen Fensters (fenster_kopf legt Titel und Knopf hinein)
+var blatt_rollen: ScrollContainer    # der Rollbereich im Blatt
+var blatt_inhalt: VBoxContainer      # was _sheet zurückgibt
+
 func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papyrus", krone := "", anim := true, schleier := Vector2(0.45, 0.85)) -> VBoxContainer:
 	_close()
 	overlay = ColorRect.new()
@@ -1573,19 +1582,15 @@ func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papy
 		fassung.position -= Vector2(12, 8)
 		fassung.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		overlay.add_child(fassung)
-	var sc := ScrollContainer.new()
-	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.follow_focus = true   # Gamepad: der Fokus zieht das Blatt mit
-	overlay.add_child(sc)
 	var mc := MarginContainer.new()
-	mc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
 		mc.add_theme_constant_override("margin_" + side, 16)
 	if krone != "":
 		mc.add_theme_constant_override("margin_top", 40)   # die Bekrönung ragt über das Blatt
-	sc.add_child(mc)
+	overlay.add_child(mc)
+	blatt_rand = mc
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1610,11 +1615,46 @@ func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papy
 	panel.add_child(m)
 	if anim:
 		Zier.entfalten(panel)
+	var aussen := VBoxContainer.new()
+	aussen.add_theme_constant_override("separation", 14)
+	m.add_child(aussen)
+	kopf_platz = VBoxContainer.new()
+	kopf_platz.add_theme_constant_override("separation", 14)
+	kopf_platz.visible = false   # erst fenster_kopf füllt ihn
+	aussen.add_child(kopf_platz)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true   # Gamepad: der Fokus zieht den Inhalt mit
+	aussen.add_child(sc)
+	blatt_rollen = sc
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
-	m.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(v)
+	blatt_inhalt = v
+	v.minimum_size_changed.connect(_blatt_passt)
+	kopf_platz.minimum_size_changed.connect(_blatt_passt)
+	overlay.resized.connect(_blatt_passt)
+	_blatt_passt()
 	_pass_all.call_deferred(overlay)
 	return v
+
+# Höhe des Rollbereichs: so hoch wie der Inhalt, höchstens so hoch, dass das Blatt samt Rand, Fassung und Kopf ins
+# sichtbare Bild passt. Läuft bei jeder Änderung des Inhalts, des Kopfes und der Bildgröße.
+func _blatt_passt() -> void:
+	if not is_instance_valid(blatt_rollen) or not is_instance_valid(blatt_inhalt) or not is_instance_valid(blatt):
+		return
+	var frei := get_viewport().get_visible_rect().size.y
+	frei -= blatt_rand.get_theme_constant("margin_top") + blatt_rand.get_theme_constant("margin_bottom")
+	frei -= blatt.get_theme_stylebox("panel").get_minimum_size().y
+	var innen := blatt.get_child(0) as MarginContainer
+	if innen:
+		frei -= innen.get_theme_constant("margin_top") + innen.get_theme_constant("margin_bottom")
+	if kopf_platz.visible:
+		frei -= kopf_platz.get_combined_minimum_size().y + 14.0
+	var h := minf(ceilf(blatt_inhalt.get_combined_minimum_size().y), maxf(floorf(frei), 120.0))
+	if absf(blatt_rollen.custom_minimum_size.y - h) > 0.5:
+		blatt_rollen.custom_minimum_size.y = h
 
 # Kopf eines dunklen Fensters: Titel in Gold, rechts ein Knopf (Schließen), darunter eine Zierleiste
 func fenster_kopf(v: Control, titel: String, knopf_text := "", cb := Callable()) -> void:
@@ -1633,9 +1673,25 @@ func fenster_kopf(v: Control, titel: String, knopf_text := "", cb := Callable())
 		b.focus_mode = Control.FOCUS_ALL
 		b.set_meta("kopf", true)   # beim Öffnen fällt der Fokus zuerst auf Inhalt, nicht auf „Schließen“
 		top.add_child(b)
-	v.add_child(top)
+	# Der Kopf steht fest über dem Rollbereich des offenen Fensters; nur außerhalb eines Fensters liegt er im Inhalt.
+	# Fenster zeichnen sich neu (Tasche, Händler, Menü): der alte Kopf geht dabei sofort.
+	var ziel: Control = v
+	if is_instance_valid(kopf_platz) and is_instance_valid(blatt) and blatt.is_ancestor_of(v):
+		ziel = kopf_platz
+		kopf_leeren()
+		kopf_platz.visible = true
+	ziel.add_child(top)
 	# eine Linie mit Lotos: die Flügelsonne bleibt Bekrönung der großen Tafeln (Menü, Pforte, Stundentafel, Hüter)
-	v.add_child(Zier.leiste(0.0, "lotos", 16.0))
+	ziel.add_child(Zier.leiste(0.0, "lotos", 16.0))
+
+# Den festen Kopf abräumen: vor jedem neuen Kopf und wenn eine Seite keinen hat (Hauptseite des Menüs)
+func kopf_leeren() -> void:
+	if not is_instance_valid(kopf_platz):
+		return
+	for alt in kopf_platz.get_children():
+		kopf_platz.remove_child(alt)
+		alt.queue_free()
+	kopf_platz.visible = false
 
 # Fenster rollen per Finger nur, wenn die Berührung beim Rollbereich ankommt: alle Flächen darin reichen sie weiter
 # (Knöpfe lösen trotzdem aus). Die Abdeckung selbst bleibt dicht, damit nichts ins Spiel durchgeht.
@@ -1737,6 +1793,7 @@ func _blatt_ruecken(rechts: float, oben: float) -> void:
 		rand.add_theme_constant_override("margin_left", int(maxf(16.0, vs.x - blatt.custom_minimum_size.x - 16.0 - 2.0 * rechts)))
 	if oben > 0.0:
 		rand.add_theme_constant_override("margin_bottom", int(vs.y * oben))
+	_blatt_passt()
 
 func show_gate(stamp: String, title: String, epi: String, stats: Array, next_no: String, next_name: String, next_lead: String, go: Callable, stay: Callable, hinter := "") -> void:
 	# Pforte: dunkle Tafel unter der Flügelsonne; die Stunde ist vollbracht, darunter, was vor dir liegt.

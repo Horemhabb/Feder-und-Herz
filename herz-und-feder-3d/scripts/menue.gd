@@ -14,6 +14,7 @@ func _clear() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
+	hud.kopf_leeren()   # der Kopf steht fest über dem Rollbereich (Hud._sheet); die Hauptseite hat keinen
 
 func _knopf(text: String, main: bool, cb: Callable, enabled := true, breit := 0.0) -> Button:
 	var b := Button.new()
@@ -33,6 +34,8 @@ var _seite_neu := false
 func geh(s: String) -> void:
 	seite = s
 	_seite_neu = true   # neue Seite: der Fokus beginnt oben
+	if is_instance_valid(hud.blatt_rollen):
+		hud.blatt_rollen.scroll_vertical = 0   # und der Inhalt auch
 	render()
 
 # Esc: von einer Unterseite zurück ins Menü, vom Menü zurück ins Spiel. Rückgabe: ob das Menü offen bleibt

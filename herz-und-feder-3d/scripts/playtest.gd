@@ -1744,6 +1744,7 @@ func pruef_kampfbild(G: Node) -> void:
 	for rar in [1, 2, 3]:
 		G.drop_item(wo2 + weg, Spiel.new_item(Spiel.fall, rar), wo2)
 	var blut: Beute = G.drop("blood", wo2 + weg, 1, "", wo2 + Vector3(0.6, 0, 0))
+	var eigene: Array = G.loot.duplicate()   # nur diese vier zählen; was ringsum fällt (Gegner, Krüge), bleibt außen vor
 	await wait(0.2)
 	var it: Beute = G.loot[0]
 	var im_flug: bool = not it.gelandet and it.spr.scale.x > 1.2
@@ -1751,14 +1752,14 @@ func pruef_kampfbild(G: Node) -> void:
 	check("Beute: springt groß im Bogen heraus und liegt dann klein am Boden", im_flug and it.gelandet and absf(it.spr.scale.x - 1.0) < 0.05 and it.schild.visible)
 	check("Isisblut: eine Phiole mit Trank statt einer grellen Kugel", blut.gelandet and not (blut.spr is Sprite3D) and blut.spr.find_children("*", "MeshInstance3D", true, false).size() >= 1)
 	# die Teile landen ein Stück gestreut; für die Prüfung liegen alle drei genau an einer Stelle
-	for b in G.loot:
-		if b.schild:
+	for b in eigene:
+		if is_instance_valid(b) and b.schild:
 			b.global_position = wo2
 	await wait(0.1)
 	Beute.schilder_ordnen(get_tree())
 	var ziele := []
-	for b in G.loot:
-		if b.schild:
+	for b in eigene:
+		if is_instance_valid(b) and b.schild:
 			ziele.append(snappedf(b.schild_ziel, 1.0))
 	ziele.sort()
 	var getrennt: bool = ziele.size() == 3 and ziele[0] != ziele[1] and ziele[1] != ziele[2]
@@ -2660,6 +2661,35 @@ func pruef_grafik() -> void:
 			if sb and sb.texture == klein:
 				gold_in_gold += 1
 		check("%s: keine Goldtafel im Goldrahmen (%d)" % [name, gold_in_gold], gold_in_gold == 0)
+		# das Fenster passt ins Bild; ist der Inhalt länger, rollt er innen, der Kopf mit „Schließen“ steht fest darüber
+		var vs := get_viewport().get_visible_rect().size
+		var kopf_fest: bool = H.kopf_platz.visible and H.kopf_platz.get_child_count() == 2 and not H.blatt_rollen.is_ancestor_of(H.kopf_platz)
+		if name == "Menü":
+			kopf_fest = not H.kopf_platz.visible   # die Hauptseite des Menüs hat keinen Kopf
+		check("%s: Fenster passt ins Bild (%.0f von %.0f E hoch, Inhalt %.0f E), Kopf steht fest" % [name, H.blatt.size.y, vs.y, H.blatt_inhalt.size.y],
+			_im_bild(H.blatt) and kopf_fest and H.blatt_rollen.size.y >= 119.0)
+	# Einstellungen: die längste Seite des Menüs
+	H._close()
+	get_tree().paused = true
+	H.show_menu()
+	await wait(0.1)
+	if H.menue:
+		H.menue.geh("einstellungen")
+	await wait(0.3)
+	check("Einstellungen: Fenster passt ins Bild (%.0f E hoch, Inhalt %.0f E), „Zurück“ steht fest" % [H.blatt.size.y, H.blatt_inhalt.size.y],
+		_im_bild(H.blatt) and H.kopf_platz.visible and not H.kopf_platz.find_children("*", "Button", true, false).is_empty())
+	if H.menue:
+		H.menue.geh("")
+	await wait(0.2)
+	check("Menü: zurück auf der Hauptseite ist der Kopf der Unterseite fort", H.menue != null and not H.kopf_platz.visible and H.kopf_platz.get_child_count() == 0)
+	# ein sehr langer Inhalt rollt innen, das Blatt wächst nicht über das Bild
+	var lang := H._sheet(0.8, 600, false, "", "dunkel", "sonne", false)
+	H.fenster_kopf(lang, "Probe", "  Schließen  ", func(): pass)
+	for i in 40:
+		lang.add_child(H._label("Zeile %d" % i, 18, Color.WHITE))
+	await wait(0.3)
+	check("Langes Fenster: bleibt im Bild (%.0f E), der Inhalt (%.0f E) rollt innen" % [H.blatt.size.y, H.blatt_inhalt.size.y],
+		_im_bild(H.blatt) and H.blatt_inhalt.size.y > H.blatt_rollen.size.y + 100.0 and H.blatt_rollen.get_v_scroll_bar().max_value > H.blatt_rollen.size.y)
 	H._close()
 	# --- gemalte Bilder (4.7): Flügelsonne in festen Maßen, Pforte und Niederlage mit ihrem Bild, voller Symbolbogen
 	var fs: Texture2D = Zier.tex("fluegelsonne")
