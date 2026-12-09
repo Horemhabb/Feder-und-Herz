@@ -16,16 +16,18 @@ const ART = process.argv[4] === 'handy' ? 'handy' : 'rechner';
 const DAUER = +(process.argv[5] || 75);
 const [W, H] = ART === 'handy' ? [844, 390] : [1280, 720];
 const TYP = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream',
-  '.png': 'image/png', '.json': 'application/json', '.webm': 'video/webm', '.mp4': 'video/mp4' };
+  '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.css': 'text/css',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.webm': 'video/webm', '.mp4': 'video/mp4', '.ogv': 'video/ogg' };
 
 // kleiner Dateiserver nur für diesen Lauf (keine Abhängigkeit, kein offener Port nach außen)
 const srv = http.createServer((q, a) => {
   let p = decodeURIComponent(q.url.split('?')[0]);
   if (p === '/') p = '/index.html';
   const f = path.join(ROOT, p);
-  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { a.writeHead(404); a.end(); return; }
+  // nur Dateien im Ordner der Webfassung; ein Ordner oder ein Lesefehler gibt 404/500, statt die Probe abzubrechen
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { a.writeHead(404); a.end(); return; }
   a.writeHead(200, { 'Content-Type': TYP[path.extname(f)] || 'application/octet-stream' });
-  fs.createReadStream(f).pipe(a);
+  fs.createReadStream(f).on('error', () => { a.statusCode = 500; a.end(); }).pipe(a);
 });
 
 // Helligkeit eines PNG-Fotos ohne Zusatzpaket: Anteil der Bildpunkte, die nicht fast schwarz sind
