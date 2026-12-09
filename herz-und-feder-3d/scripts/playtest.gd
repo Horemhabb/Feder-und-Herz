@@ -280,6 +280,135 @@ func zwischensequenzen() -> void:
 	await wait(1.0)
 	check("Gamepad: B überspringt die Sequenz", not Szene.laeuft() and not get_tree().paused)
 
+# Lesbarkeit (4.7): Untergrenze der Schrift, Rollen der Schrift, Tastenkappen je Gerät
+func pruef_lesbarkeit(G: Node) -> void:
+	var H: Hud = G.hud
+	var mind: int = Zier.MIN_TOUCH if G.touch else Zier.MIN_RECHNER
+	check("Schrift: Untergrenze %d E, in verkleinerten Teilen entsprechend mehr (10 → %d, 17 bei 75 %% → %d)" % [mind, Zier.gr(10), Zier.gr(17, 0.75)],
+		Zier.gr(10) == mind and Zier.gr(30) == 30 and Zier.gr(17, 0.75) * 0.75 >= mind and Zier.gr(17, 0.9) * 0.9 >= mind and Zier.gr(17, 0.75) <= mind / 0.75 + 1.0)
+	var war: bool = Zier.beruehrung
+	Zier.beruehrung = true
+	var touch_ok: bool = Zier.gr(12) == Zier.MIN_TOUCH
+	Zier.beruehrung = war
+	check("Schrift: am Handy gilt die größere Untergrenze (17 E)", touch_ok and Zier.MIN_TOUCH == 17 and Zier.MIN_RECHNER == 15)
+	var stempel: Label = H._label("HINWEIS", 11, Hud.GOLD)
+	var titel: Label = H._label("Das Tor des Westens", 24, Hud.PARCH)
+	var text: Label = H._label("Ein ganzer Satz.", 12, Hud.PARCH)
+	var zahl: Label = H._label("448", 12, Hud.PARCH, "zahl")
+	check("Schrift: Rollen (Stempel Etikett, Titel Almendra, Text Alegreya, Zahlen mit gleich breiten Ziffern), nichts unter der Untergrenze",
+		stempel.get_theme_font("font") == Zier.schrift("zier") and titel.get_theme_font("font") == Zier.schrift("fett")
+		and text.get_theme_font("font") == Zier.schrift("text") and zahl.get_theme_font("font") == Zier.schrift("zahl")
+		and stempel.get_theme_font_size("font_size") == mind and text.get_theme_font_size("font_size") == mind and titel.get_theme_font_size("font_size") == 24)
+	for l in [stempel, titel, text, zahl]:
+		l.free()
+	# Tastenkappe auf einem Knopf: an der Tastatur E, am Gamepad A, am Handy nichts
+	var d_pad: bool = G.pad
+	var d_touch: bool = G.touch
+	G.pad = false
+	await wait(0.1)
+	var b: Button = H._button("  Probe  [E]  ", true, func(): pass)
+	H.root.add_child(b)
+	await wait(0.1)
+	var k: Control = b.get_node_or_null("Tastenkappe")
+	var tast: String = k.zeigt() if k else "?"
+	G.pad = true
+	await wait(0.15)
+	var am_pad: String = k.zeigt() if k else "?"
+	G.pad = false
+	await wait(0.15)
+	check("Tastenkappe: aus „[E]“ im Knopftext wird eine Kappe („%s“), am Gamepad zeigt sie „%s“, zurück an der Tastatur „%s“" % [tast, am_pad, k.zeigt() if k else "?"],
+		k != null and not b.text.contains("[") and "Probe" in b.text and tast == "E" and am_pad == "A" and k.zeigt() == "E" and k.groesse >= mind)
+	b.text = "  Probe  [Esc]  "   # später gesetzter Text (wie „Die Stunde entsteht …“ und zurück) bringt keine Klammer zurück
+	await wait(0.15)
+	check("Tastenkappe: später gesetzter Text verliert die Klammer wieder („%s“)" % b.text, not b.text.contains("["))
+	b.queue_free()
+	G.touch = true
+	var t_touch: String = H._taste("Weiterspielen  [Esc]")
+	var t_touch2: String = H._taste("  Alles nehmen  [E]  ")
+	G.touch = d_touch
+	G.pad = d_pad
+	check("Tastenkappe: am Handy steht keine Taste im Knopf („%s“, „%s“)" % [t_touch, t_touch2], t_touch == "Weiterspielen" and t_touch2 == "  Alles nehmen  ")
+
+# Leiste unten (4.7), auf Stufe 1 mit zwei freien Punkten: Schrift nie unter der Untergrenze (auch verkleinert),
+# Tastenkappen je Gerät, der lernbare Platz öffnet den Baum bei seinem Knoten, langer Druck zeigt den Namen
+func pruef_leiste(G: Node) -> void:
+	var H: Hud = G.hud
+	var h: Hero = G.hero
+	var mind: int = Zier.MIN_TOUCH if G.touch else Zier.MIN_RECHNER
+	var hatte: bool = Spiel.einst.has("leiste")
+	var alt: float = float(Spiel.einst.get("leiste", 0.9))
+	var klein: Array = []
+	var zahl := 0
+	for s in [0.6, 0.75, 0.9, 1.0]:
+		Spiel.einst["leiste"] = s
+		H.leiste_skalieren()
+		var gilt: float = H.leiste.scale.x
+		for e in H.leiste_schriften():
+			zahl += 1
+			if float(e[1]) * gilt < float(mind) - 0.01:
+				klein.append("%s %d bei %d %%" % [e[0], e[1], int(s * 100.0)])
+	Spiel.einst.erase("leiste")
+	H.leiste_skalieren()
+	var vorgabe: float = H.leiste.scale.x
+	Spiel.einst["leiste"] = alt
+	H.leiste_skalieren()
+	check("Leiste unten: keine Beschriftung unter %d E, auch verkleinert auf 60 und 75 %% (%d Größen geprüft%s)" % [mind, zahl, "" if klein.is_empty() else "; zu klein: " + ", ".join(klein)],
+		klein.is_empty() and zahl >= 4 * 20)
+	check("Leiste unten: Vorgabe 90 %% (ohne gespeicherte Größe: %d %%), gespeicherte Größen gelten weiter (%d %%)" % [int(round(vorgabe * 100.0)), int(round(H.leiste.scale.x * 100.0))],
+		is_equal_approx(vorgabe, 1.0 if G.touch else 0.9) and (G.touch or not hatte or is_equal_approx(H.leiste.scale.x, clampf(alt, 0.5, 1.0))))
+	# Tastenkappen: an der Tastatur 1, rechte Maustaste, Q; am Gamepad X, RT, LT
+	var d_pad: bool = G.pad
+	var k1: Control = H.skill_ui[h.ORDER[0]].key
+	var k5: Control = H.skill_ui[h.ORDER[4]].key
+	var kq: Control = H.skill_ui["potion"].key
+	G.pad = false
+	await wait(0.12)
+	var tast := [k1.zeigt(), k5.zeigt(), kq.zeigt()]
+	G.pad = true
+	await wait(0.15)
+	var am_pad := [k1.zeigt(), k5.zeigt(), kq.zeigt()]
+	G.pad = false
+	await wait(0.15)
+	check("Leiste unten: Tastenkappen wechseln mit dem Gerät (%s, am Gamepad %s)" % [tast, am_pad],
+		tast == ["1", "RM", "Q"] and am_pad == ["X", "RT", "LT"] and k1.zeigt() == "1" and k1.is_visible_in_tree() and k1.size.x > 10.0)
+	G.pad = d_pad
+	# lernbarer Platz: Klick und Taste öffnen den Baum, der Knoten ist gewählt; ein gesperrter Platz tut das nicht
+	var klick := InputEventMouseButton.new()
+	klick.button_index = MOUSE_BUTTON_LEFT
+	klick.pressed = true
+	H.skill_ui["whirl"].panel.gui_input.emit(klick)
+	await wait(0.2)
+	var offen_klick: bool = H.tree_open and H.baum_ui != null and H.baum_ui.wahl == "s:whirl" and get_tree().paused
+	if H.tree_open:
+		H.close_bag()
+	await wait(0.2)
+	await key(KEY_1)
+	await wait(0.2)
+	var offen_taste: bool = H.tree_open and H.baum_ui != null and H.baum_ui.wahl == "s:whirl"
+	if H.tree_open:
+		H.close_bag()
+	await wait(0.2)
+	H.skill_ui["dash"].panel.gui_input.emit(klick)
+	await wait(0.15)
+	var gesperrt_zu: bool = not H.tree_open and H.overlay == null and not get_tree().paused
+	check("Leiste unten: der lernbare Platz öffnet den Baum bei seinem Knoten (Klick %s, Taste 1 %s), ein gesperrter nicht" % [offen_klick, offen_taste],
+		offen_klick and offen_taste and gesperrt_zu and not Spiel.gelernt("whirl"))
+	# langer Druck mit dem Finger: Name und Beschreibung über dem Platz
+	var finger := InputEventScreenTouch.new()
+	finger.pressed = true
+	H.skill_ui["dash"].panel.gui_input.emit(finger)
+	await wait(0.75)
+	var tt := ""
+	if H.leisten_tipp != null and is_instance_valid(H.leisten_tipp):
+		for l in H.leisten_tipp.find_children("*", "Label", true, false):
+			tt += (l as Label).text + " "
+	var los := InputEventScreenTouch.new()
+	H.skill_ui["dash"].panel.gui_input.emit(los)
+	check("Leiste unten: langer Druck zeigt Namen und Beschreibung („%s“)" % tt.strip_edges().left(60), str(h.SK["dash"].name) in tt and str(h.SK["dash"].txt) in tt and H.druck_id == "")
+	if H.leisten_tipp != null and is_instance_valid(H.leisten_tipp):
+		H.leisten_tipp.queue_free()
+	await wait(0.1)
+
 # Einführung (B4): Hinweise erscheinen im passenden Moment, verschwinden nach dem Erfüllen, abgeschaltet erscheint nichts
 func einfuehrung() -> void:
 	var G := g()
@@ -302,6 +431,19 @@ func einfuehrung() -> void:
 	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
 	await wait(0.6)
 	shot("einfuehrung")
+	# 4.7: unten mittig wie ein Untertitel, über der kurzen Meldung; nicht über den Aufgaben und nicht über den Fundzeilen
+	var er: Rect2 = E.panel.get_global_rect()
+	var mitte: float = G.hud.root.size.x / 2.0
+	check("Einführung: steht unten mittig (%.0f bis %.0f E), über der kurzen Meldung, frei von Aufgaben und Fundzeilen" % [er.position.x, er.end.x],
+		absf(er.get_center().x - mitte) < 30.0 and er.end.y <= G.hud.l_toast.get_global_rect().position.y + 2.0
+		and not er.intersects(G.hud.aufgaben.get_global_rect()) and not er.intersects(G.hud.toasts.get_global_rect())
+		and E.l_text.get_theme_font_size("font_size") >= 18)
+	# Kurzknöpfe oben rechts statt der blassen Tastenzeile (am Rechner)
+	if not G.touch:
+		var tb: Button = G.hud.tree_btn
+		check("Kurzknöpfe oben rechts: Fähigkeiten mit Tastenkappe, über der kleinen Karte",
+			tb != null and tb.get_node_or_null("Tastenkappe") != null and G.hud.tasche_btn != null
+			and tb.get_global_rect().end.y < G.karte_ui.get_global_rect().position.y)
 	h.global_position = pos0 + Vector3(6, 0, 0)
 	E.tick(0.1)
 	check("Einführung: nach dem Laufen verschwindet er und gilt für diese Figur als gesagt", E.aktuell == "" and E.fertig("laufen") and Spiel.gesehen("ef_laufen"))
@@ -503,26 +645,61 @@ func run() -> void:
 	var zier_fehlt: Array = ["tafel_dunkel", "tafel_klein", "knoepfe", "kartusche", "trenner_linie", "fluegelsonne", "faehnchen", "kugel_fassung", "platz", "platz_rahmen",
 		"leiste_platte", "bildrahmen", "bedienteile", "schriftzug", "medaillon", "raute", "sterne", "windrose", "udjat", "lotos", "skarabaeus"].filter(func(n): return Zier.tex(n) == null)
 	check("Zierwerk vollständig (fehlt: %s)" % ", ".join(zier_fehlt), zier_fehlt.is_empty())
-	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(2).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
+	check("Leiste unten: Platte aus Leder und Gold, Kugeln in Goldfassung, Abklingbogen", G.hud.leiste.get_child(1).get_child(2).get_theme_stylebox("panel") is StyleBoxTexture and G.hud.leiste.get_child(1).get_child(2) == G.hud.platte and G.hud.orb_hp.fassung != null and G.hud.skill_ui["whirl"].cd is Hud.Abklang)
 	var probe := Zier.knopf("Probe", "haupt")
 	check("Knöpfe aus getriebenem Gold mit vier Zuständen", probe.get_theme_stylebox("normal") is StyleBoxTexture and probe.get_theme_stylebox("disabled") is StyleBoxTexture and probe.get_theme_stylebox("hover") != probe.get_theme_stylebox("normal"))
 	probe.free()
+	await pruef_lesbarkeit(G)
 	# Fähigkeiten werden mit den Stufen gelernt und groß angekündigt
 	# seit 3.0: nichts wirkt von selbst. Zwei Punkte zum Einstand, die Leiste zeigt „LERNEN“ oder die Stufe
-	check("auf Stufe 1 ist nichts gelernt: zwei Punkte, Leiste zeigt LERNEN und Stufen", not h.can("whirl") and Spiel.tree_points() == 2 and G.hud.skill_ui["whirl"].lock.text == "LERNEN" and G.hud.skill_ui["dash"].lock.text == "AB STUFE 2")
+	# seit 4.7 als Zustand des Platzes statt als Wort in Großbuchstaben: lernbar (Rand atmet, goldenes Plus) oder
+	# gesperrt mit Siegel und „St. 2“
+	check("auf Stufe 1 ist nichts gelernt: zwei Punkte, Leiste zeigt lernbar und Stufen", not h.can("whirl") and Spiel.tree_points() == 2
+		and G.hud.skill_ui["whirl"].stand == "lernbar" and G.hud.skill_ui["whirl"].platz.stand == "lernbar" and G.hud.skill_ui["whirl"].lock.text == ""
+		and G.hud.skill_ui["dash"].stand == "stufe" and G.hud.skill_ui["dash"].lock.text == "St. 2")
+	await pruef_leiste(G)
 	check("Lernen geht erst ab der Stufe der Fähigkeit", not Spiel.tree_rank_up("dash") and Spiel.tree_rank_up("whirl") and Spiel.tree_rank_up("beam"))
 	await wait(0.2)
-	check("gelernt: Falkenkreis und Strahl wirken, die Leiste ist frei", h.can("whirl") and h.can("beam") and G.hud.skill_ui["whirl"].lock.text == "" and not h.can("dash"))
+	check("gelernt: Falkenkreis und Strahl wirken, die Leiste ist frei", h.can("whirl") and h.can("beam") and G.hud.skill_ui["whirl"].stand == "" and G.hud.skill_ui["whirl"].lock.text == "" and not h.can("dash"))
+	var tipp: Control = G.hud.leisten_tipp
+	var tipp_text := ""
+	if tipp != null and is_instance_valid(tipp):
+		for l in tipp.find_children("*", "Label", true, false):
+			tipp_text += (l as Label).text + " "
+	check("gelernt: die Namen stehen kurz über den Plätzen („%s“), darunter gibt es keine Namenszeile mehr" % tipp_text.strip_edges(),
+		str(h.SK["whirl"].name) in tipp_text and str(h.SK["beam"].name) in tipp_text and "GELERNT" in tipp_text
+		and G.hud.skill_ui["whirl"].panel.get_parent() is HBoxContainer and G.hud.skill_ui["whirl"].panel.find_children("*", "Label", true, false).size() == 2)
 	while Spiel.lvl < 5:
 		if Spiel.xp_gain(Daten.xp_need(Spiel.lvl)):
 			G._level_up()
 	await wait(0.3)
 	check("Aufstieg: Schriftzug statt Fenster, weitere stehen an (%d)" % G.hud.schrift_queue.size(), G.hud.schrift_jetzt != null and G.hud.ann_box == null and G.hud.schrift_queue.size() >= 3)
-	check("freie Punkte: goldener Knopf über der Leiste", G.hud.punkt_btn.visible and ("%d Fähigkeitenpunkt" % Spiel.tree_points()) in G.hud.punkt_btn.text and Spiel.tree_points() >= 4)
-	check("auf Stufe 5: Eid neben dem Strahl ist lernbar, zum Blick des Udjat fehlt noch der Weg", G.hud.skill_ui["oath"].lock.text == "LERNEN" and G.hud.skill_ui["udjat"].lock.text == "WEG FEHLT" and Klassen.unlock_lvl("ermittler", "udjat") == 5)
+	# lang „4 Fähigkeitenpunkte frei“ oder, wenn neben der Herzwaage zu wenig Platz ist, kurz „4 Punkte frei“ (4.7)
+	var schild: String = G.hud.punkt_btn.text
+	check("freie Punkte: goldenes Schild über der Leiste („%s“, sichtbar: %s)" % [schild.strip_edges(), G.hud.punkt_btn.visible],
+		G.hud.punkt_btn.visible and (("%d Fähigkeitenpunkt" % Spiel.tree_points()) in schild or ("%d Punkt" % Spiel.tree_points()) in schild) and Spiel.tree_points() >= 4)
+	check("freie Punkte: Goldsiegel mit der Zahl am Erfahrungsbalken (%d)" % G.hud.erfahrung.punkte, G.hud.punkt_siegel.visible and G.hud.erfahrung.punkte == Spiel.tree_points()
+		and G.hud.punkt_siegel.get_parent() == G.hud.erfahrung and G.hud.erfahrung.zahlen_t > 0.0)
+	G.hud.punkt_bis = 0   # sechs Sekunden später: das Schild geht, das Siegel bleibt
+	await wait(0.15)
+	check("freie Punkte: das Schild steht nur kurz nach dem Aufstieg, das Siegel bleibt", not G.hud.punkt_btn.visible and G.hud.punkt_siegel.visible)
+	check("auf Stufe 5: Eid neben dem Strahl ist lernbar, zum Blick des Udjat fehlt noch der Weg", G.hud.skill_ui["oath"].stand == "lernbar" and G.hud.skill_ui["udjat"].stand == "weg"
+		and G.hud.skill_ui["udjat"].lock.text == "Weg fehlt" and Klassen.unlock_lvl("ermittler", "udjat") == 5)
 	Spiel.auto_lernen()
 	await wait(0.2)
-	check("alle gelernt: keine Sperre mehr auf der Leiste", G.hud.skill_ui["udjat"].lock.text == "" and Spiel.gelernt("oath"))
+	check("alle gelernt: keine Sperre mehr auf der Leiste", G.hud.skill_ui["udjat"].stand == "" and G.hud.skill_ui["udjat"].lock.text == "" and G.hud.skill_ui["udjat"].platz.stand == "" and Spiel.gelernt("oath"))
+	# zu wenig Kraft und Abklingzeit (4.7): nichts wird durchsichtig, die Zahlen bleiben lesbar
+	var uw: Dictionary = G.hud.skill_ui["whirl"]
+	h.en = 0.0
+	h.cd["whirl"] = 3.4
+	await wait(0.12)
+	check("Leiste unten: zu wenig Kraft dunkelt das Zeichen ab, die Kosten stehen in rotem Ocker, nichts wird durchsichtig; Restzeit %d s" % uw.cd.sek,
+		uw.icon.modulate.r < 0.6 and is_equal_approx(uw.icon.modulate.a, 1.0) and is_equal_approx(uw.panel.modulate.a, 1.0)
+		and (uw.sub as Label).get_theme_color("font_color").is_equal_approx(Hud.OCKER) and uw.sub.text != "" and uw.cd.sek >= 3 and uw.cd.sek <= 4)
+	h.cd["whirl"] = 0.0
+	h.en = 100.0
+	await wait(0.12)
+	check("Leiste unten: mit Kraft steht das Zeichen wieder hell, die Kosten in der Farbe der Kraft", uw.icon.modulate == Color.WHITE and (uw.sub as Label).get_theme_color("font_color").is_equal_approx(uw.kfarbe) and uw.cd.sek == 0)
 	shot("aufstieg")
 	h.en = 100.0
 	for k in [[KEY_1, "whirl"], [KEY_2, "dash"], [KEY_3, "oath"], [KEY_4, "udjat"]]:
@@ -1550,6 +1727,15 @@ func pruef_oberflaeche_a() -> void:
 	await wait(0.35)
 	check("Herzwaage: Ausschlag mit Satz („%s“) und Wort (%s)" % [H.herzwaage.l_satz.text, Herzwaage.wort(Spiel.herz)],
 		H.herzwaage.leuchten > 0.3 and "Isfet" in H.herzwaage.l_satz.text and H.herzwaage.l_satz.modulate.a > 0.3 and absf(H.herzwaage.schwung) + absf(H.herzwaage.winkel) > 0.05)
+	# seit 4.7: das Wort steht nur drei Sekunden nach der Änderung (lesbar groß), so lange schweigen die Zahlen der Erfahrung
+	var wort_an: bool = H.herzwaage.wort_t > 2.0 and H.herzwaage.wort_gr() * H.leiste.scale.x >= Zier.MIN_RECHNER - 0.01
+	H.erfahrung.zahlen_t = 2.0
+	await wait(0.1)
+	var zahlen_still: bool = not H.erfahrung.zahlen_sichtbar()
+	H.herzwaage.wort_t = 0.01
+	await wait(0.15)
+	check("Herzwaage: das Wort kommt nur nach einer Änderung und geht wieder, die Zahlen der Erfahrung warten so lange", wort_an and zahlen_still and H.herzwaage.wort_t == 0.0 and H.erfahrung.zahlen_sichtbar())
+	H.erfahrung.zahlen_t = 0.0
 	H.herzwaage.tipp_t = 3.0
 	await wait(0.1)
 	check("Herzwaage: antippen zeigt die Erklärung mit der jetzigen Wirkung", H.herzwaage.tafel != null and H.herzwaage.erklaert and G.einf._def("waage").erfuellt)

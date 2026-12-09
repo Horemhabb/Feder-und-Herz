@@ -419,8 +419,9 @@ func oberflaeche(G: Node) -> void:
 	H.close_bag()
 	await wait(0.3)
 	await haendler_fotos(G)
-	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand
+	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand und den Tasten des Gamepads auf den Knöpfen
 	H.pad_aktiv = true
+	G.pad = true
 	G.toggle_menu()
 	await wait(0.5)
 	shot("ui_pad_menue")
@@ -463,6 +464,7 @@ func oberflaeche(G: Node) -> void:
 	shot("ui_pad_klassen")
 	H._close()
 	H.pad_aktiv = false
+	G.pad = false
 	await wait(0.2)
 	await oberflaeche_a(G)
 
@@ -492,9 +494,21 @@ func oberflaeche_a(G: Node) -> void:
 	shot("a_aufgaben_meldung")
 	# Erfahrung: halb voll, Zahlen beim Überfahren
 	Spiel.xp = Daten.xp_need(Spiel.lvl) * 0.45
+	H.herzwaage.wort_t = 0.0   # das Wort der Waage stünde sonst an der Stelle der Zahlen
 	H.erfahrung.zahlen_t = 4.0
 	await wait(1.2)
 	shot("a_erfahrung")
+	# Leiste (4.7): Abklingzeit mit Restsekunden, zu wenig Kraft, Tastenkappen des Gamepads
+	var hh: Hero = G.hero
+	hh.cd[hh.ORDER[1]] = 4.3
+	hh.en = 3.0
+	G.pad = true
+	await wait(0.4)
+	shot("a_leiste_pad")
+	G.pad = false
+	hh.cd[hh.ORDER[1]] = 0.0
+	hh.en = 100.0
+	await wait(0.2)
 	# Aufstieg: nur ein Schriftzug, danach das Schild über der Leiste
 	if Spiel.xp_gain(Daten.xp_need(Spiel.lvl)):
 		G._level_up()
@@ -579,10 +593,12 @@ func haendler_fotos(G: Node) -> void:
 	await wait(0.3)
 	shot("ui_haendler_tasche")
 	H.pad_aktiv = true
+	G.pad = true
 	H.fokus_setze(H.overlay, 2)
 	await wait(0.3)
 	shot("ui_pad_haendler")
 	H.pad_aktiv = false
+	G.pad = false
 	H.close_bag()
 	await wait(0.3)
 	G.toggle_bag()

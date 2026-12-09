@@ -28,6 +28,9 @@ class_name Zier
 #   Zier.entfalten(control) / Zier.verblassen(control, sek)   Fenster weich öffnen und schließen
 #   Zier.glanz(control)                     kurzer Goldglanz (Belohnung)
 #   Zier.schrift("text" | "zier" | "fett" | "kursiv" | "stark" | "zahl" | "etikett")  die Schriften des Spiels
+#   Zier.gr(e, skalierung)                  Schriftgröße mit Untergrenze (Rechner 15 E, Handy 17 E), auch in verkleinerten Teilen
+#   Zier.Kappe, Zier.kappe_zeichnen(…)      Tastenkappe: Taste der Tastatur, am Gamepad dessen Taste, am Handy nichts
+#   Zier.Tastentext                         Satz mit Tastenkappen im Text („{W} {A} {S} {D} laufen“), für Hinweise
 
 const PFAD := "res://ui/zier/"
 const GEMALT := "res://ui/zier/gemalt/"
@@ -126,6 +129,20 @@ static func schrift(art := "text") -> Font:
 		v.spacing_glyph = d[2]
 		_schrift[art] = v
 	return _schrift[art]
+
+# ---------------------------------------------------------------- Mindestgrößen (4.7)
+# Die Oberfläche misst in Einheiten (E) einer Fläche von 1600 × 900. Im Foto mit 1280 × 720 ist 1 E 0,8 Pixel, am iPhone
+# 0,65 Punkt. Darunter liest niemand mehr: Etiketten, Zähler und Tasten brauchen am Rechner 15 E (12 Pixel bei 720p),
+# am Handy 17 E (11 Punkt). Alles, was Schrift setzt, fragt hier nach. skal: Verkleinerung des Teils, in dem die Schrift
+# steht (die Leiste unten schrumpft am Rechner auf 70 bis 100 %): Größe mal Verkleinerung fällt nie unter die Grenze.
+const MIN_RECHNER := 15
+const MIN_TOUCH := 17
+static var beruehrung := false   # Handy oder Tablet (setzt Hud._ready)
+static var am_pad := false       # zuletzt mit dem Gamepad bedient (setzt Hud): Kappen zeigen dann dessen Tasten
+
+static func gr(e: int, skal := 1.0) -> int:
+	var mind := float(MIN_TOUCH if beruehrung else MIN_RECHNER)
+	return maxi(e, ceili(mind / maxf(skal, 0.05) - 0.001))
 
 static func _neun(name: String, rand := -1, inhalt := -1.0, region := Rect2()) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
@@ -341,7 +358,7 @@ static func leiste_zeichnen(c: CanvasItem, r: Rect2, mitte := "sonne", alpha := 
 		c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -2.5), p + Vector2(2.5, 0), p + Vector2(0, 2.5), p + Vector2(-2.5, 0)]), Color(0.2, 0.12, 0.05, alpha))
 
 # rotes Band mit Goldkanten und Schwalbenschwanz, darin eine kurze Rubrik in Kapitälchen
-static func faehnchen(text: String, groesse := 14) -> PanelContainer:
+static func faehnchen(text: String, groesse := 16) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", stil("faehnchen"))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -349,7 +366,7 @@ static func faehnchen(text: String, groesse := 14) -> PanelContainer:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", schrift("zier"))
-	l.add_theme_font_size_override("font_size", groesse + 3)
+	l.add_theme_font_size_override("font_size", gr(groesse))   # ohne den früheren Aufschlag: Alegreya Sans läuft nicht schmaler
 	l.add_theme_color_override("font_color", GOLD_HELL)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -431,7 +448,7 @@ static func knopf_box(art := "haupt", zustand := "normal") -> StyleBoxTexture:
 
 static func knopf_stil(b: Button, art := "zweit", schriftgroesse := 17) -> void:
 	b.add_theme_font_override("font", schrift("zier"))
-	b.add_theme_font_size_override("font_size", schriftgroesse)
+	b.add_theme_font_size_override("font_size", gr(schriftgroesse))
 	if art == "tinte":
 		var leer := StyleBoxFlat.new()
 		leer.bg_color = Color(0, 0, 0, 0)
@@ -459,7 +476,7 @@ static func knopf_stil(b: Button, art := "zweit", schriftgroesse := 17) -> void:
 		b.add_theme_color_override("font_color", TINTE)
 		for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(c, RUBRIK)
-		b.add_theme_color_override("font_disabled_color", Color(TINTE, 0.45))
+		b.add_theme_color_override("font_disabled_color", Color("8a775c"))   # blasse Tinte statt halber Deckkraft
 		b.set_meta("tinte", true)
 	else:
 		var sp := 0 if art == "haupt" else 1
@@ -484,7 +501,7 @@ static func knopf_stil(b: Button, art := "zweit", schriftgroesse := 17) -> void:
 			b.add_theme_color_override("font_hover_color", GOLD_HELL)
 			b.add_theme_color_override("font_pressed_color", GOLD)
 			b.add_theme_color_override("font_hover_pressed_color", GOLD)
-			b.add_theme_color_override("font_disabled_color", Color(MATT, 0.5))
+			b.add_theme_color_override("font_disabled_color", Color("6f6a61"))   # mattes Grau statt halber Deckkraft
 			b.set_meta("dunkel", true)
 	_knopf_regung(b)
 
@@ -503,6 +520,196 @@ static func _knopf_regung(b: Button) -> void:
 			return
 		var tw := b.create_tween()
 		tw.tween_property(b, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+
+# ---------------------------------------------------------------- Tastenkappen (4.7)
+# Eine Taste als Bild: dunkle Kappe mit Goldkante, darin die Beschriftung in der Etikettschrift. Dieselbe Kappe steht in
+# der Leiste unten, auf Knöpfen („Alles nehmen“ mit E, am Gamepad mit A) und in den Hinweisen für Neulinge.
+# Besondere Namen: "RM" und "LM" zeichnen eine Maus mit der rechten oder linken Taste, "KREUZ_O", "KREUZ_U" das
+# Steuerkreuz mit der Richtung. A, B, X, Y des Gamepads sind rund.
+const PAD_RUND := ["A", "B", "X", "Y"]
+const KAPPE_GRUND := Color(0.027, 0.031, 0.059, 0.85)
+
+static func kappe_mass(text: String, groesse := 17) -> Vector2:
+	var h := groesse + 6.0
+	if text == "RM" or text == "LM":
+		return Vector2(roundf(h * 0.86), h)
+	if text.begins_with("KREUZ"):
+		return Vector2(h, h)
+	var w: float = schrift("zier").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x
+	return Vector2(maxf(h + 2.0, ceilf(w) + 11.0), h)
+
+static func _kappe_box(rund: bool, h: float) -> StyleBoxFlat:
+	var key := "_kappe_%s_%d" % [rund, int(h)]
+	if not _stil.has(key):
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = KAPPE_GRUND
+		sb.border_color = GOLD_DUNKEL
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(int(h / 2.0) if rund else 4)
+		_stil[key] = sb
+	return _stil[key]
+
+static func kappe_zeichnen(c: CanvasItem, pos: Vector2, text: String, groesse := 17) -> void:
+	var m := kappe_mass(text, groesse)
+	c.draw_style_box(_kappe_box(text in PAD_RUND, m.y), Rect2(pos, m))
+	var mitte := pos + m / 2.0
+	if text == "RM" or text == "LM":
+		# Maus: Körper als Umriss, oben geteilt, die gemeinte Taste gefüllt
+		var bw := roundf(m.y * 0.46)
+		var bh := roundf(m.y * 0.7)
+		var k := Rect2((mitte - Vector2(bw, bh) / 2.0).round(), Vector2(bw, bh))
+		c.draw_rect(Rect2(k.position + Vector2(bw / 2.0 if text == "RM" else 0.0, 0.0), Vector2(bw / 2.0, bh * 0.42)), GOLD_HELL)
+		c.draw_rect(k, GOLD_HELL, false, 1.5)
+		c.draw_line(k.position + Vector2(0, bh * 0.42), k.position + Vector2(bw, bh * 0.42), GOLD_HELL, 1.0)
+		return
+	if text.begins_with("KREUZ"):
+		# Steuerkreuz: vier Arme, der gemeinte hell
+		var a := roundf(m.y * 0.15)
+		var l := roundf(m.y * 0.36)
+		c.draw_rect(Rect2(mitte - Vector2(a, l), Vector2(a, l) * 2.0), GOLD_DUNKEL)
+		c.draw_rect(Rect2(mitte - Vector2(l, a), Vector2(l, a) * 2.0), GOLD_DUNKEL)
+		var ri: Vector2 = {"KREUZ_O": Vector2(0, -1), "KREUZ_U": Vector2(0, 1), "KREUZ_L": Vector2(-1, 0), "KREUZ_R": Vector2(1, 0)}.get(text, Vector2(0, -1))
+		var von := mitte + ri * a
+		var bis := mitte + ri * l
+		c.draw_rect(Rect2(Vector2(minf(von.x, bis.x), minf(von.y, bis.y)) - ri.abs().orthogonal().abs() * a, (bis - von).abs() + ri.abs().orthogonal().abs() * a * 2.0), GOLD_HELL)
+		return
+	var f := schrift("zier")
+	var w: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x - 1.0   # ohne die Sperrung hinter dem letzten Zeichen
+	var grund := mitte.y + (f.get_ascent(groesse) - f.get_descent(groesse)) / 2.0 - 1.0
+	c.draw_string(f, Vector2(roundf(mitte.x - w / 2.0), roundf(grund)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse, GOLD_HELL)
+
+# Kappe als eigener Knoten: taste an der Tastatur, pad am Gamepad (leer: dann nichts), am Handy nie etwas.
+# Hud ruft bei einem Wechsel des Geräts alle Kappen (Gruppe „tastenkappe“).
+class Kappe extends Control:
+	signal neu          # Beschriftung oder Größe hat sich geändert (das Gerät hat gewechselt)
+	var taste := ""
+	var pad := ""
+	var groesse := 17:
+		set(v):
+			if v != groesse:
+				groesse = v
+				geraet()
+
+	func _init(t := "", p := "", g := 17) -> void:
+		taste = t
+		pad = p
+		groesse = g
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_to_group("tastenkappe")
+		geraet()
+
+	func zeigt() -> String:
+		if Zier.beruehrung:
+			return ""
+		return pad if Zier.am_pad else taste
+
+	func geraet() -> void:
+		var t := zeigt()
+		custom_minimum_size = Zier.kappe_mass(t, groesse) if t != "" else Vector2.ZERO
+		size = custom_minimum_size
+		queue_redraw()
+		neu.emit()
+
+	func _draw() -> void:
+		var t := zeigt()
+		if t != "":
+			Zier.kappe_zeichnen(self, Vector2.ZERO, t, groesse)
+
+# Satz mit Tastenkappen: Was in geschweiften Klammern steht, wird als Kappe gezeichnet („{W} {A} {S} {D} laufen.“).
+# Bricht an Wortgrenzen um, setzt die Zeilen mittig. text gibt den Satz ohne Klammern zurück (für Prüfungen).
+class Tastentext extends Control:
+	var roh := ""
+	var groesse := 18
+	var breite := 600.0
+	var farbe := Color("ece3cb")
+	var zeilen: Array = []      # je Zeile: [Breite, [[ist_kappe, text, breite], …]]
+	var text: String:
+		get:
+			return Zier.klartext(roh)
+		set(v):
+			if v != roh:
+				roh = v
+				setzen()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func kappen() -> Array:
+		var out: Array = []
+		for z in zeilen:
+			for t in z[1]:
+				if t[0]:
+					out.append(t[1])
+		return out
+
+	func _zeilenhoehe() -> float:
+		return roundf(groesse * 1.5)
+
+	func _breite(s: String) -> float:
+		return Zier.schrift("text").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x
+
+	func setzen() -> void:
+		var leer := _breite(" ")
+		zeilen = []
+		var teile: Array = []
+		var x := 0.0
+		for wort in roh.split(" ", false):
+			# ein Wort kann Kappen und Zeichen mischen: „{Q}:“
+			var stuecke: Array = []
+			var wbreite := 0.0
+			var rest: String = wort
+			while rest != "":
+				var a := rest.find("{")
+				var e := rest.find("}", a + 1) if a >= 0 else -1
+				if a < 0 or e < 0:
+					stuecke.append([false, rest, _breite(rest)])
+					rest = ""
+				else:
+					if a > 0:
+						stuecke.append([false, rest.substr(0, a), _breite(rest.substr(0, a))])
+					var k := rest.substr(a + 1, e - a - 1)
+					stuecke.append([true, k, Zier.kappe_mass(k, groesse - 1).x + 3.0])
+					rest = rest.substr(e + 1)
+			for st in stuecke:
+				wbreite += st[2]
+			if x > 0.0 and x + leer + wbreite > breite:
+				zeilen.append([x, teile])
+				teile = []
+				x = 0.0
+			if x > 0.0:
+				teile.append([false, " ", leer])
+				x += leer
+			teile.append_array(stuecke)
+			x += wbreite
+		if not teile.is_empty():
+			zeilen.append([x, teile])
+		var w := 0.0
+		for z in zeilen:
+			w = maxf(w, z[0])
+		custom_minimum_size = Vector2(ceilf(w), _zeilenhoehe() * zeilen.size())
+		queue_redraw()
+
+	func _draw() -> void:
+		var f := Zier.schrift("text")
+		var zh := _zeilenhoehe()
+		var auf := f.get_ascent(groesse)
+		var ab := f.get_descent(groesse)
+		for i in zeilen.size():
+			var x: float = roundf((size.x - zeilen[i][0]) / 2.0)
+			var oben := i * zh
+			var grund := roundf(oben + (zh + auf - ab) / 2.0)
+			for t in zeilen[i][1]:
+				if t[0]:
+					var m := Zier.kappe_mass(t[1], groesse - 1)
+					Zier.kappe_zeichnen(self, Vector2(x + 1.0, roundf(oben + (zh - m.y) / 2.0)), t[1], groesse - 1)
+				elif t[1] != " ":
+					draw_string_outline(f, Vector2(x, grund), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, groesse, 5, Color(0.02, 0.01, 0.0, 0.9))
+					draw_string(f, Vector2(x, grund), t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, groesse, farbe)
+				x += t[2]
+
+# Satz mit Kappen ohne die Klammern: „{W} {A} {S} {D} laufen“ → „W A S D laufen“
+static func klartext(s: String) -> String:
+	return s.replace("{", "").replace("}", "")
 
 # ---------------------------------------------------------------- Bewegung
 # Fenster entfalten sich: aus leichtem Verkleinern und Durchsichtigkeit in ihre Größe (0,22 s)
@@ -540,7 +747,7 @@ static func thema(t: Theme) -> void:
 	t.set_stylebox("panel", "TooltipPanel", tip)
 	t.set_color("font_color", "TooltipLabel", PERGAMENT)
 	t.set_font("font", "TooltipLabel", schrift("text"))
-	t.set_font_size("font_size", "TooltipLabel", 17)
+	t.set_font_size("font_size", "TooltipLabel", gr(17))
 	# Bildlaufleiste: dunkle Bahn, goldener Griff
 	for art in ["VScrollBar", "HScrollBar"]:
 		var bahn := StyleBoxTexture.new()
