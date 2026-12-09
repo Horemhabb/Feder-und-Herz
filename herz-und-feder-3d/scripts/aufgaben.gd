@@ -65,7 +65,7 @@ func bauen(h: Node, stunde: String, name: String) -> void:
 	reihen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(reihen)
 
-func _text(t: String, gr: int, col: Color, f: FontFile = null) -> Label:
+func _text(t: String, gr: int, col: Color, f: Font = null) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_override("font", f if f else hud.f_text)

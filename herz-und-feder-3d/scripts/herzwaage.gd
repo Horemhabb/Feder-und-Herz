@@ -148,7 +148,7 @@ func _draw() -> void:
 		else:
 			_herz(pan + Vector2(0, -2))
 	# das Wort darunter
-	var f: FontFile = hud.f_text
+	var f: Font = hud.f_text
 	if f:
 		var w := wort(Spiel.herz)
 		var gr := 15

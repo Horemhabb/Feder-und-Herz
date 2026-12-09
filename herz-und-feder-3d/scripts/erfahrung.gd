@@ -10,8 +10,8 @@ const GOLD_DUNKEL := Color("6b4a1a")
 const RAND := Color("c9a04a")
 const SIEGEL_R := 15.0
 
-var schrift: FontFile
-var schrift_fett: FontFile
+var schrift: Font
+var schrift_fett: Font
 var gezeigt := 0.0        # was die Füllung gerade zeigt (0 bis 1)
 var ziel := 0.0
 var lvl_alt := -1

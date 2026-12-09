@@ -21,7 +21,7 @@ class_name Zier
 #   Zier.knopf_stil(button, art)            einen vorhandenen Knopf so aussehen lassen
 #   Zier.entfalten(control) / Zier.verblassen(control, sek)   Fenster weich öffnen und schließen
 #   Zier.glanz(control)                     kurzer Goldglanz (Belohnung)
-#   Zier.schrift("text" | "zier" | "fett")  die drei Schriften des Spiels
+#   Zier.schrift("text" | "zier" | "fett" | "kursiv" | "stark" | "zahl" | "etikett")  die Schriften des Spiels
 
 const PFAD := "res://ui/zier/"
 const GEMALT := "res://ui/zier/gemalt/"
@@ -78,12 +78,36 @@ static func papyrus_tex() -> Texture2D:
 static func gemalt(name: String) -> bool:
 	return ResourceLoader.exists(GEMALT + name + ".webp") or ResourceLoader.exists(GEMALT + name + ".png")
 
-static func schrift(art := "text") -> FontFile:
+# Die Schriften des Spiels (seit 4.7: drei Rollen statt drei Schnitten einer Schrift).
+#   "fett"     Almendra fett: Titel (Schriftzug, Stunden, Fenster, Hüter). Die Marke des Spiels, nie klein.
+#   "text"     Alegreya: aller Fließtext. "kursiv" für den Ba und wörtliche Rede, "stark" für Namen im Text.
+#   "zier"     Alegreya Sans in Kapitälchen, fett und leicht gesperrt: Rubriken, Knöpfe. "etikett": dieselbe, mager.
+#   "zahl"     Alegreya fett mit gleich breiten Ziffern: Werte, Preise, Zähler (stehen in einer Spalte).
+# Almendra als Fließtext und in Kapitälchen war unter 16 Pixeln kaum zu lesen („ſt“-Ligatur, Mediävalziffern).
+const SCHRIFT := {
+	"fett": ["res://ui/fonts/almendra_fett.woff", {"liga": 0}, 0],
+	"text": ["res://ui/fonts/alegreya.woff", {"lnum": 1}, 0],
+	"kursiv": ["res://ui/fonts/alegreya_kursiv.woff", {"lnum": 1}, 0],
+	"stark": ["res://ui/fonts/alegreya_fett.woff", {"lnum": 1}, 0],
+	"zahl": ["res://ui/fonts/alegreya_fett.woff", {"lnum": 1, "tnum": 1}, 0],
+	"zier": ["res://ui/fonts/alegreya_sans_sc_fett.woff", {"lnum": 1}, 1],
+	"etikett": ["res://ui/fonts/alegreya_sans_sc.woff", {"lnum": 1}, 1],
+}
+
+static func schrift(art := "text") -> Font:
 	if not _schrift.has(art):
-		var f: FontFile = load({"text": "res://ui/fonts/almendra.woff", "zier": "res://ui/fonts/almendra_sc.woff", "fett": "res://ui/fonts/almendra_fett.woff"}.get(art, "res://ui/fonts/almendra.woff"))
+		var d: Array = SCHRIFT.get(art, SCHRIFT.text)
+		var f: FontFile = load(d[0])
 		if f.fallbacks.is_empty():
 			f.fallbacks = [ThemeDB.fallback_font]
-		_schrift[art] = f
+		var v := FontVariation.new()
+		v.base_font = f
+		var merkmale := {}
+		for k in d[1]:
+			merkmale[TextServerManager.get_primary_interface().name_to_tag(k)] = d[1][k]
+		v.opentype_features = merkmale
+		v.spacing_glyph = d[2]
+		_schrift[art] = v
 	return _schrift[art]
 
 static func _neun(name: String, rand := -1, inhalt := -1.0, region := Rect2()) -> StyleBoxTexture:

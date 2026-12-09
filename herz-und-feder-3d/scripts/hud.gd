@@ -28,9 +28,9 @@ var herzwaage: Herzwaage     # Herzwaage mit Wort und Erklärung (4.3.5)
 var schrift_queue: Array = []   # Schriftzüge, die noch anstehen (Aufstieg, Licht des Re)
 var schrift_jetzt: Schriftzug
 var l_buff: Label
-var f_zier: FontFile        # Almendra SC: Stempel in Kapitälchen, Knöpfe
-var f_text: FontFile        # Almendra: Fließtext, wie mit der Rohrfeder geschrieben
-var f_fett: FontFile        # Almendra fett: Titel
+var f_zier: Font        # Alegreya Sans in Kapitälchen: Stempel, Rubriken, Knöpfe
+var f_text: Font        # Alegreya: Fließtext
+var f_fett: Font        # Almendra fett: Titel
 var papier: Array = []      # Papyrus-Flächen: was darauf steht, wird mit Tinte geschrieben
 var ink_dirty := false
 var dialog_opts: Array = [] # Antworten im Gesprächsfenster (Tasten 1 bis 9)
