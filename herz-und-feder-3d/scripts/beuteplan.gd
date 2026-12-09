@@ -129,8 +129,10 @@ static func hueter(game: Node, at: Vector3) -> void:
 	var its := [teil(n1, 3 if randf() < 0.5 else 2)]
 	# Der König ohne Namen hält den Sonnenrichter (Text der Stunde): Wer ihn noch nicht hat, bekommt ihn sicher.
 	# Bis 4.6.4 fiel er nirgends: als „quest“ aus jeder Zufallsbeute ausgenommen, aber nie eigens vergeben.
-	if str(game.hdef.boss.get("look", "")) == "koenig" and not hat_legende("sun"):
+	# Einmal je Figur: gemerkt in Spiel.wissen, damit er nach Verkauf oder Zerlegen nicht wieder fällt.
+	if str(game.hdef.boss.get("look", "")) == "koenig" and not hat_legende("sun") and not Spiel.gesehen("legende_sun"):
 		its.push_front(Spiel.new_item(n1, 3, {"slot": "waffe", "leg": "sun"}))
+		Spiel.merke("legende_sun")
 	if randf() < HUETER_ZWEITES:
 		if randf() < 0.6:
 			var lid: String = game.hdef.legs.pick_random()
