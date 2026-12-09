@@ -60,10 +60,9 @@ func _ready() -> void:
 	# seit 4.7 unten mittig wie ein Untertitel, gleich über der kurzen Meldung (Hud.toast): links stehen die Aufgaben
 	# und die Fundzeilen, dort lag der Hinweis früher darüber
 	panel = PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.offset_bottom = -296.0
+	panel.z_index = 3   # über Erfahrungsbalken und Wort der Waage
+	_lage()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st: StyleBox = Zier.stil("klein", 8.0).duplicate()
 	st.content_margin_left = 14
@@ -316,8 +315,18 @@ func _fuellen(d: Dictionary) -> void:
 		gezeigt_text = t
 		l_text.text = t
 
+# Lage: am Rechner unten mittig über der kurzen Meldung. Am Handy steht dort die Figur (die Kamera folgt ihr in der
+# Bildmitte, und 600 E Höhe lassen über der Leiste keinen Platz), darum oben mittig zwischen Aufgaben und Knöpfen.
+func _lage() -> void:
+	var handy: bool = game != null and game.touch
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP if handy else Control.PRESET_CENTER_BOTTOM)
+	panel.grow_vertical = Control.GROW_DIRECTION_END if handy else Control.GROW_DIRECTION_BEGIN
+	panel.offset_top = 66.0 if handy else -296.0
+	panel.offset_bottom = panel.offset_top
+
 func _zeigen(id: String, d: Dictionary) -> void:
 	aktuell = id
+	_lage()
 	gezeigt_text = ""
 	l_titel.text = d.titel
 	_fuellen(d)
