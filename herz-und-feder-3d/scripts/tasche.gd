@@ -74,7 +74,7 @@ func _cell(it, cb: Callable, chosen: bool, caption := "") -> Control:
 		col = Daten.RAR[it.rar].col
 		b.icon = Daten.icon(Daten.icon_of(it))
 		b.tooltip_text = "%s\n%s · %s" % [Daten.item_name(it), Daten.RAR[it.rar].name, Daten.SLOT[it.slot].name]
-	var sb: StyleBoxTexture = Zier.stil("platz", 9.0).duplicate()
+	var sb: StyleBoxTexture = Zier.stil("platz", 5.0).duplicate()   # der gemalte Bogen bringt seine Luft selbst mit
 	var hov: StyleBoxTexture = sb.duplicate()
 	hov.modulate_color = Color(1.25, 1.18, 1.05)
 	b.add_theme_stylebox_override("normal", hov if chosen else sb)
@@ -358,7 +358,7 @@ func _detail() -> Control:
 	ic.draw.connect(func():
 		var r := Rect2(Vector2.ZERO, ic.size)
 		Zier.platz_zeichnen(ic, r)
-		ic.draw_texture_rect(tex, r.grow(-6), false)
+		ic.draw_texture_rect(tex, r.grow(-4), false)
 		Zier.platz_zeichnen(ic, r, rc, true))
 	kopf.add_child(ic)
 	var kv := VBoxContainer.new()

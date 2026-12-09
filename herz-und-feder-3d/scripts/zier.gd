@@ -84,6 +84,17 @@ static func papyrus_tex() -> Texture2D:
 static func gemalt(name: String) -> bool:
 	return ResourceLoader.exists(GEMALT + name + ".webp") or ResourceLoader.exists(GEMALT + name + ".png")
 
+# Maße der Zierstücke in Einheiten der Oberfläche, unabhängig von der Auflösung der Datei: Die gemalte Flügelsonne
+# liegt doppelt so fein vor (400 × 96) wie die erzeugte (200 × 48) und wird trotzdem gleich groß gezeichnet. So bleibt
+# sie auf großen Bildschirmen scharf, und die erzeugte passt als Ersatz, wenn die gemalte fehlt.
+const MASS := {"fluegelsonne": Vector2(200, 48)}
+
+static func mass(name: String) -> Vector2:
+	if MASS.has(name):
+		return MASS[name]
+	var t := tex(name)
+	return t.get_size() if t else Vector2.ZERO
+
 # Die Schriften des Spiels (seit 4.7: drei Rollen statt drei Schnitten einer Schrift).
 #   "fett"     Almendra fett: Titel (Schriftzug, Stunden, Fenster, Hüter). Die Marke des Spiels, nie klein.
 #   "text"     Alegreya: aller Fließtext. "kursiv" für den Ba und wörtliche Rede, "stark" für Namen im Text.
@@ -259,7 +270,7 @@ static func _krone_zeichnen(c: Control, krone: String) -> void:
 	if t == null:
 		return
 	var s := clampf(c.size.x / 520.0, 0.62, 1.0) * (1.25 if krone == "sonne" else 0.9)
-	var gr := t.get_size() * s
+	var gr := mass(name) * s
 	c.draw_texture_rect(t, Rect2(Vector2((c.size.x - gr.x) / 2.0, -gr.y * 0.52), gr), false)
 
 # ---------------------------------------------------------------- Titel, Leisten, Bänder
@@ -309,7 +320,7 @@ static func leiste_zeichnen(c: CanvasItem, r: Rect2, mitte := "sonne", alpha := 
 	match mitte:
 		"sonne":
 			mt = tex("fluegelsonne")
-			mgr = mt.get_size() * minf(1.0, r.size.y / 34.0) * 0.62
+			mgr = mass("fluegelsonne") * minf(1.0, r.size.y / 34.0) * 0.62
 		"lotos":
 			mt = tex("lotos")
 			mgr = Vector2(r.size.y, r.size.y) * 1.2
@@ -370,10 +381,11 @@ static func bildrahmen(t: Texture2D, groesse: Vector2, krone := "udjat") -> Pane
 		var r := Rect2(Vector2(-7, -7), ueber.size + Vector2(14, 14))
 		ueber.draw_style_box(rahmen, r)
 		if krone != "":
-			var kt := tex({"sonne": "fluegelsonne"}.get(krone, krone))
+			var kname: String = {"sonne": "fluegelsonne"}.get(krone, krone)
+			var kt := tex(kname)
 			if kt:
 				var s := clampf(r.size.x / 220.0, 0.55, 1.0)
-				var gr := kt.get_size() * s
+				var gr := mass(kname) * s
 				ueber.draw_texture_rect(kt, Rect2(Vector2(r.position.x + (r.size.x - gr.x) / 2.0, r.position.y - gr.y * 0.55), gr), false))
 	return p
 

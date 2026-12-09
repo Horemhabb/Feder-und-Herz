@@ -454,7 +454,7 @@ func _feld(tex: Texture2D, ring: Color, chosen: bool, cb: Callable, groesse := 5
 		var r := Rect2(Vector2.ZERO, b.size)
 		Zier.platz_zeichnen(b, r)
 		if tex:
-			b.draw_texture_rect(tex, r.grow(-7), false, Color(1, 1, 1) if b.is_hovered() or chosen else Color(0.92, 0.9, 0.86))
+			b.draw_texture_rect(tex, r.grow(-4), false, Color(1, 1, 1) if b.is_hovered() or chosen else Color(0.92, 0.9, 0.86))
 		Zier.platz_zeichnen(b, r, Color(ring, 0.9) if ring.a > 0.0 else ring, true)
 		if chosen:
 			var glow := StyleBoxFlat.new()

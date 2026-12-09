@@ -145,9 +145,15 @@ const ICON_N := 6
 const ICON := {"waffe": [0, 1, 2, 3, 4, 5], "nebenhand": [6, 7], "helm": [8, 9, 10, 11], "ruestung": [12, 13, 14, 15], "handschuhe": [16, 17], "stiefel": [18, 19, 20], "amulett": [21, 22, 23], "ring": [24, 25, 26],
 	"potion": 29, "staub": 30, "leder": 31, "eisen": 32, "stern": 33, "shard": 34, "evid": 35}
 # Symbol passend zum Namen (Beil zeigt ein Beil, Maske eine Maske); nur wo nichts passt, entscheidet der Zufall des Teils
-const ICON_BY_NAME := [["beil|axt", 1], ["bogen", 2], ["stab|zepter|keule", 3], ["wickel|faust|binden", 4], ["dolch|messer", 5], ["klinge|schwert|säbel|speer|richter|dreigestirn|chepesch|harpune", 0],
-	["laterne|lampe|räucher", 6], ["schild|spiegel|mappe|sandglas|sistrum|palette", 7], ["maske", 11], ["geier|löwe", 10], ["helm|chepresch", 9], ["haube|kapuze|turban|hut|reif|nemes|kappe|stirnband", 8],
-	["robe|burnus|mantel|rock|schurz|gewand", 12], ["wams|haut|fell|koller", 13], ["kettenhemd|schuppenpanzer", 14], ["pektoral", 15], ["handschuh|leinenbinden|hände", 16], ["fäustling|fäuste|armschiene", 17], ["sandal", 18], ["stiefel|läufer|schuh", 19], ["beinschiene", 20],
+# Der Bogen ist seit 4.7 ägyptisch gemalt (tools/ui/gemalt_einbau.py), in derselben Reihenfolge: 0 Chepesch, 1 Streitaxt,
+# 2 Bogen, 3 Krummstab, 4 Faustbinden, 5 Dolch · 6 Lampe, 7 Fellschild · 8 Leinentuch, 9 blaue Krone, 10 goldener
+# Geierkopf, 11 Schakalmaske · 12 Leinengewand, 13 Lederriemen, 14 Schuppenhemd, 15 Goldkragen · 16 Leinenbinden,
+# 17 Armschienen · 18 Papyrussandalen, 19 Ledersandalen, 20 Beinschienen · 21 Udjat, 22 Sonnenscheibe, 23 Türkissplitter
+# am Band · 24 Fayencering, 25 Skarabäusring, 26 Schlangenring · 27 Karneol, 28 Lapis, 29 Rotbier, 30 Fayencestaub,
+# 31 Schlangenhaut, 32 Sethknochen, 33 Himmelseisen, 34 Scherben, 35 gesiegelter Papyrus.
+const ICON_BY_NAME := [["beil|axt|brecher|hammer", 1], ["bogen", 2], ["stab|zepter|keule", 3], ["wickel|faust|binden", 4], ["dolch|messer", 5], ["klinge|schwert|säbel|speer|richter|dreigestirn|chepesch|harpune", 0],
+	["laterne|lampe|räucher", 6], ["schild|spiegel|mappe|sandglas|sistrum|palette", 7], ["maske", 11], ["geier|falke|löwe", 10], ["helm|chepresch", 9], ["haube|kapuze|turban|hut|reif|nemes|kappe|stirnband", 8],
+	["robe|burnus|mantel|rock|schurz|gewand|tuch", 12], ["wams|haut|fell|koller", 13], ["kettenhemd|schuppenpanzer", 14], ["pektoral", 15], ["handschuh|binden|hände", 16], ["fäustling|fäuste|armschiene", 17], ["sandal", 18], ["stiefel|läufer|schuh", 19], ["beinschiene", 20],
 	["sonne|anch|skarabäus|isisknoten", 22], ["glas|splitter|stern|djed|feder|schleife", 23], ["marke|auge|talisman|siegelstein|sternkarte", 21], ["siegelring|mondring|kartusche|skarabäusring", 25], ["schlange|uräus", 26], ["fayence|schen", 24]]
 
 static var _icon_tex: Texture2D

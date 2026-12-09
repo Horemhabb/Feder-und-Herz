@@ -929,7 +929,7 @@ func _bild_rahmen(groesse: Vector2, _rand: int, krone := "udjat") -> PanelContai
 func _krone(c: Control, name: String, s := 1.0) -> void:
 	var t := Zier.tex(name)
 	if t:
-		var gr := t.get_size() * s
+		var gr := Zier.mass(name) * s   # festes Maß: die gemalte Flügelsonne ist doppelt so fein wie die erzeugte
 		c.draw_texture_rect(t, Rect2(Vector2((c.size.x - gr.x) / 2.0, -gr.y * 0.55), gr), false)
 
 # Auftritt des Hüters: das Bild steht gut zwei Sekunden groß am rechten Rand (unter der Karte; links liegen die Aufgaben),
@@ -1528,13 +1528,17 @@ func _bewegt(c: Control, pfad: String, im_container: bool) -> void:
 		c.add_child(v)
 
 # hinter: Pfad eines Bildes, das die ganze Fläche hinter dem Blatt füllt (Akttafeln); titel: das Titelbild mit Fassung
-# art: "papyrus" (Schriftstück) oder "dunkel" (Leder mit Goldfassung); krone: Bekrönung über dem Blatt
-# ("sonne", "udjat", "lotos"); anim: das Fenster entfaltet sich (nicht beim Neuzeichnen desselben Fensters)
-func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papyrus", krone := "", anim := true) -> VBoxContainer:
+# art: "papyrus" (Schriftstück) oder "dunkel" (Basalt mit Goldfassung); krone: Bekrönung über dem Blatt
+# ("sonne", "udjat", "lotos"); anim: das Fenster entfaltet sich (nicht beim Neuzeichnen desselben Fensters);
+# schleier: wie dunkel der Verlauf über dem Bild „hinter“ ist (oben, unten)
+func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papyrus", krone := "", anim := true, schleier := Vector2(0.45, 0.85)) -> VBoxContainer:
 	_close()
 	overlay = ColorRect.new()
 	overlay.color = Color(0.02, 0.02, 0.04, dim)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Symbole und Flügelsonne sind feiner gemalt, als sie gezeichnet werden: mit Mipmaps verkleinert bleiben sie ruhig
+	# (gilt für alles im Fenster; Bilder ohne Mipmaps zeichnet Godot damit wie bisher)
+	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	root.add_child(overlay)
 	if not titel and hinter == "":
 		# zum Rand hin dunkler: der Blick bleibt beim Fenster
@@ -1559,7 +1563,7 @@ func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papy
 		# Titelbild der Nebelmark (X01: Sandtor bei Nacht) hinter einem Verlauf von halb zu fast ganz dunkel, wie in der 2D-Fassung
 		_hintergrund(overlay, "res://ui/titel.webp", 0.5, 0.86)
 	elif hinter != "":
-		_hintergrund(overlay, hinter, 0.45, 0.85)
+		_hintergrund(overlay, hinter, schleier.x, schleier.y)
 	if titel:
 		# Fassung unten rechts, klein: welcher Stand läuft hier (Web oder eigener Rechner)?
 		var fassung := _label(Spiel.fassung_txt(), 12, DIM)
@@ -1716,9 +1720,32 @@ func show_chapter(no: String, name: String, lead: String, brief: String, btn: St
 			b.disabled = false
 			b.grab_focus())
 
+# Gemalte Hintergründe (4.7): die offene Pforte mit der Barke für „Stunde vollendet“, die umgefallene Laterne mit der
+# Feder für die Niederlage. Fehlt eine Datei, liegt das Fenster wie früher über der abgedunkelten Welt.
+const BILD_PFORTE := "res://ui/szenen/pforte.webp"
+const BILD_NIEDERLAGE := "res://ui/szenen/niederlage.webp"
+
+# Das Fenster aus der Bildmitte rücken, damit das Bild dahinter zu sehen bleibt: nach rechts (Pforte: Tor und Barke
+# bleiben frei) oder nach oben (Niederlage: Laterne und Feder liegen im unteren Drittel). Auf schmalen Bildschirmen
+# bleibt es mittig.
+func _blatt_ruecken(rechts: float, oben: float) -> void:
+	var rand := blatt.get_parent().get_parent() as MarginContainer   # _sheet: Rand › Mitte › Blatt
+	if rand == null:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	if rechts > 0.0:
+		rand.add_theme_constant_override("margin_left", int(maxf(16.0, vs.x - blatt.custom_minimum_size.x - 16.0 - 2.0 * rechts)))
+	if oben > 0.0:
+		rand.add_theme_constant_override("margin_bottom", int(vs.y * oben))
+
 func show_gate(stamp: String, title: String, epi: String, stats: Array, next_no: String, next_name: String, next_lead: String, go: Callable, stay: Callable, hinter := "") -> void:
-	# Pforte: dunkle Tafel unter der Flügelsonne; die Stunde ist vollbracht, darunter, was vor dir liegt
-	var v := _sheet(0.8, 620, false, hinter, "dunkel", "sonne")
+	# Pforte: dunkle Tafel unter der Flügelsonne; die Stunde ist vollbracht, darunter, was vor dir liegt.
+	# Dahinter das gemalte Tor: oben fast frei, nach unten dunkler; die Tafel steht rechts, das Tor bleibt offen.
+	if hinter == "" and ResourceLoader.exists(BILD_PFORTE):
+		hinter = BILD_PFORTE
+	var v := _sheet(0.8, 620, false, hinter, "dunkel", "sonne", true, Vector2(0.12, 0.6))
+	if hinter == BILD_PFORTE:
+		_blatt_ruecken(36.0, 0.0)
 	v.add_child(_para(stamp, 13, GOLD, true))
 	v.add_child(_para(title, 30, Zier.GOLD_HELL, true))
 	v.add_child(Zier.leiste(0.0, "lotos", 16.0))
@@ -1831,7 +1858,12 @@ func close_bag() -> void:
 	get_tree().paused = false
 
 func show_dead(text: String, cb: Callable, btn := "Zurück in die Stunde") -> void:
-	var v := _sheet(0.8, 580, false, "", "dunkel", "udjat")
+	# Niederlage: die erloschene Laterne im Sand. Das Bild ist von sich aus dunkel, der Schleier bleibt leicht;
+	# die Tafel rückt nach oben, Laterne und Feder liegen darunter frei.
+	var bild := BILD_NIEDERLAGE if ResourceLoader.exists(BILD_NIEDERLAGE) else ""
+	var v := _sheet(0.8, 580, false, bild, "dunkel", "udjat", true, Vector2(0.2, 0.35))
+	if bild != "":
+		_blatt_ruecken(0.0, 0.3)
 	v.add_child(_para("IN DER DUAT", 13, GOLD, true))
 	v.add_child(_para("Du wurdest überwältigt.", 30, Color("e8a08a"), true))
 	v.add_child(Zier.leiste(0.0, "raute", 14.0))

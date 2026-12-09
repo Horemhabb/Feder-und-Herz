@@ -2661,5 +2661,59 @@ func pruef_grafik() -> void:
 				gold_in_gold += 1
 		check("%s: keine Goldtafel im Goldrahmen (%d)" % [name, gold_in_gold], gold_in_gold == 0)
 	H._close()
+	# --- gemalte Bilder (4.7): Flügelsonne in festen Maßen, Pforte und Niederlage mit ihrem Bild, voller Symbolbogen
+	var fs: Texture2D = Zier.tex("fluegelsonne")
+	check("Flügelsonne: feiner gemalt (%d Punkte breit), gezeichnet in festen 200 × 48 Einheiten" % (fs.get_width() if fs else 0),
+		fs != null and fs.get_width() >= 200 and Zier.mass("fluegelsonne") == Vector2(200, 48))
+	var nichts := func(): pass
+	get_tree().paused = true
+	H.show_gate("ERSTE STUNDE · VOLLENDET", "Probe", "Hinter dir schließt sich der Sand.", [["12:40", "Zeit"], ["84", "Gegner"]], "HINTER DER PFORTE", "Probe", "Vor dir liegt Wasser.", nichts, nichts)
+	await wait(0.25)
+	check("Pforte: gemaltes Tor hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_PFORTE) and _im_bild(H.blatt))
+	H.show_dead("Die Schatten haben dich zu Boden gezogen.", nichts)
+	await wait(0.25)
+	check("Niederlage: erloschene Laterne hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_NIEDERLAGE) and _im_bild(H.blatt))
+	H._close()
 	get_tree().paused = false
+	var bogen: Texture2D = load("res://ui/icons.webp")
+	var bi: Image = bogen.get_image()
+	if bi.is_compressed():
+		bi.decompress()
+	var feld := bi.get_width() / Daten.ICON_N
+	var leer := []
+	var am_rand := []
+	for i in Daten.ICON_N * Daten.ICON_N:
+		var x0 := (i % Daten.ICON_N) * feld
+		var y0 := (i / Daten.ICON_N) * feld
+		var voll := 0
+		var rand := 0
+		for y in range(0, feld, 3):
+			for x in range(0, feld, 3):
+				if bi.get_pixel(x0 + x, y0 + y).a > 0.5:
+					voll += 1
+					if x < 3 or y < 3 or x >= feld - 3 or y >= feld - 3:
+						rand += 1
+		if voll < 120:
+			leer.append(i)
+		if rand > 6:
+			am_rand.append(i)
+	check("Symbolbogen: 36 Felder, keines leer %s, keines am Feldrand beschnitten %s, mit Mipmaps" % [leer, am_rand],
+		bogen.get_width() == bogen.get_height() and leer.is_empty() and am_rand.is_empty() and bi.has_mipmaps())
 	await wait(0.1)
+
+# liegt hinter dem offenen Fenster das genannte Bild?
+func _bild_hinter(H: Hud, pfad: String) -> bool:
+	if H.overlay == null:
+		return false
+	for c in H.overlay.get_children():
+		if c is TextureRect and c.texture and c.texture.resource_path == pfad:
+			return true
+	return false
+
+# steht die Fläche ganz im sichtbaren Bild?
+func _im_bild(c: Control) -> bool:
+	if c == null:
+		return false
+	var vs := get_viewport().get_visible_rect().size
+	var r := c.get_global_rect()
+	return r.position.x >= -0.5 and r.position.y >= -0.5 and r.end.x <= vs.x + 0.5 and r.end.y <= vs.y + 0.5
