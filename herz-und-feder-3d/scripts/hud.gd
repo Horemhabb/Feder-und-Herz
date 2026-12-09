@@ -513,6 +513,9 @@ class Platz extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_process(false)
 
+	func _ready() -> void:
+		set_process(stand == "lernbar")   # Godot schaltet _process beim Eintritt sonst wieder ein (Gegenprüfung T5)
+
 	func _process(d: float) -> void:
 		t += d
 		_seit += d
@@ -846,6 +849,7 @@ func _announce_next() -> void:
 	var a: Array = ann_queue.pop_front()
 	var p := PanelContainer.new()
 	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	p.z_index = 3   # über Erfahrungsbalken (1) und Wort der Waage (2), die am Handy hineinragen (Gegenprüfung T3)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE

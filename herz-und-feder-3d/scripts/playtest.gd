@@ -447,6 +447,15 @@ func einfuehrung() -> void:
 		absf(er.get_center().x - mitte) < 30.0 and er.end.y <= G.hud.l_toast.get_global_rect().position.y + 2.0
 		and not er.intersects(G.hud.aufgaben.get_global_rect()) and not er.intersects(G.hud.toasts.get_global_rect())
 		and E.l_text.get_theme_font_size("font_size") >= 18)
+	# am Handy steht unten die Figur: dort oben mittig, unter dem Kopf, über der Bildmitte (Gegenprüfung T2)
+	var t_vorher: bool = G.touch
+	G.touch = true
+	E._lage()
+	var hr: Rect2 = E.panel.get_global_rect()
+	G.touch = t_vorher
+	E._lage()
+	check("Einführung: am Handy oben mittig, frei von der Figur in der Bildmitte (%.0f bis %.0f E)" % [hr.position.y, hr.end.y],
+		absf(hr.get_center().x - mitte) < 30.0 and hr.position.y >= 50.0 and hr.end.y < 600.0 * 0.45 and E.panel.z_index > G.hud.erfahrung.z_index)
 	# Kurzknöpfe oben rechts statt der blassen Tastenzeile (am Rechner)
 	if not G.touch:
 		var tb: Button = G.hud.tree_btn
@@ -904,6 +913,12 @@ func run() -> void:
 	await key(KEY_E)
 	await wait(0.3)
 	check("Entscheidung für Maat: Herz leichter, Hüter geschwächt, gemerkt", Spiel.herz > hz and G.boss.hp < boss_hp and Spiel.wahl.get("1", "") == "maat" and not get_tree().paused)
+	# 4.6.5: wer die Stunde wiederholt, steht zu seiner Wahl; in der zweiten Nacht ist dieselbe Stunde eine neue Wahl
+	check("Waage: dieselbe gespielte Stunde wiegt kein zweites Mal", O._frueher_gewogen() == "maat")
+	var fall0: int = Spiel.fall
+	Spiel.fall += Stunden.HOURS
+	check("Waage: in der zweiten Nacht ist dieselbe Stunde eine neue Wahl", O._frueher_gewogen() == "")
+	Spiel.fall = fall0
 	# Leute und ihre Sorgen: der Hirte und seine drei Schafe
 	O.helfer_talked = false
 	O.helfer.asked = false

@@ -70,6 +70,8 @@ func zahlen_sichtbar() -> bool:
 
 # aus hud.refresh: Werte nachsehen
 func pruefen(freie_punkte: int) -> void:
+	if freie_punkte != punkte:
+		queue_redraw()   # auch beim Fallen auf 0: sonst bliebe das Siegel stehen (Gegenprüfung S5)
 	punkte = freie_punkte
 	var a := anteil()
 	if lvl_alt < 0:
