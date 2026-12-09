@@ -431,6 +431,19 @@ func einfuehrung() -> void:
 	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
 	await wait(0.6)
 	shot("einfuehrung")
+	# 4.7: unten mittig wie ein Untertitel, über der kurzen Meldung; nicht über den Aufgaben und nicht über den Fundzeilen
+	var er: Rect2 = E.panel.get_global_rect()
+	var mitte: float = G.hud.root.size.x / 2.0
+	check("Einführung: steht unten mittig (%.0f bis %.0f E), über der kurzen Meldung, frei von Aufgaben und Fundzeilen" % [er.position.x, er.end.x],
+		absf(er.get_center().x - mitte) < 30.0 and er.end.y <= G.hud.l_toast.get_global_rect().position.y + 2.0
+		and not er.intersects(G.hud.aufgaben.get_global_rect()) and not er.intersects(G.hud.toasts.get_global_rect())
+		and E.l_text.get_theme_font_size("font_size") >= 18)
+	# Kurzknöpfe oben rechts statt der blassen Tastenzeile (am Rechner)
+	if not G.touch:
+		var tb: Button = G.hud.tree_btn
+		check("Kurzknöpfe oben rechts: Fähigkeiten mit Tastenkappe, über der kleinen Karte",
+			tb != null and tb.get_node_or_null("Tastenkappe") != null and G.hud.tasche_btn != null
+			and tb.get_global_rect().end.y < G.karte_ui.get_global_rect().position.y)
 	h.global_position = pos0 + Vector3(6, 0, 0)
 	E.tick(0.1)
 	check("Einführung: nach dem Laufen verschwindet er und gilt für diese Figur als gesagt", E.aktuell == "" and E.fertig("laufen") and Spiel.gesehen("ef_laufen"))

@@ -139,12 +139,49 @@ func _ready() -> void:
 	aufgaben.bauen(self, Stunden.case_no(Spiel.fall), game.hdef.name)
 	root.add_child(aufgaben)
 	quest_box = aufgaben.reihen
-	var hint := _label("Finger halten: laufen · Gegner antippen: angreifen · Fähigkeiten unten antippen" if game.touch else "Esc Menü · I Tasche · K Fähigkeiten · Tab Karte · E sprechen", 15, DIM)
-	hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint.position = Vector2(-560, 14)
-	hint.custom_minimum_size = Vector2(540, 0)
-	root.add_child(hint)
+	# oben rechts über der kleinen Karte (4.7): statt einer blassen Zeile „Esc Menü · I Tasche …“ vier Kurzknöpfe mit
+	# Tastenkappe; sie lassen sich anklicken, die Kappe zeigt am Gamepad dessen Taste
+	if not game.touch:
+		var kurz := HBoxContainer.new()
+		kurz.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		kurz.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		kurz.position = Vector2(-16, 12)
+		kurz.alignment = BoxContainer.ALIGNMENT_END
+		kurz.add_theme_constant_override("separation", 6)
+		kurz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for t in [["Tasche", "I", "↓", func(): game.toggle_bag()], ["Fähigkeiten", "K", "↑", func(): game.toggle_tree()],
+				["Karte", "Tab", "Back", func(): game.toggle_karte()], ["Menü", "Esc", "Start", func(): game.toggle_menu()]]:
+			var b := Button.new()
+			b.text = "  %s  " % t[0]
+			b.focus_mode = Control.FOCUS_NONE
+			Zier.knopf_stil(b, "zweit", 15)
+			b.custom_minimum_size = Vector2(0, 36)
+			b.pressed.connect(t[3])
+			var k := Zier.Kappe.new(t[1], t[2], Zier.gr(15))
+			k.name = "Tastenkappe"
+			b.add_child(k)
+			for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+				var sb: StyleBox = b.get_theme_stylebox(s).duplicate()
+				sb.content_margin_left = sb.get_content_margin(SIDE_LEFT) + 34.0   # die Kappe sitzt links im Knopf
+				b.add_theme_stylebox_override(s, sb)
+			var legen := func():
+				if is_instance_valid(k) and is_instance_valid(b):
+					k.position = Vector2(10.0, roundf((b.size.y - k.size.y) / 2.0) - 1.0)
+			b.resized.connect(legen)
+			k.neu.connect(legen)
+			kurz.add_child(b)
+			if t[0] == "Tasche":
+				tasche_btn = b
+			if t[0] == "Fähigkeiten":
+				tree_btn = b
+		root.add_child(kurz)
+	else:
+		var hint := _label("Finger halten: laufen · Gegner antippen: angreifen · Fähigkeiten unten antippen", 15, PARCH)
+		hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		hint.position = Vector2(-560, 14)
+		hint.custom_minimum_size = Vector2(540, 0)
+		root.add_child(hint)
 	if game.touch:
 		# ohne Tastatur: Grafik, Ton und Bildrate als Knöpfe
 		var row := HBoxContainer.new()
@@ -159,8 +196,8 @@ func _ready() -> void:
 			var b := Button.new()
 			b.text = t[0]
 			b.focus_mode = Control.FOCUS_NONE
-			Zier.knopf_stil(b, "zweit", 14)
-			b.custom_minimum_size = Vector2(92, 42)
+			Zier.knopf_stil(b, "zweit", 17)
+			b.custom_minimum_size = Vector2(96, 64)   # seit 4.7 fingergroß (vorher 92 × 42 E, kaum 27 Punkt hoch)
 			b.pressed.connect(t[1])
 			row.add_child(b)
 			if t[0] == "Tasche":
