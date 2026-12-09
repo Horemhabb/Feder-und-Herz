@@ -13,7 +13,7 @@ Kurz halten und aktuell halten. Wer hier etwas ändert, das nicht mehr stimmt, b
 - `herz-und-feder-3d/WERKSTATT.md`: Figurenfabrik (Blender-Python, `tools/figurenfabrik/`).
 - `herz-und-feder-3d/GEGNERFABRIK.md`: vom ComfyUI-Entwurf zum 3D-Gegner (Vorlagenbogen, Bild-zu-3D, `tools/gegnerfabrik/aus_netz.py`). Bild-zu-3D ist auf der AMD-Karte noch ungeprüft.
 - `herz-und-feder-3d/BEWEGUNGSWERK.md`: neue Bewegungen (CC0-Bibliothek, Umrechner in `tools/bewegung/`, fertige Sätze in `models/anim/`, eingehängt über `scripts/bewegungen.gd`).
-- `herz-und-feder-3d/HERZ_UND_FEDER_V2_ROADMAP.md`: die Offensive „2.0“ (Fassungen 4.6.5 bis 4.7.0): Ausgangslage, Leitlinie „Duat“ für die Oberfläche, Entscheidungen, offene Aufgaben nach Nutzen. `ELEVENLABS_BUDGET.md`: Protokoll jeder bezahlten Bilderzeugung.
+- `herz-und-feder-3d/HERZ_UND_FEDER_V2_ROADMAP.md`: die Offensive „2.0“ (Fassungen 4.6.5 bis 4.7.1): Ausgangslage, Leitlinie „Duat“ für die Oberfläche, Entscheidungen, offene Aufgaben nach Nutzen. `ELEVENLABS_BUDGET.md`: Protokoll jeder bezahlten Bilderzeugung.
 - `herz-und-feder-3d/SPEC_4.0.md`, `LIESMICH.md`: Stand der Fassung 4.0 und Verlauf.
 - `herz-und-feder-3d/GESCHICHTE.md`: die Geschichte (Neufassung 4.3 als Thriller: Bauplan, Stunden, Entscheidungen, Enden); `SZENEN.md`: Drehbuch der Zwischensequenzen.
 

@@ -210,6 +210,12 @@ erkennt, dazu warme Lichtinseln. Alles spielt im alten Ägypten.
 - Geprüft und verworfen: Eckenverschattung (SSAO). Mit derselben Karte (`-- --seed=4242`) verglichen, ergab sie im
   Web-Renderer keinen sichtbaren Unterschied.
 
+### Fassung 4.7.1: Klassenwahl mit Fähigkeitszeichen
+
+- Auf dem Titel zeigt jede Klasse ihre fünf Fähigkeiten als Zeichen statt einer Zeile mit Namen.
+- Nach der Gegenprüfung in 4.6.5 bis 4.7.0 nachgebessert: Die Knöpfe der Pforte stehen am Handy fest im Bild, der Einführungshinweis steht am Handy oben
+  mittig, die Lebenskugel schlägt und pulsiert nur noch bei wenig Leben, die Waage wiegt in Nacht 2 neu.
+
 ### Fassung 4.7.0: Oberfläche „Duat“ (Offensive 2.0)
 
 - **Lesbar:** neue Schriften (Almendra nur für Titel, Alegreya für Text, Alegreya Sans für Etiketten), keine Schrift

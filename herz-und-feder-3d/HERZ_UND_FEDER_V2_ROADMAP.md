@@ -1,6 +1,6 @@
 # Herz und Feder 2.0: Qualitäts- und Erlebnisoffensive
 
-Stand 09.12.2026. Ausgangsfassung 4.6.4, erreicht 4.7.0 (über 4.6.5 und 4.6.6). Die Fassungsnummer des Spiels zählt
+Stand 09.12.2026. Ausgangsfassung 4.6.4, erreicht 4.7.1 (über 4.6.5, 4.6.6 und 4.7.0). Die Fassungsnummer des Spiels zählt
 weiter; „2.0“ ist nur der Name der Offensive.
 
 ## 1. Ausgangszustand (Fassung 4.6.4)
@@ -52,6 +52,7 @@ Karneol).
 | p1 Fehler | 4.6.5 | Doppelklick zählt einmal; Segen läuft in Nebengrüften ab; die Waage wiegt jede Entscheidung nur einmal; Legende „Sonnenrichter“ erhältlich; „Ton aus“ bleibt gespeichert; Texte nennen die richtigen Tasten | ja, in Einzelfällen |
 | p2 Oberfläche | 4.6.6 | Neue Schriften und Mindestgröße; Leiste unten ohne Namenszeile, mit Tastenkappen, Restsekunden, Tonsiegel für Gesperrtes, tieferen Kugeln, Vorgabe 90 %; Erfahrungsbalken mit Stufen- und Punktesiegel; Kurzknöpfe oben rechts (Tasche, Fähigkeiten, Karte, Menü); Einführung unten mittig, lesbar; Fenster und Titel liegen über der Leiste | ja, überall |
 | p3 Material | 4.7.0 | Basalt statt Fell, weniger Gold; gemalte Bausteine (Gegenstandsbogen, Kugelfassung, Flügelsonne, Tonsiegel, Bilder für Pforte und Niederlage); Fenster passen ins Bild und rollen innen, Kopf mit „Schließen“ bleibt stehen; ein Hinweis zur Zeit; Webpaket 48 statt 79 MB | ja, überall |
+| p5 Titel | 4.7.1 | Klassenwahl zeigt die fünf Fähigkeiten als Zeichen statt einer Namenszeile | ja, auf dem Titel |
 | p4 Browserprobe | (unsichtbar) | Die fertige Webfassung wird in Chromium geprüft, in Rechner- und Handygröße, auch auf GitHub bei jedem Pull Request | nein |
 
 ## 5. Neue Assets (ElevenCreative)
@@ -76,11 +77,13 @@ Zugeschnitten und freigestellt mit `tools/ui/gemalt_einbau.py`. Fehlt eine Datei
 ## 7. Arbeitspakete und Reihenfolge der Pull Requests
 
 ```
-main ─ p1 Fehler (4.6.5) ─┬─ p2 Oberfläche (4.6.6) ─ p3 Material (4.7.0)
+main ─ p1 Fehler (4.6.5) ─┬─ p2 Oberfläche (4.6.6) ─ p3 Material (4.7.0) ─ p5 Titel (4.7.1)
                           └─ p4 Browserprobe
 ```
 
-Zuerst p1 freigeben, dann p2, dann p3 (enthält p2). p4 ist unabhängig von p2 und p3 und kann jederzeit nach p1 kommen.
+Zuerst p1 freigeben, dann p2, dann p3 (enthält p2), dann p5 (enthält p3). Jeder Pull Request zeigt nur seine eigenen
+Änderungen, weil er auf den vorigen Zweig zielt; nach dem Zusammenführen stellt GitHub den nächsten auf `main` um.
+p4 ist unabhängig von p2, p3 und p5 und kann jederzeit nach p1 kommen.
 Dieses Dokument und das Budgetprotokoll kommen mit dem Zweig `claude/fervent-lamport-y4v0pm`.
 
 ## 8. Entscheidungen
@@ -92,16 +95,17 @@ Dieses Dokument und das Budgetprotokoll kommen mit dem Zweig `claude/fervent-lam
 | Leiste unten 90 % statt 75 % | Bei 75 % waren Tasten und Zahlen 6 Pixel hoch |
 | Hinweis „Browser zeichnet ohne Grafikkarte“ bleibt in der Bildmitte | Er ist die wichtigste Abhilfe für Spieler, bei denen das Spiel ruckelt; er wartet aber nicht mehr mit anderen Hinweisen übereinander |
 | Szenen und Porträts verlustbehaftet (Güte 0,85) | 33 MB weniger Ladezeit, kein sichtbarer Unterschied (gemessen, mindestens 41,8 dB) |
-| Die Waage wiegt eine Entscheidung nur einmal, auch beim Wiederholen einer Stunde | Sonst ließe sich die Waage durch Wiederholen beliebig füllen. **Offen für den Auftraggeber:** Soll die neue Wahl die alte ersetzen statt sie zu ignorieren? |
+| Die Waage wiegt jede gespielte Stunde nur einmal; die zweite Nacht ist eine neue Wahl | Sonst ließe sich die Waage durch Wiederholen beliebig füllen. Die Sperre hängt am gespielten Fall, nicht an der Stundennummer: In Nacht 2 (dem Weg aus „Zu schwer“) wiegt dieselbe Stunde neu. **Offen für den Auftraggeber:** Soll beim Wiederholen die neue Wahl die alte ersetzen, statt nicht zu zählen? |
 | Kein eigener Konzeptlauf bei ElevenCreative | Der Stil liegt in den vorhandenen Bildern; Bearbeitung mit dem alten Bild als Vorlage hielt Form und Maß |
 
 ## 9. Tests
 
 | Prüfung | Ergebnis |
 |---|---|
-| Spieltest p1 | 369 ok, 0 Fehler |
-| Spieltest p2 | 389 ok, 0 Fehler |
-| Spieltest p3 (enthält p2) | 419 ok, 0 Fehler |
+| Spieltest p1 | 371 ok, 0 Fehler |
+| Spieltest p2 (enthält p1) | 392 ok, 0 Fehler |
+| Spieltest p3 (enthält p2) | 423 ok, 0 Fehler |
+| Spieltest p5 (enthält p3) | 424 ok, 0 Fehler |
 | Browserprobe Gesamtstand, Rechner 1280 × 720 | 5 ok, 0 Fehler |
 | Browserprobe Gesamtstand, Handy 844 × 390 mit Berührung | 5 ok, 0 Fehler |
 | Sichtprüfung | Fotos vorher und nachher, Rechner, Gamepad und Handy; Ausschnitte bis 300 % |
@@ -116,15 +120,54 @@ Dieses Dokument und das Budgetprotokoll kommen mit dem Zweig `claude/fervent-lam
 
 ## 11. Gegenprüfung (Red Team)
 
-Wird nach der Gegenprüfung ergänzt.
+Zwei Prüfer griffen den Stand 4.7.1 an, ohne die Begründungen der Bauenden zu kennen: einer als Spieler (Fotos am
+Rechner, am Handy und im Browser), einer als Techniker (Code, Abläufe, Werkzeuge). Ein dritter, der Schiedsrichter,
+prüfte jeden Fund selbst nach (eigene Fotos in drei Bildgrößen, Vergleich mit 4.6.4, eigener Spieltest) und urteilte:
+Bestätigt, Plausibel (nur im Code belegt) oder Verworfen. Er trennte dabei, was neu ist und was es schon vorher gab.
+
+**30 Funde: 24 bestätigt oder plausibel, 4 verworfen, 1 war schon behoben, 1 ist Teil eines anderen (T2 = S8).**
+
+Vor der Freigabe behoben (alles Neue ab mittlerer Schwere und das Billige):
+
+| Fund | Was war | Behoben in |
+|---|---|---|
+| T1 (hoch) | „Durch die Pforte gehen“ lag am Handy unter dem Bildrand | p3: Knöpfe stehen fest unter dem Rollbereich; neue Prüfung |
+| S8, T2 | Einführungshinweis am Handy über Stundenbanner und Figur | p2: am Handy oben mittig; neue Prüfung |
+| T3 | Erfahrungsbalken und Wort der Waage lagen über Ansagen | p2/p3: Ansagen und Hinweise darüber, ein Hinweis zur Zeit |
+| T4 (alt, hörbar) | Herzschlag und Puls der Lebenskugel liefen immer, auch bei vollem Leben | p2 |
+| T5 | Leistenplätze zeichneten ohne Grund jedes Bild neu | p2 |
+| S5 | Punktesiegel blieb nach dem Ausgeben stehen | p2 |
+| T6 | Die Waage-Sperre galt für die Stundennummer, sperrte also auch Nacht 2 | p1: Sperre je gespielter Stunde |
+| T12 | Spieltest räumte Ansagen vorzeitig weg (Meldung im Protokoll) | p3 |
+| T13 | Legende „Sonnenrichter“ nach Verkauf erneut zu bekommen | p1: einmal je Figur |
+| T15 | Browserprobe: Webserver brach bei Ordnern ab, Dateiarten fehlten | p4 |
+
+Verworfen: S7 (nur ein Fehler im Fotoablauf, trotzdem behoben), S12 (die Fassung im Ladebild stimmt im
+veröffentlichten Bau), T11 (kein Sonderfall), T14 (das Minuszeichen kommt aus der Ersatzschrift). Die übrigen Funde
+stehen in Abschnitt 12.
 
 ## 12. Offene Aufgaben (nach Nutzen)
 
-1. **Titel und Klassenwahl:** Wahl ohne Kasten, fünf Fähigkeitssymbole statt der Namenszeile, „Schaukasten“ ins
-   Spielmenü, „Weiter: Stunde n“ bei vorhandenem Spielstand (Konzept Änderung 5).
+1. **Titel und Klassenwahl, Rest:** Wahl ohne Kasten, „Schaukasten“ ins Spielmenü, „Weiter: Stunde n“ bei
+   vorhandenem Spielstand (Konzept Änderung 5; die fünf Fähigkeitszeichen kamen mit p5).
 2. **Regie für Meldungen** vollständig: eine Ereigniszone, eine Untertitelzone, Systemhinweise auf den Titel.
 3. **Tasche zweispaltig** mit Reitern, Händlerliste rollt in ihrer Spalte, Einstellungen mit Reitern.
 4. **Karte:** Zeichen statt gleicher Punkte.
 5. **Baum:** Detailspalte füllen, nur ein „Steigern“-Knopf.
 6. **Erste 15 Minuten:** erste Fähigkeit von Anfang an gelernt, kürzere erste Stundentafel, „[E] Sprechen“ als Kappe.
 7. Probe auf einem echten iPhone.
+
+**Aus der Gegenprüfung, für später** (meist schon in 4.6.4 vorhanden, alle niedrig bis mittel):
+
+- **Handy-Gestaltung insgesamt** (S2, S3, S9, S10): Ansagen reichen am kleinen Handy in die Leiste, „Ausweichen“
+  deckt die Zahl der Kraftkugel, lange Fenster zeigen nur eine dünne Linie als Hinweis aufs Rollen, Knöpfe im Menü und
+  „Überspringen“ sind mit rund 26 Bildpunkten zu klein für den Daumen.
+- **S4:** Kurzmeldungen haben keinen Zeilenumbruch und laufen am Handy rechts aus dem Bild.
+- **S11:** Held und Hirte stehen im Weltblick des Auftakts in Grundhaltung (Arme waagrecht).
+- **S6:** Im Browser zeigt die Legende der Karte Kästchen statt ●▮○ (der Browser hat die Zeichen nicht); besser zeichnen.
+- **S13:** Im Menü sieht die gewählte Stufe aus wie eine gesperrte. **S14:** Die Flügelsonne berührt die Zeile darunter.
+  **S15:** Bei „Minimal“ ist das 3D-Bild grob (35 % Auflösung, gewollt).
+- **T7:** Wer je die Leistengröße einstellte, behält 75 % statt der neuen Vorgabe 90 %. **T8:** Auf dem Punkte-Schild
+  steht am Gamepad „B“, der Baum liegt aber auf Steuerkreuz hoch. **T9:** Zeiger über einer Kugel hält die Figur an.
+  **T10:** Am Handy löst die Fähigkeit beim Aufsetzen aus, ihr Name erscheint erst danach.
+- Nebenbefund: „slot >= slot_max“ im Protokoll, auch auf 4.6.4; Ursache offen.
