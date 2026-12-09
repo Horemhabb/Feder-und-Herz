@@ -163,8 +163,10 @@ func _draw_top() -> void:
 	var c := size / 2.0
 	var r := minf(size.x, size.y) / 2.0 - 4.0
 	if fassung:
-		# die Fassung so groß, dass ihr innerer Rand (99 von 144 Pixeln des Halbmessers) am Glas liegt
-		var halb := (r - 2.0) * 144.0 / 99.0
+		# die Fassung so groß, dass ihr innerer Rand am Glas liegt: bei der erzeugten 99 von 144 Pixeln des Halbmessers,
+		# bei der gemalten (ui/zier/gemalt, 4.7) 0,625 des Halbmessers (gemessen von tools/ui/gemalt_einbau.py)
+		var loch := 0.6249 if Zier.gemalt("kugel_fassung") else 99.0 / 144.0
+		var halb := (r - 2.0) / loch
 		top.draw_texture_rect(fassung, Rect2(c - Vector2(halb, halb), Vector2(halb, halb) * 2.0), false)
 	else:
 		_ring_alt(c, r)

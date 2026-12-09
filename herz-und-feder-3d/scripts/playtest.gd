@@ -427,6 +427,15 @@ func einfuehrung() -> void:
 	# 1. Laufen: erscheint, ist weg, sobald die Figur ein Stück gelaufen ist
 	alle.call("laufen")
 	E.start_pos = Vector3.INF
+	# 4.7: solange eine Ankündigung in der Mitte steht, wartet der Hinweis (nie zwei übereinander)
+	G.hud.announce(null, "HINWEIS", "Probe", "Eine Ankündigung steht.", 5.0)
+	E.tick(0.1)
+	check("Einführung: wartet, solange eine Ankündigung steht", is_instance_valid(G.hud.ann_box) and not E.panel.visible)
+	G.hud.ann_queue.clear()
+	if is_instance_valid(G.hud.ann_box):
+		G.hud.ann_box.queue_free()
+	G.hud.ann_box = null
+	E.pause_t = 0.0
 	E.tick(0.1)
 	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
 	await wait(0.6)
@@ -2854,6 +2863,22 @@ func pruef_grafik() -> void:
 			kopf_fest = not H.kopf_platz.visible   # die Hauptseite des Menüs hat keinen Kopf
 		check("%s: Fenster passt ins Bild (%.0f von %.0f E hoch, Inhalt %.0f E), Kopf steht fest" % [name, H.blatt.size.y, vs.y, H.blatt_inhalt.size.y],
 			_im_bild(H.blatt) and kopf_fest and H.blatt_rollen.size.y >= 119.0)
+		# nichts von der Spielfläche liegt über dem Fenster (4.7: der Erfahrungsbalken mit z_index 1 lag über der Tasche)
+		var drueber := []
+		for c in H.root.find_children("*", "CanvasItem", true, false):
+			var ci := c as CanvasItem
+			if ci == H.overlay or H.overlay.is_ancestor_of(ci) or not ci.is_visible_in_tree() or ci == H.l_quer:
+				continue
+			var z := 0
+			var k: Node = ci
+			while k is CanvasItem:
+				z += (k as CanvasItem).z_index
+				if not (k as CanvasItem).z_as_relative:
+					break
+				k = k.get_parent()
+			if z >= H.overlay.z_index:
+				drueber.append(ci.name)
+		check("%s: nichts von der Spielfläche liegt darüber (%s)" % [name, ", ".join(drueber.slice(0, 3))], drueber.is_empty())
 	# Einstellungen: die längste Seite des Menüs
 	H._close()
 	get_tree().paused = true

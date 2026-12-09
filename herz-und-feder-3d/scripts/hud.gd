@@ -904,7 +904,8 @@ func _announce_next() -> void:
 	tw.tween_interval(a[4])
 	tw.tween_property(p, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(func():
-		p.queue_free()
+		if is_instance_valid(p):   # kann schon fort sein (Spieltest räumt sie weg)
+			p.queue_free()
 		_announce_next())
 
 # ---------------------------------------------------------------- Schriftzüge (4.3.5)
@@ -1899,6 +1900,9 @@ func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papy
 	overlay = ColorRect.new()
 	overlay.color = Color(0.02, 0.02, 0.04, dim)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# 4.7: Fenster liegen über allem auf der Spielfläche, auch über dem, was sich mit z_index aus der Leiste hebt
+	# (Erfahrungsbalken 1, Fähigkeitennamen 20, Schriftzug 30); nur „Bitte das Gerät quer halten“ (50) bleibt darüber
+	overlay.z_index = 40
 	# Symbole und Flügelsonne sind feiner gemalt, als sie gezeichnet werden: mit Mipmaps verkleinert bleiben sie ruhig
 	# (gilt für alles im Fenster; Bilder ohne Mipmaps zeichnet Godot damit wie bisher)
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
