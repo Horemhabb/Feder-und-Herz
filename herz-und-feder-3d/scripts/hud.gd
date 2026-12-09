@@ -1889,6 +1889,9 @@ func _sheet(dim: float, width: float, titel := false, hinter := "", art := "papy
 	overlay = ColorRect.new()
 	overlay.color = Color(0.02, 0.02, 0.04, dim)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# 4.7: Fenster liegen über allem auf der Spielfläche, auch über dem, was sich mit z_index aus der Leiste hebt
+	# (Erfahrungsbalken 1, Fähigkeitennamen 20, Schriftzug 30); nur „Bitte das Gerät quer halten“ (50) bleibt darüber
+	overlay.z_index = 40
 	root.add_child(overlay)
 	if not titel and hinter == "":
 		# zum Rand hin dunkler: der Blick bleibt beim Fenster
