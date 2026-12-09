@@ -210,6 +210,19 @@ erkennt, dazu warme Lichtinseln. Alles spielt im alten Ägypten.
 - Geprüft und verworfen: Eckenverschattung (SSAO). Mit derselben Karte (`-- --seed=4242`) verglichen, ergab sie im
   Web-Renderer keinen sichtbaren Unterschied.
 
+### Fassung 4.7.0: Oberfläche „Duat“ (Offensive 2.0)
+
+- **Lesbar:** neue Schriften (Almendra nur für Titel, Alegreya für Text, Alegreya Sans für Etiketten), keine Schrift
+  unter 15 Einheiten am Rechner und 17 am Handy. Leiste unten ohne Namenszeile, mit Tastenkappen und Restsekunden,
+  Vorgabe 90 %.
+- **Ruhiger:** Basalt statt Fell als Fenstergrund, weniger Gold, gemalte Kugelfassung, Flügelsonne, Tonsiegel,
+  ägyptische Gegenstandsbilder, eigene Bilder für Pforte und Niederlage (ElevenCreative, siehe `ELEVENLABS_BUDGET.md`).
+- **Bedienbar:** Kurzknöpfe oben rechts, Einführung unten mittig, ein Hinweis zur Zeit, Fenster passen ins Bild und
+  rollen innen, Fenster und Titel liegen über allem.
+- **Kleiner:** `index.pck` 48 statt 79 MB (Szenen und Porträts verlustbehaftet).
+- **Geprüft im Browser:** `tools/browserprobe/` startet die fertige Webfassung in Chromium, in Rechner- und Handygröße.
+- Ganze Übersicht: `HERZ_UND_FEDER_V2_ROADMAP.md`.
+
 ### Fassung 4.0.6: Symbole in der Richtung „Magie“
 - Alle 31 Symbole neu gerendert: Das Zeichen glüht von innen auf fast schwarzem, ruhigem Grund (kein Strahlenkranz,
   nur wenige Funken). Weiche, dünne Konturen, Licht und Volumen auf den Flächen, damit es nicht nach Comic aussieht.
