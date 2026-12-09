@@ -428,13 +428,15 @@ func einfuehrung() -> void:
 	alle.call("laufen")
 	E.start_pos = Vector3.INF
 	# 4.7: solange eine Ankündigung in der Mitte steht, wartet der Hinweis (nie zwei übereinander)
-	G.hud.announce(null, "HINWEIS", "Probe", "Eine Ankündigung steht.", 5.0)
+	G.hud.announce(null, "HINWEIS", "Probe", "Eine Ankündigung steht.", 0.1)
 	E.tick(0.1)
 	check("Einführung: wartet, solange eine Ankündigung steht", is_instance_valid(G.hud.ann_box) and not E.panel.visible)
+	# die Ankündigungen von selbst vergehen lassen (nicht entfernen: ihr Ablauf hängt am HUD, Gegenprüfung T12)
 	G.hud.ann_queue.clear()
-	if is_instance_valid(G.hud.ann_box):
-		G.hud.ann_box.queue_free()
-	G.hud.ann_box = null
+	for i in 80:
+		if not is_instance_valid(G.hud.ann_box):
+			break
+		await wait(0.2)
 	E.pause_t = 0.0
 	E.tick(0.1)
 	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
@@ -447,6 +449,15 @@ func einfuehrung() -> void:
 		absf(er.get_center().x - mitte) < 30.0 and er.end.y <= G.hud.l_toast.get_global_rect().position.y + 2.0
 		and not er.intersects(G.hud.aufgaben.get_global_rect()) and not er.intersects(G.hud.toasts.get_global_rect())
 		and E.l_text.get_theme_font_size("font_size") >= 18)
+	# am Handy steht unten die Figur: dort oben mittig, unter dem Kopf, über der Bildmitte (Gegenprüfung T2)
+	var t_vorher: bool = G.touch
+	G.touch = true
+	E._lage()
+	var hr: Rect2 = E.panel.get_global_rect()
+	G.touch = t_vorher
+	E._lage()
+	check("Einführung: am Handy oben mittig, frei von der Figur in der Bildmitte (%.0f bis %.0f E)" % [hr.position.y, hr.end.y],
+		absf(hr.get_center().x - mitte) < 30.0 and hr.position.y >= 50.0 and hr.end.y < 600.0 * 0.45 and E.panel.z_index > G.hud.erfahrung.z_index)
 	# Kurzknöpfe oben rechts statt der blassen Tastenzeile (am Rechner)
 	if not G.touch:
 		var tb: Button = G.hud.tree_btn
@@ -914,6 +925,12 @@ func run() -> void:
 	await key(KEY_E)
 	await wait(0.3)
 	check("Entscheidung für Maat: Herz leichter, Hüter geschwächt, gemerkt", Spiel.herz > hz and G.boss.hp < boss_hp and Spiel.wahl.get("1", "") == "maat" and not get_tree().paused)
+	# 4.6.5: wer die Stunde wiederholt, steht zu seiner Wahl; in der zweiten Nacht ist dieselbe Stunde eine neue Wahl
+	check("Waage: dieselbe gespielte Stunde wiegt kein zweites Mal", O._frueher_gewogen() == "maat")
+	var fall0: int = Spiel.fall
+	Spiel.fall += Stunden.HOURS
+	check("Waage: in der zweiten Nacht ist dieselbe Stunde eine neue Wahl", O._frueher_gewogen() == "")
+	Spiel.fall = fall0
 	# Leute und ihre Sorgen: der Hirte und seine drei Schafe
 	O.helfer_talked = false
 	O.helfer.asked = false
@@ -2932,6 +2949,9 @@ func pruef_grafik() -> void:
 	H.show_gate("ERSTE STUNDE · VOLLENDET", "Probe", "Hinter dir schließt sich der Sand.", [["12:40", "Zeit"], ["84", "Gegner"]], "HINTER DER PFORTE", "Probe", "Vor dir liegt Wasser.", nichts, nichts)
 	await wait(0.25)
 	check("Pforte: gemaltes Tor hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_PFORTE) and _im_bild(H.blatt))
+	# die Knöpfe stehen fest unter dem Rollbereich: auch wenn am Handy der Inhalt rollt, bleiben sie sichtbar (Gegenprüfung T1)
+	check("Pforte: „Durch die Pforte gehen“ steht fest unter dem Rollbereich und im Bild",
+		H.fuss_platz.visible and H.fuss_platz.is_ancestor_of(H.primary_btn) and not H.blatt_rollen.is_ancestor_of(H.primary_btn) and _im_bild(H.primary_btn))
 	H.show_dead("Die Schatten haben dich zu Boden gezogen.", nichts)
 	await wait(0.25)
 	check("Niederlage: erloschene Laterne hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_NIEDERLAGE) and _im_bild(H.blatt))

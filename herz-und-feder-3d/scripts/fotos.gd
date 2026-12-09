@@ -495,6 +495,7 @@ func oberflaeche_a(G: Node) -> void:
 	# Erfahrung: halb voll, Zahlen beim Überfahren
 	Spiel.xp = Daten.xp_need(Spiel.lvl) * 0.45
 	H.herzwaage.wort_t = 0.0   # das Wort der Waage stünde sonst an der Stelle der Zahlen
+	H.herzwaage.wort_c.queue_redraw()
 	H.erfahrung.zahlen_t = 4.0
 	await wait(1.2)
 	shot("a_erfahrung")

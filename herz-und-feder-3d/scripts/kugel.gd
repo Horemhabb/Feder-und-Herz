@@ -80,6 +80,11 @@ var puls := false:          # wenig Leben: das Glas atmet hell und dunkel
 				glass.modulate = Color.WHITE
 var _t := 0.0
 
+# Godot schaltet _process beim Eintritt in den Baum von selbst ein; ohne diese Zeile lief der Herzschlag auch bei
+# vollem Leben (seit 4.3, Gegenprüfung 4.7 T4)
+func _ready() -> void:
+	set_process(puls)
+
 func _process(d: float) -> void:
 	_t += d
 	if fmod(_t, TAU / 5.0) < d: Sfx.spiele(self, "herzschlag")   # ein Herzschlag je Atemzug des Glases
