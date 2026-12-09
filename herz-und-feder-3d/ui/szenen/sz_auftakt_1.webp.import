@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/sz_auftakt_1.webp-e49e900e9bd064ae44f1ac1464a
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
