@@ -2720,12 +2720,19 @@ func _intro_rest(v: VBoxContainer) -> void:
 		if game.touch:
 			v.add_child(_para("%s · %s" % [C.like, C.txt], 12, DIM))
 		else:
-			var names := []
-			for id in Klassen.order(intro_cls):
-				if id != "potion":
-					names.append(Klassen.SK[id].name)
 			v.add_child(_para("%s · %s" % [C.like, C.txt], 14, PARCH))
-			v.add_child(_para("Fähigkeiten: " + ", ".join(names), 12, DIM))
+			# 4.7: die fünf Fähigkeiten als ihre Zeichen statt einer Namenszeile; Name und Wirkung unter der Maus
+			var zeichen := HBoxContainer.new()
+			zeichen.add_theme_constant_override("separation", 8)
+			for id in Klassen.order(intro_cls):
+				if id == "potion":
+					continue
+				var z := _zeichen_platz(_ohne_rahmen(Klassen.icon(id, 96)), 52.0)
+				z.mouse_filter = Control.MOUSE_FILTER_STOP
+				z.tooltip_text = "%s: %s" % [Klassen.SK[id].name, Klassen.SK[id].txt]   # wie auf der Leiste
+				z.set_meta("faehigkeit", id)
+				zeichen.add_child(z)
+			v.add_child(zeichen)
 	if not intro_new and Spiel.max_fall > 1:
 		v.add_child(_hour_pick())
 	if not game.touch:
