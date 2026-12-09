@@ -419,8 +419,9 @@ func oberflaeche(G: Node) -> void:
 	H.close_bag()
 	await wait(0.3)
 	await haendler_fotos(G)
-	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand
+	# Gamepad (B8): dieselben Fenster mit sichtbarem Fokusrand und den Tasten des Gamepads auf den Knöpfen
 	H.pad_aktiv = true
+	G.pad = true
 	G.toggle_menu()
 	await wait(0.5)
 	shot("ui_pad_menue")
@@ -463,6 +464,7 @@ func oberflaeche(G: Node) -> void:
 	shot("ui_pad_klassen")
 	H._close()
 	H.pad_aktiv = false
+	G.pad = false
 	await wait(0.2)
 	await oberflaeche_a(G)
 
@@ -579,10 +581,12 @@ func haendler_fotos(G: Node) -> void:
 	await wait(0.3)
 	shot("ui_haendler_tasche")
 	H.pad_aktiv = true
+	G.pad = true
 	H.fokus_setze(H.overlay, 2)
 	await wait(0.3)
 	shot("ui_pad_haendler")
 	H.pad_aktiv = false
+	G.pad = false
 	H.close_bag()
 	await wait(0.3)
 	G.toggle_bag()

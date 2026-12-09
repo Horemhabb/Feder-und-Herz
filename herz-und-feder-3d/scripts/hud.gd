@@ -95,6 +95,9 @@ var tap_frame := -1        # Bild, in dem zuletzt ein Fähigkeitenknopf ausgelö
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	pad_aktionen()
+	Zier.beruehrung = game.touch   # Untergrenze der Schrift: am Handy 17 E, am Rechner 15 E (Zier.gr)
+	Zier.am_pad = am_pad()
+	_pad_gezeigt = Zier.am_pad
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,7 +126,7 @@ func _ready() -> void:
 	aufgaben.bauen(self, Stunden.case_no(Spiel.fall), game.hdef.name)
 	root.add_child(aufgaben)
 	quest_box = aufgaben.reihen
-	var hint := _label("Finger halten: laufen · Gegner antippen: angreifen · Fähigkeiten unten antippen" if game.touch else "Esc Menü · I Tasche · K Fähigkeiten · Tab Karte · E sprechen", 12, Color(DIM, 0.7))
+	var hint := _label("Finger halten: laufen · Gegner antippen: angreifen · Fähigkeiten unten antippen" if game.touch else "Esc Menü · I Tasche · K Fähigkeiten · Tab Karte · E sprechen", 15, DIM)
 	hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.position = Vector2(-560, 14)
@@ -184,12 +187,10 @@ func _ready() -> void:
 	banner_band.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	banner_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner_box.add_child(banner_band)
-	l_banner_small = _label("", 13, Zier.GOLD_HELL)
+	l_banner_small = _label("", 16, Zier.GOLD_HELL, "zier")
 	l_banner_small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_band.add_child(l_banner_small)
-	l_banner = _label("", 26, PARCH)
-	l_banner.add_theme_font_override("font", f_text)   # ganze Sätze: Textschrift statt Zierschrift
-	l_banner.add_theme_font_size_override("font_size", 28)
+	l_banner = _label("", 28, PARCH, "text")   # ganze Sätze: Textschrift statt Titelschrift
 	l_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l_banner.add_theme_constant_override("outline_size", 6)
@@ -206,7 +207,7 @@ func _ready() -> void:
 	toasts.add_theme_constant_override("separation", 6)
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toasts)
-	l_toast = _label("", 14, PARCH)
+	l_toast = _label("", 18, PARCH)
 	l_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	l_toast.position = Vector2(-300, -286)
 	l_toast.custom_minimum_size = Vector2(600, 0)
@@ -398,13 +399,19 @@ static func _grau() -> ShaderMaterial:
 		_grau_mat.shader = sh
 	return _grau_mat
 
-func _label(t: String, size: int, col: Color) -> Label:
+# Beschriftung in einer der Rollen der Schrift (Zier.schrift). Ohne Angabe wählt die Größe und der Text:
+#   Titel ab 22 E in Almendra fett, Stempel in Großbuchstaben („HINWEIS“) in der Etikettschrift, alles andere Text.
+#   rolle "zahl": Werte und Zähler (gleich breite Ziffern), "zier", "text", "kursiv", "stark", "fett" ausdrücklich.
+# Die Größe gilt so, wie sie dasteht (bis 4.6.5 kamen zwei oder drei Einheiten dazu, weil Almendra schmal lief; die
+# neuen Schriften brauchen das nicht), aber nie unter der Untergrenze (Zier.gr).
+func _label(t: String, size: int, col: Color, rolle := "") -> Label:
 	var l := Label.new()
 	l.text = t
-	# Zierschrift für Titel und für Stempel in Großbuchstaben, sonst die Textschrift (zwei Punkt größer: sie läuft schmaler)
-	var stempel: bool = t.length() > 2 and t == t.to_upper() and t != t.to_lower()
-	l.add_theme_font_override("font", f_fett if size >= 22 else (f_zier if stempel else f_text))
-	l.add_theme_font_size_override("font_size", size + (0 if size >= 22 else (3 if stempel else 2)))
+	if rolle == "":
+		var stempel: bool = t.length() > 2 and t == t.to_upper() and t != t.to_lower()
+		rolle = "fett" if size >= 22 else ("zier" if stempel else "text")
+	l.add_theme_font_override("font", Zier.schrift(rolle))
+	l.add_theme_font_size_override("font_size", Zier.gr(size))
 	l.add_theme_color_override("font_color", col)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -418,6 +425,8 @@ func _papyrus(margin := 26) -> StyleBoxTexture:
 	return sb
 
 func _on_node_added(n: Node) -> void:
+	if n is Button and (n as Button).text.contains("[") and root != null and root.is_ancestor_of(n):
+		_kappe_an(n)   # „[E]“ im Text wird zur Tastenkappe (siehe _taste)
 	if n is Control and not papier.is_empty() and not ink_dirty:
 		ink_dirty = true
 		_ink_all.call_deferred()
@@ -631,13 +640,13 @@ func _announce_next() -> void:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	v.add_child(_label(a[1], 13, GOLD))
+	v.add_child(_label(a[1], 15, GOLD, "zier"))
 	v.add_child(_label(a[2], 26, Zier.GOLD_HELL if a[5] == "" else PARCH))
 	if a[5] == "":
 		var zl := Zier.leiste(220.0, "raute", 12.0)
 		zl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		v.add_child(zl)
-	var t := _para(a[3], 14, PARCH)
+	var t := _para(a[3], 18, PARCH)
 	v.add_child(t)
 	if a[5] != "":
 		for l in v.get_children():
@@ -718,6 +727,12 @@ func _process(_d: float) -> void:
 	Protokoll.zeit("oberfläche", _u)
 
 func _process_innen(_d: float) -> void:
+	# Gerät gewechselt (Tastatur und Maus, Gamepad): alle Tastenkappen zeigen sofort die Tasten des neuen Geräts
+	var pad_jetzt := am_pad()
+	if pad_jetzt != _pad_gezeigt:
+		_pad_gezeigt = pad_jetzt
+		Zier.am_pad = pad_jetzt
+		get_tree().call_group("tastenkappe", "geraet")
 	if ann_box and is_instance_valid(ann_box):
 		ann_box.visible = overlay == null   # Ankündigungen liegen nie über einem Fenster
 	if l_quer:
@@ -854,7 +869,7 @@ func _hueter_leiste() -> void:
 	l_boss.add_theme_constant_override("outline_size", 4)
 	l_boss.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	namen.add_child(l_boss)
-	l_boss_bei = _label("", 14, DIM)
+	l_boss_bei = _label("", 16, DIM)
 	namen.add_child(l_boss_bei)
 	var balken := Control.new()
 	balken.custom_minimum_size = Vector2(0, 16)
@@ -871,15 +886,13 @@ func _hueter_leiste() -> void:
 	var fuss := HBoxContainer.new()
 	fuss.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(fuss)
-	l_boss_phase = _label("", 13, GOLD)
+	l_boss_phase = _label("", 15, GOLD, "zier")
 	l_boss_phase.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fuss.add_child(l_boss_phase)
-	l_boss_status = _label("", 14, TEAL)
+	l_boss_status = _label("", 16, TEAL)
 	l_boss_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fuss.add_child(l_boss_status)
-	l_ansage = _label("", 26, ANSAGE)
-	l_ansage.add_theme_font_override("font", f_fett)
-	l_ansage.add_theme_font_size_override("font_size", 30)
+	l_ansage = _label("", 30, ANSAGE)
 	l_ansage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l_ansage.add_theme_constant_override("outline_size", 8)
 	l_ansage.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
@@ -958,20 +971,18 @@ func _hueter_auftritt(tex: Texture2D, name: String, bei: String, stunde: int) ->
 	(rahmen.get_child(0) as TextureRect).texture = tex
 	v.add_child(rahmen)
 	if not game.touch:   # auf dem Handy reicht der Name, sonst stieße das Bild an die Kugel unten rechts
-		var stamp := _label("HÜTER DER %sN STUNDE" % Stunden.ORD[clampi(stunde - 1, 0, 11)].to_upper(), 12, GOLD)
+		var stamp := _label("HÜTER DER %sN STUNDE" % Stunden.ORD[clampi(stunde - 1, 0, 11)].to_upper(), 15, GOLD)
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stamp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		stamp.custom_minimum_size = Vector2(bw, 0)
 		v.add_child(stamp)
-	var nm := _label(name, 16 if game.touch else 22, Zier.GOLD_HELL)
-	nm.add_theme_font_override("font", f_fett)
+	var nm := _label(name, 18 if game.touch else 22, Zier.GOLD_HELL, "fett")
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nm.custom_minimum_size = Vector2(bw, 0)
 	v.add_child(nm)
 	if bei != "":
-		var bl := _label(bei, 12 if game.touch else 14, DIM)
-		bl.add_theme_font_override("font", f_text)
+		var bl := _label(bei, 16, DIM, "text")
 		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bl.custom_minimum_size = Vector2(bw, 0)
@@ -1063,8 +1074,9 @@ func _marken_zeichnen() -> void:
 		_flamme(boss_marken, fl, 6.5)
 		if r.size.x > 70.0:
 			var tx := "−%d %%" % int(round(abzug * 100.0))
-			boss_marken.draw_string_outline(f_text, fl + Vector2(10, 5), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.9))
-			boss_marken.draw_string(f_text, fl + Vector2(10, 5), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.72, 0.4))
+			var zf := Zier.schrift("zahl")
+			boss_marken.draw_string_outline(zf, fl + Vector2(10, 5), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, Zier.gr(15), 4, Color(0, 0, 0, 0.9))
+			boss_marken.draw_string(zf, fl + Vector2(10, 5), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, Zier.gr(15), Color(1.0, 0.72, 0.4))
 	var ph: int = boss_marken.get_meta("ph", 1)
 	for i in boss_ph.size():
 		var x: float = sz.x * float(boss_ph[i])
@@ -1130,10 +1142,8 @@ func _champion_schild() -> void:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	champ_box.add_child(v)
-	champ_name = _label("", 18, GOLD)
+	champ_name = _label("", 22, GOLD, "fett")
 	champ_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	champ_name.add_theme_font_override("font", f_fett)
-	champ_name.add_theme_font_size_override("font_size", 21)
 	v.add_child(champ_name)
 	champ_bar = _bar(Color(0.85, 0.62, 0.22), 10, true)
 	v.add_child(champ_bar)
@@ -1181,14 +1191,14 @@ func _champion_fuellen(f: Foe) -> void:
 		var aid: String = id
 		z.draw.connect(func(): _affix_zeichnen(z, aid))
 		h.add_child(z)
-		h.add_child(_label(A.name, 13, A.farbe))
+		h.add_child(_label(A.name, 16, A.farbe, "text"))
 		champ_reihe.add_child(h)
 	var grund := ""
 	for e in Daten.ELITE:
 		if e.id == f.elite:
 			grund = e.name
 	if grund != "":
-		champ_reihe.add_child(_label(grund, 13, DIM))
+		champ_reihe.add_child(_label(grund, 16, DIM, "text"))
 	var col := Affixe.farbe(f)
 	champ_bar.add_theme_stylebox_override("fill", _fuellung(col.lerp(Color(0.85, 0.62, 0.22), 0.5)))
 
@@ -1266,12 +1276,12 @@ func toast_item(icon: int, title: String, sub: String, col: Color, secs := 4.0) 
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var t := _label(title, 14, col)
+	var t := _label(title, 17, col, "stark")
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	t.clip_text = true
 	v.add_child(t)
 	if sub != "":
-		var sl := _label(sub, 11, Color("7ad08a") if sub.contains("▲") else DIM)
+		var sl := _label(sub, 15, Color("7ad08a") if sub.contains("▲") else DIM, "text")
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(sl)
 	h.add_child(v)
@@ -1335,15 +1345,15 @@ func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: 
 		v.add_child(row)
 		v = right
 	if stamp != "":
-		v.add_child(_para(stamp, 13, GOLD))
+		v.add_child(_para(stamp, 15, GOLD, false, "zier"))
 	v.add_child(_para(title, 28, PARCH))
 	var zl := Zier.leiste(0.0, "lotos", 16.0)
 	v.add_child(zl)
 	if sub != "":
-		v.add_child(_para(sub, 14, DIM))
+		v.add_child(_para(sub, 16, DIM))
 	for p in paras:
 		if p != "":
-			v.add_child(_para(p, 17, PARCH))
+			v.add_child(_para(p, 19, PARCH, false, "text"))
 	_fussnoten(v, [title, sub] + paras, 2)
 	var cbs := []
 	antwort_btns = []
@@ -1425,7 +1435,7 @@ func _antwort(nr: int, text: String, cb: Callable) -> Button:
 			b.draw_circle(m, 11.5, Color("e0b257") if heiss else Color("c9993f"))
 			b.draw_arc(m, 11.5, PI * 1.05, PI * 1.6, 8, Color(1, 0.95, 0.75, 0.8), 1.5, true)
 			var t := str(nr)
-			var fs := 16
+			var fs := Zier.gr(16)
 			var w := f_fett.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			b.draw_string(f_fett, m + Vector2(-w / 2.0, 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("2a1606")))
 	b.mouse_entered.connect(b.queue_redraw)
@@ -1486,11 +1496,70 @@ func _button(text: String, main: bool, cb: Callable) -> Button:
 		f.call())
 	return b
 
+# Tasten auf Knöpfen (4.7): „[E]“, „[Esc]“, „[I]“, „[K]“, „[Tab]“ im Text eines Knopfes werden zu einer Tastenkappe
+# rechts im Knopf (Zier.Kappe). Am Gamepad zeigt sie dessen Taste (A bestätigt, B schließt), am Handy steht nichts.
+# Das gilt für jeden Knopf der Oberfläche, sobald er in den Baum kommt (_on_node_added), auch für die Fenster aus
+# anderen Dateien: Wer „  Schließen  [Esc]  “ schreibt, bekommt die Kappe von selbst.
+const TASTEN_PAD := {"E": "A", "Esc": "B", "I": "B", "K": "B", "Tab": "B"}
+var _pad_gezeigt := false   # für welches Gerät Kappen und Leiste gerade beschriftet sind
+
 func _taste(text: String) -> String:
 	# auf dem Handy gibt es keine Tasten: den Hinweis in eckigen Klammern weglassen
 	if not game.touch:
 		return text
-	return text.replace("[E]  ", "").replace("[Esc]  ", "").replace("[I]  ", "").replace("[Tab]  ", "").replace("[K]  ", "")
+	return _taste_ab(text)[0]
+
+# zerlegt „  Alles nehmen  [E]  “ in ["  Alles nehmen  ", "E"]; ohne Taste: [text, ""]
+func _taste_ab(text: String) -> Array:
+	if not text.contains("["):
+		return [text, ""]
+	for t in TASTEN_PAD:
+		var marke := "[%s]" % t
+		var i := text.find(marke)
+		if i >= 0:
+			var vor := text.substr(0, i).strip_edges(false, true)
+			var nach := text.substr(i + marke.length()).strip_edges()
+			return [vor + ((" " + nach) if nach != "" else "") + ("  " if text.begins_with("  ") else ""), t]
+	return [text, ""]
+
+# zuletzt mit dem Gamepad bedient? (am Handy nie: dort gibt es weder Tasten noch Kappen)
+func am_pad() -> bool:
+	return not game.touch and bool(game.pad)
+
+func _kappe_an(b: Button) -> void:
+	var z := _taste_ab(b.text)
+	if z[1] == "":
+		return
+	b.text = z[0]
+	if game.touch:
+		return
+	var k := Zier.Kappe.new(z[1], TASTEN_PAD[z[1]], Zier.gr(15))
+	k.name = "Tastenkappe"
+	# Platz rechts im Knopf: die Schrift rückt nach links, die Kappe sitzt in der freien Stelle
+	var platz: float = maxf(Zier.kappe_mass(k.taste, k.groesse).x, Zier.kappe_mass(k.pad, k.groesse).x) + 6.0
+	var rechts := 12.0
+	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb: StyleBox = b.get_theme_stylebox(s).duplicate()
+		rechts = minf(sb.get_content_margin(SIDE_RIGHT), 22.0)
+		sb.content_margin_right = sb.get_content_margin(SIDE_RIGHT) + platz - 6.0
+		b.add_theme_stylebox_override(s, sb)
+	b.add_child(k)
+	var legen := func():
+		if not is_instance_valid(k) or not is_instance_valid(b):
+			return
+		k.position = Vector2(b.size.x - rechts - (platz - 6.0 + k.size.x) / 2.0 + 3.0, roundf((b.size.y - k.size.y) / 2.0) - 1.0).round()
+	legen.call()
+	b.resized.connect(legen)
+	k.neu.connect(legen)
+	b.draw.connect(func():
+		if not is_instance_valid(k):
+			return
+		# Text, der später gesetzt wird („Die Stunde entsteht …“ und zurück), bringt die Klammer wieder mit
+		if b.text.contains("["):
+			var nz := _taste_ab(b.text)
+			if nz[1] != "":
+				b.set_deferred("text", nz[0])
+		k.visible = not b.disabled)
 
 # Bild hinter einem Verlauf von oben (Anteil oben) nach unten (Anteil unten) dunkel: Titelbild, Akttafeln
 func _hintergrund(c: Control, pfad: String, oben: float, unten: float, im_container := false) -> void:
@@ -1642,8 +1711,8 @@ func _pass_all(n: Node) -> void:
 			c.mouse_filter = Control.MOUSE_FILTER_PASS
 		_pass_all(c)
 
-func _para(text: String, size: int, col: Color, center := false) -> Label:
-	var l := _label(text, size, col)
+func _para(text: String, size: int, col: Color, center := false, rolle := "") -> Label:
+	var l := _label(text, size, col, rolle)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_constant_override("line_spacing", 5)
 	if center:
@@ -1664,7 +1733,7 @@ func _fussnoten(v: VBoxContainer, texte: Array, hoechstens := 2, mitte := false)
 	kv.add_theme_constant_override("separation", 4)
 	kasten.add_child(kv)
 	for e in neu:
-		kv.add_child(_para("%s: %s" % [e.name, e.txt], 13, TEAL, mitte))
+		kv.add_child(_para("%s: %s" % [e.name, e.txt], 16, TEAL, mitte))
 	v.add_child(kasten)
 
 # Kurzer Hinweis nach einem geflüsterten oder eingeblendeten Satz: ein neuer Begriff, in einem Satz erklärt
@@ -1679,7 +1748,7 @@ func erklaere(text: String) -> void:
 func show_chapter(no: String, name: String, lead: String, brief: String, btn: String, cb: Callable, hinter := "") -> void:
 	# Kapiteltafel: ein Blatt Papyrus unter der Flügelsonne, die Stunde als Rubrik, der Name groß, darunter eine Zierleiste
 	var v := _sheet(1.0, 740, false, hinter, "papyrus", "sonne")
-	v.add_child(_para(no, 14, GOLD, true))
+	v.add_child(_para(no, 16, GOLD, true, "zier"))
 	v.add_child(_para(name, 46, PARCH, true))
 	var zl := Zier.leiste(380.0, "lotos", 18.0)
 	zl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1687,10 +1756,10 @@ func show_chapter(no: String, name: String, lead: String, brief: String, btn: St
 	# Rückblick: was in der Stunde davor geschah (ab der zweiten Stunde der ersten Nacht)
 	var bisher := Worte.bisher(Stunden.hour_of(Spiel.fall)) if Stunden.night_of(Spiel.fall) == 1 else ""
 	if bisher != "":
-		v.add_child(_para("BISHER", 11, DIM, true))
-		v.add_child(_para(bisher, 14, DIM, true))
-	v.add_child(_para(lead, 20, PARCH, true))
-	v.add_child(_para(brief, 16, DIM, true))
+		v.add_child(_para("BISHER", 15, DIM, true))
+		v.add_child(_para(bisher, 16, DIM, true))
+	v.add_child(_para(lead, 21, PARCH, true, "text"))
+	v.add_child(_para(brief, 18, DIM, true))
 	# auf dem Handy steht der Knopf vor den Erklärungen, damit er ohne Rollen zu sehen ist
 	var knopf := func():
 		var row := CenterContainer.new()
@@ -1702,10 +1771,10 @@ func show_chapter(no: String, name: String, lead: String, brief: String, btn: St
 		knopf.call()
 	if not Spiel.gesehen("so_geht_es"):
 		Spiel.merke("so_geht_es")
-		v.add_child(_para(Worte.SO_GEHT_ES, 14, TEAL, true))
+		v.add_child(_para(Worte.SO_GEHT_ES, 16, TEAL, true))
 	_fussnoten(v, [bisher, lead, brief], 3, true)
 	if chapter_note != "":
-		v.add_child(_para(chapter_note, 14, TEAL, true))
+		v.add_child(_para(chapter_note, 16, TEAL, true))
 	if not game.touch:
 		knopf.call()
 	primary = cb
@@ -1978,12 +2047,18 @@ func _pad(ev: InputEventJoypadButton) -> bool:
 	return true
 
 func _input(ev: InputEvent) -> void:
+	# game.pad („zuletzt mit dem Gamepad gespielt“) setzt main.gd nur aus Eingaben, die kein Fenster verbraucht hat:
+	# in Fenstern und auf dem Titel führt die Oberfläche es mit, sonst stünden dort die Tasten des falschen Geräts
 	if (ev is InputEventJoypadButton and ev.pressed) or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.6):
 		pad_aktiv = true
+		game.pad = true
 	elif ev is InputEventMouseButton or ev is InputEventScreenTouch:
 		pad_aktiv = false
+		game.pad = false
 		if not ev.pressed:
 			_fokus_loesen.call_deferred()   # Maus und Finger zeigen keinen Fokusrand (erst nach dem Loslassen: sonst zählt der Klick nicht)
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		game.pad = false
 	if ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.6 and overlay != null and not tree_open and not karte_open \
 			and (ev.axis == JOY_AXIS_LEFT_X or ev.axis == JOY_AXIS_LEFT_Y) and fokus_fehlt():
 		fokus_setze(overlay)   # der Stick ruft den Fokus, wenn das Fenster noch keinen hat
@@ -2036,7 +2111,7 @@ func _input(ev: InputEvent) -> void:
 func show_chest(stamp: String, title: String, lines: Array, note: String, take: Callable, leave: Callable) -> void:
 	# Fund: dunkle Tafel, je Teil eine schlanke Zeile mit gefasstem Zeichen im Ring seiner Seltenheit
 	var v := _sheet(0.8, 540, false, "", "dunkel", "skarabaeus")
-	v.add_child(_para(stamp, 13, GOLD, true))
+	v.add_child(_para(stamp, 15, GOLD, true, "zier"))
 	v.add_child(_para(title, 28, Zier.GOLD_HELL, true))
 	v.add_child(Zier.leiste(0.0, "lotos", 16.0))
 	for ln in lines:
@@ -2053,13 +2128,13 @@ func show_chest(stamp: String, title: String, lines: Array, note: String, take: 
 		tv.add_theme_constant_override("separation", 0)
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tv.alignment = BoxContainer.ALIGNMENT_CENTER
-		tv.add_child(_label(ln[1], 17, ln[3]))
+		tv.add_child(_label(ln[1], 18, ln[3], "stark"))
 		if ln[2] != "":
-			tv.add_child(_label(ln[2], 11, Color("7ad08a") if String(ln[2]).contains("▲") else DIM))
+			tv.add_child(_label(ln[2], 15, Color("7ad08a") if String(ln[2]).contains("▲") else DIM, "text"))
 		h.add_child(tv)
 		v.add_child(p)
 	if note != "":
-		v.add_child(_para(note, 13, DIM, true))
+		v.add_child(_para(note, 16, DIM, true))
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 10)
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2153,7 +2228,7 @@ func _class_card(c: String) -> Control:
 func _hour_pick() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	row.add_child(_label("STUNDE  ", 12, DIM))
+	row.add_child(_label("STUNDE  ", 15, DIM))
 	for step in [-1, 1]:
 		var b := _button("  ‹  " if step < 0 else "  ›  ", false, func(): pass)
 		for c in b.pressed.get_connections():
@@ -2167,7 +2242,7 @@ func _hour_pick() -> Control:
 		if step < 0:
 			row.add_child(b)
 		else:
-			var l := _label("%s · %s" % [Stunden.hour_txt(intro_fall), Stunden.def(intro_fall).name], 15, PARCH if intro_fall == Spiel.fall else TEAL)
+			var l := _label("%s · %s" % [Stunden.hour_txt(intro_fall), Stunden.def(intro_fall).name], 16, PARCH if intro_fall == Spiel.fall else TEAL)
 			l.custom_minimum_size = Vector2(240, 0)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			row.add_child(l)

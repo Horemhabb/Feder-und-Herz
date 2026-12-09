@@ -217,19 +217,18 @@ func _tafel_bauen() -> PanelContainer:
 	v.add_theme_constant_override("separation", 4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
-	v.add_child(hud._label("HERZWAAGE", 11, Zier.GOLD))
+	v.add_child(hud._label("HERZWAAGE", 15, Zier.GOLD))
 	var h := Spiel.herz
-	var kopf: Label = hud._label("Dein Herz ist %s." % wort(h), 18, farbe(h))
-	kopf.add_theme_font_override("font", hud.f_fett)
+	var kopf: Label = hud._label("Dein Herz ist %s." % wort(h), 22, farbe(h))
 	v.add_child(kopf)
-	v.add_child(hud._para("Auf der Waage liegt dein Herz gegen die Feder der Maat. Was du tust, macht es leicht oder schwer: Entscheidungen, Seelenkrüge, Feuerschalen.", 13, Hud.PARCH))
+	v.add_child(hud._para("Auf der Waage liegt dein Herz gegen die Feder der Maat. Was du tust, macht es leicht oder schwer: Entscheidungen, Seelenkrüge, Feuerschalen.", 16, Hud.PARCH))
 	var wirkung := Geschichte.herz_wirkung(h)
 	if h > Geschichte.SCHWER and h < Geschichte.LEICHT:
 		wirkung = "Noch keine Wirkung. Leicht: Kraft kehrt schneller zurück, mehr Erfahrung. Schwer: mehr Schaden und Scherben."
-	var lw: Label = hud._para("Jetzt: " + wirkung + ".", 13, Zier.GOLD_HELL)
+	var lw: Label = hud._para("Jetzt: " + wirkung + ".", 16, Zier.GOLD_HELL)
 	lw.text = lw.text.replace("..", ".")
 	v.add_child(lw)
-	v.add_child(hud._para("Am Tor des Ostens entscheidet sie, wie die Nacht für dich endet.", 13, Hud.DIM))
+	v.add_child(hud._para("Am Tor des Ostens entscheidet sie, wie die Nacht für dich endet.", 16, Hud.DIM))
 	for k in v.get_children():
-		(k as Control).custom_minimum_size.x = 330.0
+		(k as Control).custom_minimum_size.x = 400.0
 	return p

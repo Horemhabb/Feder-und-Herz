@@ -280,6 +280,55 @@ func zwischensequenzen() -> void:
 	await wait(1.0)
 	check("Gamepad: B überspringt die Sequenz", not Szene.laeuft() and not get_tree().paused)
 
+# Lesbarkeit (4.7): Untergrenze der Schrift, Rollen der Schrift, Tastenkappen je Gerät
+func pruef_lesbarkeit(G: Node) -> void:
+	var H: Hud = G.hud
+	var mind: int = Zier.MIN_TOUCH if G.touch else Zier.MIN_RECHNER
+	check("Schrift: Untergrenze %d E, in verkleinerten Teilen entsprechend mehr (10 → %d, 17 bei 75 %% → %d)" % [mind, Zier.gr(10), Zier.gr(17, 0.75)],
+		Zier.gr(10) == mind and Zier.gr(30) == 30 and Zier.gr(17, 0.75) * 0.75 >= mind and Zier.gr(17, 0.9) * 0.9 >= mind and Zier.gr(17, 0.75) <= mind / 0.75 + 1.0)
+	var war: bool = Zier.beruehrung
+	Zier.beruehrung = true
+	var touch_ok: bool = Zier.gr(12) == Zier.MIN_TOUCH
+	Zier.beruehrung = war
+	check("Schrift: am Handy gilt die größere Untergrenze (17 E)", touch_ok and Zier.MIN_TOUCH == 17 and Zier.MIN_RECHNER == 15)
+	var stempel: Label = H._label("HINWEIS", 11, Hud.GOLD)
+	var titel: Label = H._label("Das Tor des Westens", 24, Hud.PARCH)
+	var text: Label = H._label("Ein ganzer Satz.", 12, Hud.PARCH)
+	var zahl: Label = H._label("448", 12, Hud.PARCH, "zahl")
+	check("Schrift: Rollen (Stempel Etikett, Titel Almendra, Text Alegreya, Zahlen mit gleich breiten Ziffern), nichts unter der Untergrenze",
+		stempel.get_theme_font("font") == Zier.schrift("zier") and titel.get_theme_font("font") == Zier.schrift("fett")
+		and text.get_theme_font("font") == Zier.schrift("text") and zahl.get_theme_font("font") == Zier.schrift("zahl")
+		and stempel.get_theme_font_size("font_size") == mind and text.get_theme_font_size("font_size") == mind and titel.get_theme_font_size("font_size") == 24)
+	for l in [stempel, titel, text, zahl]:
+		l.free()
+	# Tastenkappe auf einem Knopf: an der Tastatur E, am Gamepad A, am Handy nichts
+	var d_pad: bool = G.pad
+	var d_touch: bool = G.touch
+	G.pad = false
+	await wait(0.1)
+	var b: Button = H._button("  Probe  [E]  ", true, func(): pass)
+	H.root.add_child(b)
+	await wait(0.1)
+	var k: Control = b.get_node_or_null("Tastenkappe")
+	var tast: String = k.zeigt() if k else "?"
+	G.pad = true
+	await wait(0.15)
+	var am_pad: String = k.zeigt() if k else "?"
+	G.pad = false
+	await wait(0.15)
+	check("Tastenkappe: aus „[E]“ im Knopftext wird eine Kappe („%s“), am Gamepad zeigt sie „%s“, zurück an der Tastatur „%s“" % [tast, am_pad, k.zeigt() if k else "?"],
+		k != null and not b.text.contains("[") and "Probe" in b.text and tast == "E" and am_pad == "A" and k.zeigt() == "E" and k.groesse >= mind)
+	b.text = "  Probe  [Esc]  "   # später gesetzter Text (wie „Die Stunde entsteht …“ und zurück) bringt keine Klammer zurück
+	await wait(0.15)
+	check("Tastenkappe: später gesetzter Text verliert die Klammer wieder („%s“)" % b.text, not b.text.contains("["))
+	b.queue_free()
+	G.touch = true
+	var t_touch: String = H._taste("Weiterspielen  [Esc]")
+	var t_touch2: String = H._taste("  Alles nehmen  [E]  ")
+	G.touch = d_touch
+	G.pad = d_pad
+	check("Tastenkappe: am Handy steht keine Taste im Knopf („%s“, „%s“)" % [t_touch, t_touch2], t_touch == "Weiterspielen" and t_touch2 == "  Alles nehmen  ")
+
 # Einführung (B4): Hinweise erscheinen im passenden Moment, verschwinden nach dem Erfüllen, abgeschaltet erscheint nichts
 func einfuehrung() -> void:
 	var G := g()
@@ -507,6 +556,7 @@ func run() -> void:
 	var probe := Zier.knopf("Probe", "haupt")
 	check("Knöpfe aus getriebenem Gold mit vier Zuständen", probe.get_theme_stylebox("normal") is StyleBoxTexture and probe.get_theme_stylebox("disabled") is StyleBoxTexture and probe.get_theme_stylebox("hover") != probe.get_theme_stylebox("normal"))
 	probe.free()
+	await pruef_lesbarkeit(G)
 	# Fähigkeiten werden mit den Stufen gelernt und groß angekündigt
 	# seit 3.0: nichts wirkt von selbst. Zwei Punkte zum Einstand, die Leiste zeigt „LERNEN“ oder die Stufe
 	check("auf Stufe 1 ist nichts gelernt: zwei Punkte, Leiste zeigt LERNEN und Stufen", not h.can("whirl") and Spiel.tree_points() == 2 and G.hud.skill_ui["whirl"].lock.text == "LERNEN" and G.hud.skill_ui["dash"].lock.text == "AB STUFE 2")
