@@ -895,7 +895,7 @@ func _ask_relic(s: Dictionary) -> void:
 	var opts := []
 	# Wer die Stunde noch einmal spielt, steht zu seiner Wahl (4.6.5): nur der damals gewählte Weg, und die Waage
 	# rührt sich kein zweites Mal. Sonst ließe sich das Herz durch Wiederholen beliebig leicht oder schwer machen.
-	var frueher: String = str(Spiel.wahl.get(str(Stunden.hour_of(Spiel.fall)), ""))
+	var frueher := _frueher_gewogen()
 	for i in 2:
 		var w: Array = G.wahl[i]
 		if frueher != "" and ((w[2] > 0) != (frueher == "maat")):
@@ -903,6 +903,17 @@ func _ask_relic(s: Dictionary) -> void:
 		opts.append([w[0], func(): _relic(s, w)])
 	opts.append(["Noch liegen lassen", func(): get_tree().paused = false])
 	game.hud.show_dialog("FUNDSTÜCK", G.relikt, "", [G.fund], opts, G.get("fund_bild", ""))
+
+# Die Sperre gilt je gespielter Stunde (Spiel.fall), nicht je Stundennummer: In der zweiten Nacht ist dieselbe
+# Stunde eine neue Wahl (der Weg aus „Zu schwer“, GESCHICHTE.md). Gemerkt in Spiel.wissen als „gewogen_<fall>_maat“
+# bzw. „_isfet“; Spielstände von vor 4.6.5 kennen das nicht, dort gilt in der ersten Nacht die gespeicherte Wahl.
+func _frueher_gewogen() -> String:
+	for art in ["maat", "isfet"]:
+		if Spiel.gesehen("gewogen_%d_%s" % [Spiel.fall, art]):
+			return art
+	if Stunden.night_of(Spiel.fall) == 1:
+		return str(Spiel.wahl.get(str(Stunden.hour_of(Spiel.fall)), ""))
+	return ""
 
 func _relic(s: Dictionary, w: Array) -> void:
 	if s.done:
@@ -912,9 +923,10 @@ func _relic(s: Dictionary, w: Array) -> void:
 	s.vis.item.visible = false
 	s.vis.light.light_energy = 0.0
 	var st := str(Stunden.hour_of(Spiel.fall))
-	var erstmals: bool = not Spiel.wahl.has(st)
+	var erstmals: bool = _frueher_gewogen() == ""
 	if erstmals:
-		Spiel.wahl[st] = "maat" if w[2] > 0 else "isfet"
+		Spiel.wahl[st] = "maat" if w[2] > 0 else "isfet"   # die Geschichte liest die Wahl je Stunde (Geschichte.gewaehlt)
+		Spiel.merke("gewogen_%d_%s" % [Spiel.fall, Spiel.wahl[st]])
 	var n := Spiel.fall
 	var lohn := ""
 	match w[3]:

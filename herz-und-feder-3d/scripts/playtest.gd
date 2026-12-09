@@ -895,6 +895,12 @@ func run() -> void:
 	await key(KEY_E)
 	await wait(0.3)
 	check("Entscheidung für Maat: Herz leichter, Hüter geschwächt, gemerkt", Spiel.herz > hz and G.boss.hp < boss_hp and Spiel.wahl.get("1", "") == "maat" and not get_tree().paused)
+	# 4.6.5: wer die Stunde wiederholt, steht zu seiner Wahl; in der zweiten Nacht ist dieselbe Stunde eine neue Wahl
+	check("Waage: dieselbe gespielte Stunde wiegt kein zweites Mal", O._frueher_gewogen() == "maat")
+	var fall0: int = Spiel.fall
+	Spiel.fall += Stunden.HOURS
+	check("Waage: in der zweiten Nacht ist dieselbe Stunde eine neue Wahl", O._frueher_gewogen() == "")
+	Spiel.fall = fall0
 	# Leute und ihre Sorgen: der Hirte und seine drei Schafe
 	O.helfer_talked = false
 	O.helfer.asked = false
