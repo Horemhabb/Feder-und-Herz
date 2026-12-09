@@ -60,19 +60,19 @@ static func aff_wert(k: String, l: int) -> int:
 
 const RARE_NAMES := ["Nachtfahrt", "Zweiter Tod", "Wahr an Stimme", "Millionen Jahre", "Feuersee", "Binsengefilde", "Herz auf der Waage", "Westwind", "Erstes Mal", "Rosetau"]
 
-# Legendäre Kräfte: zwei je Ausrüstungsplatz. „sun“ fällt nur beim König ohne Namen.
+# Legendäre Kräfte: zwei je Ausrüstungsplatz. „sun“ fällt nur beim König ohne Namen (beuteplan.gd › hueter), einmal je Figur.
 const LEGS := [
 	{"id": "critres", "slot": "waffe", "name": "Harpune des Horus", "txt": "Mit ihr traf er Seth. Jeder kritische Treffer gibt dir 5 deiner Kraft zurück."},
 	{"id": "sun", "slot": "waffe", "quest": true, "name": "Sonnenrichter", "txt": "Zweihänder aus dem Gold der Tagesbarke. 60 % mehr Schaden gegen Ruhelose und Herzlose."},
 	{"id": "lantern", "slot": "nebenhand", "name": "Lampe der Maat", "txt": "Im Licht der Wahrheit steht jeder da, wie er ist. Gegner in deinem Lichtkegel erleiden 25 % mehr Schaden."},
-	{"id": "mirror", "slot": "nebenhand", "name": "Spiegel der Hathor", "txt": "Jedes vierte Geschoss, das dich träfe, fliegt zum Schützen zurück."},
+	{"id": "mirror", "slot": "nebenhand", "name": "Spiegel der Hathor", "txt": "Eines von vier Geschossen, die dich träfen, fliegt zum Schützen zurück."},
 	{"id": "potion", "slot": "helm", "name": "Löwenhaube der Sachmet", "txt": "Die Göttin, die Seuchen schickt, heilt sie auch. Rotbier heilt dich vollständig."},
 	{"id": "sight", "slot": "helm", "name": "Maske des Anubis", "txt": "Der Balsamierer sieht im Dunkeln. Dein Lichtkegel reicht ein Drittel weiter."},
 	{"id": "s4", "slot": "ruestung", "name": "Fell des Sem-Priesters", "txt": "Er öffnet den Toten den Mund. Deine vierte Fähigkeit lädt doppelt so schnell."},
 	{"id": "skin", "slot": "ruestung", "name": "Haut des Mehen", "txt": "Die Schlange, die sich um Re legt. Alle 8 Sekunden prallt ein Treffer ganz an dir ab."},
 	{"id": "shards", "slot": "handschuhe", "name": "Hände des Grabräubers", "txt": "Gegner lassen doppelt so viele Scherben fallen."},
 	{"id": "heavy", "slot": "handschuhe", "name": "Fäuste des Namenlosen", "txt": "Jeder vierte Standardangriff trifft doppelt und betäubt kurz."},
-	{"id": "s2", "slot": "stiefel", "name": "Sandalen des Upuaut", "txt": "Der Wegöffner geht voran. Deine Ausweichfähigkeit lädt doppelt so schnell."},
+	{"id": "s2", "slot": "stiefel", "name": "Sandalen des Upuaut", "txt": "Der Wegöffner geht voran. Deine zweite Fähigkeit lädt doppelt so schnell."},
 	{"id": "caravan", "slot": "stiefel", "name": "Sandalen des Sinuhe", "txt": "Er lief bis Retjenu und kam doch heim. 15 % mehr Lauftempo. Isisblut (rote Kugeln) heilt doppelt."},
 	{"id": "s1", "slot": "amulett", "name": "Feder der Maat", "txt": "Was leicht ist, kostet wenig. Deine erste Fähigkeit kostet nur die Hälfte."},
 	{"id": "star", "slot": "amulett", "name": "Splitter des Mesechtiu", "txt": "Himmelseisen aus dem Sternbild des Stierschenkels. 15 % mehr kritische Trefferchance."},

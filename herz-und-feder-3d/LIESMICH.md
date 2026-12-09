@@ -67,7 +67,7 @@ Mit Grafikkarte genügt `godot --path . -- --neu --fotos`. Achtung: `--neu` lös
 | F | Bildrate anzeigen |
 | G | Grafik hoch/niedrig (ohne Schatten und Glühen) |
 | M | Ton an/aus |
-| I oder Tab | Tasche: Ausrüstung, Werte, Material, Aufwerten, Neuwürfeln, Grabräuber, Buch des Thot (das Spiel steht, solange sie offen ist) |
+| I | Tasche: Ausrüstung, Werte, Material, Aufwerten, Neuwürfeln, Grabräuber, Buch des Thot (das Spiel steht, solange sie offen ist) |
 | V | Vollbild an/aus |
 | E oder Eingabe | Fenster bestätigen |
 

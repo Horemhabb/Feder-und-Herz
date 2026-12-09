@@ -282,8 +282,24 @@ func hueter_text() -> String:
 	return "Besiege Gegner (%d %%), dann zeigt sich der Hüter." % int(p * 100.0)
 
 # ---------------------------------------------------------------- Ablauf
+# Segen laufen ab. Eigene Funktion (4.6.5), weil die Stunde ruht, solange die Figur in der Nebengruft ist: tick läuft
+# dann nicht, und der Segen der Sachmet aus der Gruft (und jeder mitgebrachte) blieb unten für immer stehen.
+func segen_tick(delta: float) -> void:
+	var h: Hero = game.hero
+	for id in buffs.keys():
+		buffs[id] -= delta
+		if id == "isis" and not h.dead:
+			h.hp = minf(h.max_hp, h.hp + h.max_hp * 0.02 * delta)
+		if buffs[id] <= 0.0:
+			buffs.erase(id)
+			Spiel.segen.erase(id)
+			Spiel.calc()
+			h.apply_stats()
+			dirty = true
+
 func tick(delta: float) -> void:
 	t += delta
+	segen_tick(delta)
 	var h: Hero = game.hero
 	var frei: bool = auto and not h.dead and game.hud.overlay == null and not get_tree().paused
 	for m in marken:
@@ -355,17 +371,6 @@ func tick(delta: float) -> void:
 			Protokoll.zeit("orte:" + s.kind, _ua)   # Ruckler zuordnen (protokoll.gd)
 			if s.kind == "krug" or s.kind == "relikt":
 				return
-	# Segen laufen ab
-	for id in buffs.keys():
-		buffs[id] -= delta
-		if id == "isis" and not h.dead:
-			h.hp = minf(h.max_hp, h.hp + h.max_hp * 0.02 * delta)
-		if buffs[id] <= 0.0:
-			buffs.erase(id)
-			Spiel.segen.erase(id)
-			Spiel.calc()
-			h.apply_stats()
-			dirty = true
 	# dein Ba meldet sich kurz nach dem Eintreten
 	if t > 6.0 and not ba_done.has("start") and frei:
 		var _ub := Time.get_ticks_usec()
@@ -834,6 +839,8 @@ func _ask_jar(s: Dictionary) -> void:
 
 func _jar(s: Dictionary, free: bool) -> void:
 	get_tree().paused = false
+	if s.done:
+		return   # schon entschieden (doppelter Druck)
 	s.done = true
 	s.vis.light.light_energy = 0.0
 	s.vis.glow.emission_energy_multiplier = 0.0
@@ -886,18 +893,28 @@ func _ask_relic(s: Dictionary) -> void:
 	get_tree().paused = true
 	game.sfx.play("ui")
 	var opts := []
+	# Wer die Stunde noch einmal spielt, steht zu seiner Wahl (4.6.5): nur der damals gewählte Weg, und die Waage
+	# rührt sich kein zweites Mal. Sonst ließe sich das Herz durch Wiederholen beliebig leicht oder schwer machen.
+	var frueher: String = str(Spiel.wahl.get(str(Stunden.hour_of(Spiel.fall)), ""))
 	for i in 2:
 		var w: Array = G.wahl[i]
+		if frueher != "" and ((w[2] > 0) != (frueher == "maat")):
+			continue
 		opts.append([w[0], func(): _relic(s, w)])
 	opts.append(["Noch liegen lassen", func(): get_tree().paused = false])
 	game.hud.show_dialog("FUNDSTÜCK", G.relikt, "", [G.fund], opts, G.get("fund_bild", ""))
 
 func _relic(s: Dictionary, w: Array) -> void:
+	if s.done:
+		return   # schon entschieden (doppelter Druck)
 	s.done = true
 	relikt_done = true
 	s.vis.item.visible = false
 	s.vis.light.light_energy = 0.0
-	Spiel.wahl[str(Stunden.hour_of(Spiel.fall))] = "maat" if w[2] > 0 else "isfet"
+	var st := str(Stunden.hour_of(Spiel.fall))
+	var erstmals: bool = not Spiel.wahl.has(st)
+	if erstmals:
+		Spiel.wahl[st] = "maat" if w[2] > 0 else "isfet"
 	var n := Spiel.fall
 	var lohn := ""
 	match w[3]:
@@ -924,12 +941,15 @@ func _relic(s: Dictionary, w: Array) -> void:
 	q.done = true
 	q.text = "Entschieden: %s." % w[0]
 	var vor := Geschichte.herz_name(Spiel.herz)
-	Spiel.wiegen(w[2])
+	if erstmals:
+		Spiel.wiegen(w[2])
 	game.hero.apply_stats()
 	Spiel.speichern()
 	dirty = true
 	var herz := "Dein Herz wird %s. Es ist jetzt: %s." % ["leichter" if w[2] > 0 else "schwerer", Geschichte.herz_name(Spiel.herz)]
-	if Geschichte.herz_name(Spiel.herz) != vor:
+	if not erstmals:
+		herz = "Diese Wahl liegt schon auf der Waage. Sie rührt sich kein zweites Mal."
+	elif Geschichte.herz_name(Spiel.herz) != vor:
 		herz += " " + Geschichte.herz_wirkung(Spiel.herz)
 	game.sfx.play("victory" if w[2] > 0 else "boss_appear", 0.0, -8.0)
 	var weiter := func():
