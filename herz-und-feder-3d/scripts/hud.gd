@@ -1630,7 +1630,8 @@ func fenster_kopf(v: Control, titel: String, knopf_text := "", cb := Callable())
 		b.set_meta("kopf", true)   # beim Öffnen fällt der Fokus zuerst auf Inhalt, nicht auf „Schließen“
 		top.add_child(b)
 	v.add_child(top)
-	v.add_child(Zier.leiste(0.0, "sonne", 22.0))
+	# eine Linie mit Lotos: die Flügelsonne bleibt Bekrönung der großen Tafeln (Menü, Pforte, Stundentafel, Hüter)
+	v.add_child(Zier.leiste(0.0, "lotos", 16.0))
 
 # Fenster rollen per Finger nur, wenn die Berührung beim Rollbereich ankommt: alle Flächen darin reichen sie weiter
 # (Knöpfe lösen trotzdem aus). Die Abdeckung selbst bleibt dicht, damit nichts ins Spiel durchgeht.
@@ -1727,7 +1728,7 @@ func show_gate(stamp: String, title: String, epi: String, stats: Array, next_no:
 	for s in stats:
 		var p := PanelContainer.new()
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		Zier.tafel(p, "klein", "", 10.0)
+		Zier.tafel(p, "einlage", "", 10.0)   # Zahlen der Stunde: versenkte Felder, kein Gold im Gold
 		var pv := VBoxContainer.new()
 		pv.add_theme_constant_override("separation", 0)
 		var zahl := _label(s[0], 22, Zier.GOLD_HELL)

@@ -261,7 +261,7 @@ func _werte(S: Dictionary) -> Control:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	Zier.tafel(p, "klein", "", 16.0)
+	Zier.tafel(p, "einlage", "", 16.0)   # versenktes Feld ohne Gold: Das Fenster trägt den Rahmen
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)
@@ -340,7 +340,7 @@ func _can_pay(c: Dictionary, sh := 0) -> bool:
 # die Werte, die Eigenschaften mit goldenen Rauten, Legendäres in Orange, der Vergleich und die Knöpfe
 func _detail() -> Control:
 	var p := PanelContainer.new()
-	Zier.tafel(p, "klein", "", 16.0)
+	Zier.tafel(p, "einlage", "", 16.0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)

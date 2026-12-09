@@ -36,8 +36,11 @@ def _luecke(belegt, mitte, weite):
 def basalt(roh, ziel):
     a = np.asarray(Image.open(roh).convert("RGB")).astype(float)
     mittel = a.mean(axis=(0, 1))
-    # ruhiger und dunkler, damit Schrift darauf steht: Zielton zwischen Basalt und hellem Basalt
-    b = np.clip(np.array([24.0, 27.0, 36.0]) + (a - mittel) * 0.55, 0, 255).astype("uint8")
+    # ruhiger und dunkler, damit Schrift darauf steht: Zielton zwischen Basalt und hellem Basalt. Die Körnung wird
+    # gedämpft (0.42; mit 0.55 flimmerten die hellen Pyritpunkte unter kleiner Schrift) und nach oben wie unten
+    # weich begrenzt (26 Stufen), damit kein einzelner Punkt heller wird als matter Text.
+    koernung = np.tanh((a - mittel) * 0.42 / 26.0) * 26.0
+    b = np.clip(np.array([24.0, 27.0, 36.0]) + koernung, 0, 255).astype("uint8")
     Image.fromarray(b).resize((1024, 1024), Image.LANCZOS).save(ziel, "WEBP", quality=90, method=6)
     naht = max(np.abs(a[:, 0] - a[:, -1]).mean(), np.abs(a[0] - a[-1]).mean())
     innen = max(np.abs(a[:, 500] - a[:, 501]).mean(), np.abs(a[500] - a[501]).mean())

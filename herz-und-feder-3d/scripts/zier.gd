@@ -4,10 +4,16 @@ class_name Zier
 # ui/zier/. Liegt unter ui/zier/gemalt/ eine gemalte Fassung derselben Fläche (Wunschliste in
 # tools/bildwerk/wunsch_ui.md), wird sie statt der erzeugten genommen.
 #
-# Drei Flächen:
-#   „dunkel“   dunkles Leder mit Goldfassung und Lotos in den Ecken: Spielanzeigen, Menü, Tasche, Baum, Karte
-#   „klein“    schlanke dunkle Tafel mit feiner Goldlinie: Meldungen, Hinweise, Tooltips, Einlagen
+# Flächen:
+#   „dunkel“   blauschwarzer Basalt (gekachelt, nie gestreckt) mit Goldfassung: Menü, Tasche, Baum, Karte, Händler.
+#              Ab 640 Breite mit Lotos in den Ecken, darunter die schlichte Fassung.
+#   „klein“    schlanke dunkle Tafel mit feiner Goldlinie: alles, was über der Welt schwebt (Meldungen, Hinweise,
+#              Tooltips). Nicht in Fenstern: Dort steckte sonst Goldrahmen in Goldrahmen.
+#   „einlage“  flaches, versenktes Feld ohne Gold: Wertefeld, Detailfeld, Spalten in Fenstern
+#   „zeile“    Listenzeile in Fenstern: Haarlinie unten; unter der Maus heller Basalt, gewählt Lapis mit Goldbalken
+#              („zeile_ueber“, „zeile_gewaehlt“; Zier.zeile(panel, gewaehlt) hängt alle drei an)
 #   „papyrus“  beschriebenes Blatt: Schriftstücke (Aufgaben, Gespräche, Lexikon, Buch des Thot, Kapiteltafeln)
+# Gold ist kostbar, weil es selten ist: höchstens zwei Goldebenen je Bildschirm (das Fenster und darin Plätze und Knöpfe).
 # Ordnung der Schrift: eine Rubrik in Kapitälchen (Gold oder roter Ocker), darunter ein Titel, darunter ruhiger Text.
 #
 # Öffentlich, auch für Zwischensequenzen (szene.gd):
@@ -38,7 +44,7 @@ const TUERKIS := Color("8fe3e0")
 const NACHT := Color(0.02, 0.02, 0.04)
 
 # Ränder der 9-Feld-Rahmen (Pixel der Textur; passen zu tools/ui/zier.py)
-const RAND := {"tafel_dunkel": 60, "rahmen_dunkel": 60, "tafel_klein": 22, "kartusche": 44, "faehnchen": 64,
+const RAND := {"tafel_dunkel": 60, "rahmen_dunkel": 60, "rahmen_fenster": 60, "rahmen_schlicht": 60, "tafel_klein": 22, "kartusche": 44, "faehnchen": 64,
 	"leiste_platte": 70, "bildrahmen": 30, "platz": 22, "platz_rahmen": 22}
 
 static var _tex := {}
@@ -121,7 +127,16 @@ static func _neun(name: String, rand := -1, inhalt := -1.0, region := Rect2()) -
 	return sb
 
 # ---------------------------------------------------------------- Flächen
-# art: "dunkel", "klein", "papyrus", "platte" (Leiste unten), "faehnchen", "platz", "leer"
+# Farben der Einlagen (Leitlinie „Duat“): Stein und Lapis statt weiterer Goldrahmen
+const EINLAGE := Color("0b0d13")
+const BASALT_HELL := Color("1e222c")
+const FUGE := Color("2c3140")
+const LAPIS := Color("1b2f5e")
+# Fenster schmaler als das bekommen die schlichte Fassung ohne Lotosecken
+const SCHLICHT_BIS := 640.0
+
+# art: "dunkel", "klein", "einlage", "zeile", "zeile_ueber", "zeile_gewaehlt", "papyrus", "platte" (Leiste unten),
+# "faehnchen", "platz", "leer"
 static func stil(art := "dunkel", inhalt := -1.0) -> StyleBox:
 	var key := "%s|%s" % [art, inhalt]
 	if _stil.has(key):
@@ -130,9 +145,12 @@ static func stil(art := "dunkel", inhalt := -1.0) -> StyleBox:
 	match art:
 		"dunkel":
 			if gemalt("grund_dunkel"):
-				# gemalter Grund (Leder, Lapislazuli, dunkles Holz …): er füllt die Fläche, die Fassung legt tafel() darüber
+				# gemalter Grund (Basalt, nahtlose Kachel): Er wird gekachelt, nie gestreckt, eine Kachel misst so viele
+				# Einheiten wie das Bild Punkte (1024). Die Fassung legt tafel() darüber.
 				var g := StyleBoxTexture.new()
 				g.texture = tex("grund_dunkel")
+				g.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+				g.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 				g.set_content_margin_all(inhalt if inhalt >= 0.0 else 30.0)
 				g.set_expand_margin_all(-6)
 				sb = g
@@ -140,6 +158,30 @@ static func stil(art := "dunkel", inhalt := -1.0) -> StyleBox:
 				sb = _neun("tafel_dunkel", -1, inhalt if inhalt >= 0.0 else 30.0)
 		"klein":
 			sb = _neun("tafel_klein", -1, inhalt if inhalt >= 0.0 else 12.0)
+		"einlage":
+			var e := StyleBoxFlat.new()
+			e.bg_color = Color(EINLAGE, 0.55)
+			e.border_color = FUGE
+			e.set_border_width_all(1)
+			e.set_corner_radius_all(3)
+			e.set_content_margin_all(inhalt if inhalt >= 0.0 else 14.0)
+			sb = e
+		"zeile", "zeile_ueber", "zeile_gewaehlt":
+			var z := StyleBoxFlat.new()
+			z.bg_color = Color(0, 0, 0, 0)
+			z.border_color = FUGE
+			z.border_width_bottom = 1
+			if art == "zeile_ueber":
+				z.bg_color = BASALT_HELL
+			elif art == "zeile_gewaehlt":
+				z.bg_color = Color(LAPIS, 0.35)
+				z.border_color = GOLD
+				z.border_width_bottom = 0
+				z.border_width_left = 3
+			z.set_content_margin_all(inhalt if inhalt >= 0.0 else 7.0)
+			z.content_margin_left = 10
+			z.content_margin_right = 8
+			sb = z
 		"papyrus":
 			var p := StyleBoxTexture.new()
 			p.texture = papyrus_tex()
@@ -174,17 +216,38 @@ static func stil(art := "dunkel", inhalt := -1.0) -> StyleBox:
 # Fläche mit Rahmen. Bei gemaltem Grund liegt die Fassung als Zeichnung darüber. krone: Bekrönung oben in der Mitte.
 static func tafel(c: Control, art := "dunkel", krone := "", inhalt := -1.0) -> Control:
 	c.add_theme_stylebox_override("panel", stil(art, inhalt))
-	if art in ["dunkel", "klein", "platz"]:
+	if art in ["dunkel", "klein", "platz", "einlage"]:
 		c.set_meta("dunkel", true)   # die Tinte auf Papyrus lässt diese Flächen in Ruhe (Hud._ink_walk)
 	var fassung := art == "dunkel" and gemalt("grund_dunkel")
 	if fassung or krone != "":
-		var rahmen: StyleBox = _neun("rahmen_dunkel") if fassung else null
 		c.draw.connect(func():
-			if rahmen:
-				c.draw_style_box(rahmen, Rect2(Vector2(-4, -4), c.size + Vector2(8, 8)))
+			if fassung:
+				c.draw_style_box(fassung_stil(c.size.x), Rect2(Vector2(-4, -4), c.size + Vector2(8, 8)))
 			if krone != "":
 				_krone_zeichnen(c, krone))
 	return c
+
+# Goldfassung eines Fensters auf dem gekachelten Grund, mit dem Schatten, der das Feld zum Rahmen hin abdunkelt:
+# ab SCHLICHT_BIS Breite mit Lotosecken, darunter schlicht (tools/ui/zier.py › tafel_dunkel)
+static func fassung_stil(breite: float) -> StyleBoxTexture:
+	var name := "rahmen_schlicht" if breite < SCHLICHT_BIS else "rahmen_fenster"
+	if tex(name) == null:
+		name = "rahmen_dunkel"
+	if not _stil.has("_" + name):
+		_stil["_" + name] = _neun(name, 60, 0)
+	return _stil["_" + name]
+
+# Listenzeile in einem Fenster: Haarlinie unten, heller Basalt unter der Maus, Lapis mit Goldbalken, wenn gewählt.
+# Kein Goldrahmen je Zeile: Gold tragen das Fenster und die Plätze.
+static func zeile(p: PanelContainer, gewaehlt := false, inhalt := -1.0) -> PanelContainer:
+	var ruhe := stil("zeile_gewaehlt" if gewaehlt else "zeile", inhalt)
+	p.add_theme_stylebox_override("panel", ruhe)
+	p.set_meta("dunkel", true)
+	if not gewaehlt:
+		var ueber := stil("zeile_ueber", inhalt)
+		p.mouse_entered.connect(func(): p.add_theme_stylebox_override("panel", ueber))
+		p.mouse_exited.connect(func(): p.add_theme_stylebox_override("panel", ruhe))
+	return p
 
 # nur die Goldfassung der dunklen Tafel (innen durchsichtig): über ein Bild legen
 static func rahmen_stil() -> StyleBoxTexture:

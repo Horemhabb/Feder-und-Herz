@@ -1195,6 +1195,7 @@ func run() -> void:
 	await pruef_web()
 	await geschichte()
 	await zwischensequenzen()
+	await pruef_grafik()   # zuletzt: öffnet Fenster (die würfeln ihren Gruß) und soll den Zufall der übrigen Prüfungen nicht verschieben
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
 	get_tree().quit(1 if bad > 0 else 0)   # Fehlercode für die Prüfung beim Bauen (bauen.yml)
 
@@ -2600,3 +2601,65 @@ func pruef_web() -> void:
 	var css := Webfilm.Filmloch.css([1.12, 0.0, 1.0], 0.5)
 	check("Web: Fahrt über den Film als CSS wie szene.gd (Zoom 1,12 mit Tiefe 0,5, unten: %s)" % css, "scale(1.06)" in css and ", 3.0%)" in css)
 	check("Web: Hinweis für Browser ohne Beschleunigung nennt den Weg", "Sicherheit" in Webtempo.text() or "Optimierung" in Webtempo.text())
+
+# Grafik und Art Direction (4.7): Basalt statt Fell (gekachelt, nie gestreckt), Einlagen und Zeilen statt Goldrahmen
+# in Goldrahmen, gemalte Bilder an ihrem Platz, Fenster passen ins Bild.
+func pruef_grafik() -> void:
+	var G := g()
+	var H: Hud = G.hud
+	H._close()
+	get_tree().paused = false
+	await wait(0.1)
+	# --- der Grund der dunklen Fenster
+	var grund := Zier.stil("dunkel") as StyleBoxTexture
+	check("Fenstergrund: gemalter Basalt, gekachelt statt gestreckt (%d Punkte je Kachel)" % (grund.texture.get_width() if grund and grund.texture else 0),
+		grund != null and grund.texture != null and Zier.gemalt("grund_dunkel")
+		and grund.axis_stretch_horizontal == StyleBoxTexture.AXIS_STRETCH_MODE_TILE and grund.axis_stretch_vertical == StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		and grund.texture.get_width() >= 512 and grund.texture.get_width() == grund.texture.get_height())
+	# die Kachel ist dunkel und ruhig genug für Schrift: kein Punkt heller als matter Text, kein Braun
+	var gi: Image = grund.texture.get_image() if grund and grund.texture else null
+	if gi:
+		if gi.is_compressed():
+			gi.decompress()
+		var hellster := 0.0
+		var summe := Color(0, 0, 0)
+		var n := 0
+		for y in range(0, gi.get_height(), 7):
+			for x in range(0, gi.get_width(), 7):
+				var c := gi.get_pixel(x, y)
+				hellster = maxf(hellster, c.get_luminance())
+				summe += c
+				n += 1
+		var mittel := summe / float(n)
+		check("Basalt: dunkel und blauschwarz (Mittel %.2f/%.2f/%.2f), kein greller Punkt (hellster %.2f)" % [mittel.r, mittel.g, mittel.b, hellster],
+			mittel.get_luminance() < 0.16 and mittel.b > mittel.r and hellster < 0.3)
+	var einlage := Zier.stil("einlage") as StyleBoxFlat
+	var zeile := Zier.stil("zeile") as StyleBoxFlat
+	var gewaehlt := Zier.stil("zeile_gewaehlt") as StyleBoxFlat
+	check("Stile „einlage“ und „zeile“: flach, ohne Gold; gewählt Lapis mit Goldbalken",
+		einlage != null and einlage.border_color == Zier.FUGE and zeile != null and zeile.bg_color.a == 0.0 and zeile.border_width_bottom == 1
+		and gewaehlt != null and gewaehlt.border_width_left == 3 and gewaehlt.border_color == Zier.GOLD and Zier.stil("zeile_ueber") != zeile)
+	check("Fassung: schmale Tafeln schlicht, breite mit Lotosecken",
+		Zier.tex("rahmen_fenster") != null and Zier.tex("rahmen_schlicht") != null and Zier.fassung_stil(500.0) != Zier.fassung_stil(900.0)
+		and Zier.fassung_stil(500.0).texture == Zier.tex("rahmen_schlicht"))
+	# --- höchstens zwei Goldebenen: in den Arbeitsfenstern steckt keine kleine Goldtafel mehr im Fenster
+	var klein: Texture2D = Zier.tex("tafel_klein")
+	var fenster := {"Tasche": func(): H.show_bag(), "Werkstatt": func(): H.show_werkstatt(), "Baum": func(): H.show_tree(),
+		"Händler": func(): Haendler.oeffnen(G), "Karte": func(): H.show_karte(), "Menü": func(): H.show_menu()}
+	for name in fenster:
+		H._close()
+		get_tree().paused = name != "Händler"
+		fenster[name].call()
+		await wait(0.25)
+		if H.overlay == null:
+			check("%s: Fenster öffnet sich" % name, false)
+			continue
+		var gold_in_gold := 0
+		for p in H.blatt.find_children("*", "PanelContainer", true, false):
+			var sb := (p as PanelContainer).get_theme_stylebox("panel") as StyleBoxTexture
+			if sb and sb.texture == klein:
+				gold_in_gold += 1
+		check("%s: keine Goldtafel im Goldrahmen (%d)" % [name, gold_in_gold], gold_in_gold == 0)
+	H._close()
+	get_tree().paused = false
+	await wait(0.1)

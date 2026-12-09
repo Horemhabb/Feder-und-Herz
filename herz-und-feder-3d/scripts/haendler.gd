@@ -399,7 +399,7 @@ func render() -> void:
 
 func _scherben() -> Control:
 	var p := PanelContainer.new()
-	Zier.tafel(p, "klein", "", 10.0)
+	Zier.tafel(p, "einlage", "", 10.0)   # flach, ohne Gold: Das Fenster trägt den Rahmen
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
@@ -476,14 +476,9 @@ func _feld(tex: Texture2D, ring: Color, chosen: bool, cb: Callable, groesse := 5
 	return b
 
 func _zeile(feld: Control, titel: String, tcol: Color, unter: String, preis_knopf: Control, hervor := false) -> Control:
-	var p := PanelContainer.new()
-	var st: StyleBox = Zier.stil("klein", 7.0).duplicate()
-	st.content_margin_left = 8
-	st.content_margin_right = 8
-	if hervor:
-		st.modulate_color = Color(1.25, 1.12, 0.9)
-	p.add_theme_stylebox_override("panel", st)
-	p.set_meta("dunkel", true)
+	# Zeile ohne Goldrahmen (4.7): Haarlinie unten, unter der Maus heller Basalt; das gewählte Teil liegt auf
+	# Lapis mit Goldbalken
+	var p := Zier.zeile(PanelContainer.new(), hervor)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	p.add_child(h)
@@ -504,9 +499,11 @@ func _zeile(feld: Control, titel: String, tcol: Color, unter: String, preis_knop
 	h.add_child(preis_knopf)
 	return p
 
-func _kauf_knopf(o: Dictionary) -> Button:
+# haupt: getriebenes Gold, nur für den Knopf im Detailfeld des gewählten Teils. In den Zeilen der Liste ist der Knopf
+# dunkel (4.7): Eine Spalte voller Goldknöpfe nahm dem einen, auf den es ankommt, das Gewicht.
+func _kauf_knopf(o: Dictionary, haupt := false) -> Button:
 	var kann: bool = Spiel.shards >= int(o.preis)
-	var b := _knopf("Kaufen · %d" % int(o.preis), kann, func(): _kaufen(o), kann)
+	var b := _knopf("Kaufen · %d" % int(o.preis), kann and haupt, func(): _kaufen(o), kann)
 	b.custom_minimum_size = Vector2(128, 42)
 	if not kann:
 		# zu wenig Scherben: der Fehlbetrag steht im Knopf, in warmem Rot statt blass (Feinschliff 4.5)
@@ -547,7 +544,7 @@ func _kaufen(o: Dictionary) -> void:
 
 func _spalte_angebot() -> Control:
 	var p := PanelContainer.new()
-	Zier.tafel(p, "klein", "", 14.0)
+	Zier.tafel(p, "einlage", "", 14.0)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_stretch_ratio = 1.1
 	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -570,7 +567,7 @@ func _spalte_angebot() -> Control:
 		var d := Daten.item_score(it) - Daten.item_score(Spiel.eq.get(it.slot))
 		if d > 0.5:
 			unter += " · ▲ besser als angelegt"
-		v.add_child(_zeile(f, Daten.item_name(it), Daten.RAR[it.rar].col, unter, _kauf_knopf(o), oid == "besonders"))
+		v.add_child(_zeile(f, Daten.item_name(it), Daten.RAR[it.rar].col, unter, _kauf_knopf(o), sel.get("o", "") == oid))
 	v.add_child(_h3("Vorräte und Dienste"))
 	for o in alle.filter(func(o): return o.art == "ware"):
 		var w: Dictionary = WAREN[o.id]
@@ -589,7 +586,7 @@ func _spalte_angebot() -> Control:
 
 func _spalte_tasche(schmal: bool) -> Control:
 	var p := PanelContainer.new()
-	Zier.tafel(p, "klein", "", 14.0)
+	Zier.tafel(p, "einlage", "", 14.0)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var v := VBoxContainer.new()
@@ -651,7 +648,7 @@ func _spalte_tasche(schmal: bool) -> Control:
 				var r := Rect2(Vector2.ZERO, bild.size)
 				Zier.platz_zeichnen(bild, r)
 				Sammlung.zeichnen(bild, a, r.grow(-7)))
-			var kn := _knopf("Verkaufen · +%d" % Sammlung.wert(hehler), true, func():
+			var kn := _knopf("Verkaufen · +%d" % Sammlung.wert(hehler), false, func():
 				var w := Sammlung.verkaufen(a, hehler)
 				_sagen("%s verkauft (+%d Scherben). Eines bleibt in deiner Sammlung." % [fd.name, w], true))
 			kn.custom_minimum_size = Vector2(128, 42)
@@ -662,9 +659,7 @@ func _spalte_tasche(schmal: bool) -> Control:
 # Karte des gewählten Teils: aus dem Angebot mit „Kaufen“, aus der Tasche mit „Verkaufen“
 func _detail() -> Control:
 	var p := PanelContainer.new()
-	var st: StyleBox = Zier.stil("klein", 12.0).duplicate()
-	p.add_theme_stylebox_override("panel", st)
-	p.set_meta("dunkel", true)
+	Zier.tafel(p, "einlage", "", 12.0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
 	p.add_child(v)
@@ -706,7 +701,7 @@ func _detail() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	if not o.is_empty():
-		row.add_child(_kauf_knopf(o))
+		row.add_child(_kauf_knopf(o, true))
 	else:
 		var i: int = sel.bag
 		var w := wert(it)
