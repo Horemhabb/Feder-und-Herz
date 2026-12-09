@@ -223,11 +223,11 @@ func _einstellungen() -> void:
 	_abschnitt("Bild")
 	_schalter("Grafik", game.guete_text(), func(): game.guete_weiter())
 	if not game.touch:
-		_schalter("Leiste unten", "%d %%" % round(float(Spiel.einst.get("leiste", 0.75)) * 100.0), func():
-			var stufen := [0.6, 0.75, 0.9, 1.0]
+		_schalter("Leiste unten", "%d %%" % round(float(Spiel.einst.get("leiste", 0.9)) * 100.0), func():
+			var stufen := [0.7, 0.8, 0.9, 1.0]   # seit 4.7; gespeicherte 60 oder 75 % gelten weiter, der nächste Druck führt auf die nächste Stufe
 			var i := 0
 			for k in stufen.size():
-				if absf(stufen[k] - float(Spiel.einst.get("leiste", 0.75))) < 0.03:
+				if absf(stufen[k] - float(Spiel.einst.get("leiste", 0.9))) < absf(stufen[i] - float(Spiel.einst.get("leiste", 0.9))):
 					i = k
 			Spiel.einst["leiste"] = stufen[(i + 1) % stufen.size()]
 			Spiel.einst_speichern()

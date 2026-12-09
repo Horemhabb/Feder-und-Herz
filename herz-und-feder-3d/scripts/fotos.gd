@@ -494,9 +494,21 @@ func oberflaeche_a(G: Node) -> void:
 	shot("a_aufgaben_meldung")
 	# Erfahrung: halb voll, Zahlen beim Überfahren
 	Spiel.xp = Daten.xp_need(Spiel.lvl) * 0.45
+	H.herzwaage.wort_t = 0.0   # das Wort der Waage stünde sonst an der Stelle der Zahlen
 	H.erfahrung.zahlen_t = 4.0
 	await wait(1.2)
 	shot("a_erfahrung")
+	# Leiste (4.7): Abklingzeit mit Restsekunden, zu wenig Kraft, Tastenkappen des Gamepads
+	var hh: Hero = G.hero
+	hh.cd[hh.ORDER[1]] = 4.3
+	hh.en = 3.0
+	G.pad = true
+	await wait(0.4)
+	shot("a_leiste_pad")
+	G.pad = false
+	hh.cd[hh.ORDER[1]] = 0.0
+	hh.en = 100.0
+	await wait(0.2)
 	# Aufstieg: nur ein Schriftzug, danach das Schild über der Leiste
 	if Spiel.xp_gain(Daten.xp_need(Spiel.lvl)):
 		G._level_up()

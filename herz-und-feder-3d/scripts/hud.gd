@@ -38,8 +38,21 @@ var antwort_btns: Array = [] # dieselben Antworten als Knöpfe (Gamepad: Steuerk
 var herz_alt := 999.0
 var ann_queue: Array = []   # Ankündigungen, die noch anstehen
 var ann_box: Control
-var punkt_btn: Button       # „Fähigkeitenpunkt frei“ über der Leiste
-var punkt_tw: Tween
+var punkt_btn: Button       # Schild „Fähigkeitenpunkt frei“ über der Leiste (sechs Sekunden nach dem Aufstieg, unter der Maus)
+var punkt_siegel: Control   # Klickfläche über dem Goldsiegel am Ende des Erfahrungsbalkens (gezeichnet in erfahrung.gd)
+var punkt_ueber := false
+var punkt_bis := 0          # bis zu diesem Augenblick (Millisekunden) steht das Schild
+var punkte_alt := -1
+var platte: PanelContainer  # Platte der Leiste unten, darauf die Plätze der Fähigkeiten
+var leiste_schrift: Array = []   # [Beschriftung, Nenngröße]: Schrift der Leiste, bleibt auch verkleinert lesbar (leiste_skalieren)
+var leisten_tipp: PanelContainer # kleine Tafel mit dem Namen einer Fähigkeit (langer Druck, frisch gelernt)
+var druck_id := ""          # Fähigkeit, auf deren Platz gerade ein Finger liegt
+var druck_ab := 0
+const KUGEL := 124.0
+const PLATZ := 76.0
+const PLATZ_TOUCH := 84.0
+const SCHILD_UEBER := 30.0
+const OCKER := Color("d0553a")   # roter Ocker auf Dunkel: zu teuer, gesperrt
 var skill_ui := {}
 var boss_box: Control
 var bar_boss: ProgressBar
@@ -230,23 +243,24 @@ func _ready() -> void:
 	bottom.offset_bottom = -16.0
 	root.add_child(bottom)
 	leiste = bottom
+	# seit 4.7: Kugeln 124 E, Leben in Karneol mit Glut; die Zahl in gleich breiten Ziffern
 	orb_hp = Kugel.new()
-	orb_hp.setup(Color("c22a22"), "Leben", f_zier, 140.0)
+	orb_hp.setup(Color("b3261e"), "Leben", Zier.schrift("zahl"), KUGEL, Color("ff6a3c"))
 	orb_hp.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(orb_hp)
 	var mid := VBoxContainer.new()
 	mid.alignment = BoxContainer.ALIGNMENT_END
-	mid.add_theme_constant_override("separation", 3)
+	mid.add_theme_constant_override("separation", 0)   # die Erfahrungsbahn liegt ohne Lücke auf der Platte
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(mid)
-	# über der Platte: links die Segen, in der Mitte die Herzwaage, rechts der Hinweis auf freie Punkte
+	# über der Platte: links die Segen, in der Mitte die Herzwaage, rechts das Schild der freien Punkte
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(top)
 	l_lvl = _label("", 12, DIM)   # seit 4.3.5 steht die Stufe im Siegel des Erfahrungsbalkens
 	l_lvl.visible = false
 	top.add_child(l_lvl)
-	l_buff = _label("", 13, TEAL)
+	l_buff = _label("", 15, TEAL)
 	l_buff.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l_buff.size_flags_vertical = Control.SIZE_SHRINK_END
 	l_buff.add_theme_constant_override("outline_size", 5)
@@ -254,45 +268,75 @@ func _ready() -> void:
 	l_buff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l_buff.custom_minimum_size = Vector2(150, 0)
 	top.add_child(l_buff)
+	leiste_schrift.append([l_buff, 15])
 	herzwaage = Herzwaage.new()
 	herzwaage.hud = self
 	herzwaage.size_flags_vertical = Control.SIZE_SHRINK_END
 	top.add_child(herzwaage)
 	waage = herzwaage
-	# freier Fähigkeitenpunkt (4.3.5): kleines Schild rechts über der Leiste, atmet leise, öffnet den Baum
+	# freie Fähigkeitenpunkte (4.7): Das Goldsiegel mit der Zahl sitzt am rechten Ende des Erfahrungsbalkens und
+	# bleibt, bis die Punkte vergeben sind. Das Schild mit dem Satz steht nur sechs Sekunden nach dem Aufstieg und
+	# unter der Maus; beide öffnen den Baum.
 	var pr := Control.new()
 	pr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pr.custom_minimum_size = Vector2(150, 0)
 	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(pr)
 	punkt_btn = Button.new()
+	punkt_btn.text = _taste("  Fähigkeitenpunkt frei  [K]  ")   # die Taste wird zur Kappe (_kappe_an)
 	punkt_btn.focus_mode = Control.FOCUS_NONE
-	Zier.knopf_stil(punkt_btn, "zweit", 13)
+	Zier.knopf_stil(punkt_btn, "zweit", 15)
 	punkt_btn.custom_minimum_size = Vector2(0, 30)
 	punkt_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	punkt_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	punkt_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	punkt_btn.offset_bottom = -4.0
+	punkt_btn.offset_left = SCHILD_UEBER    # ragt rechts etwas über die Platte, in die Lücke über der Papyrusdolde:
+	punkt_btn.offset_right = SCHILD_UEBER   # so bleibt links Platz für die Herzwaage
 	punkt_btn.add_theme_color_override("font_color", Zier.GOLD_HELL)
 	punkt_btn.visible = false
 	punkt_btn.pressed.connect(func(): game.toggle_tree())
 	pr.add_child(punkt_btn)
+	leiste_schrift.append([punkt_btn, 15])
 	erfahrung = Erfahrung.new()
 	erfahrung.schrift = f_text
 	erfahrung.schrift_fett = f_fett
+	erfahrung.schrift_zahl = Zier.schrift("zahl")
 	mid.add_child(erfahrung)
-	# Platte aus dunklem Leder mit Goldkante, an den Enden Papyrusdolden, die zu den Kugeln weisen
-	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", Zier.stil("platte"))
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mid.add_child(bar)
+	punkt_siegel = Control.new()
+	punkt_siegel.mouse_filter = Control.MOUSE_FILTER_STOP
+	punkt_siegel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	punkt_siegel.size = Vector2(Erfahrung.PUNKT_R, Erfahrung.PUNKT_R) * 2.0 + Vector2(12, 12)
+	punkt_siegel.visible = false
+	punkt_siegel.mouse_entered.connect(func(): punkt_ueber = true)
+	punkt_siegel.mouse_exited.connect(func(): punkt_ueber = false)
+	punkt_siegel.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+			if tap_frame != Engine.get_process_frames():
+				tap_frame = Engine.get_process_frames()
+				game.toggle_tree())
+	erfahrung.add_child(punkt_siegel)
+	var siegel_legen := func(): punkt_siegel.position = erfahrung.punkt_mitte() - punkt_siegel.size / 2.0
+	erfahrung.resized.connect(siegel_legen)
+	siegel_legen.call()
+	# Platte aus dunklem Leder mit Goldkante, an den Enden Papyrusdolden, die zu den Kugeln weisen. Ihr Bild ragt
+	# oben sechs Einheiten über ihre Fläche: so liegt die Goldkante genau unter der Erfahrungsbahn.
+	platte = PanelContainer.new()
+	var pst: StyleBoxTexture = Zier.stil("platte").duplicate()
+	pst.expand_margin_top = 6.0
+	pst.content_margin_top = 12.0
+	platte.add_theme_stylebox_override("panel", pst)
+	platte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(platte)
 	var slots := HBoxContainer.new()
 	slots.add_theme_constant_override("separation", 6)
 	slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(slots)
+	platte.add_child(slots)
 	for id in game.hero.ORDER:
 		slots.add_child(_skill_box(id))
+	var rc: Color = Spiel.CLS[Spiel.cls].rc
 	orb_en = Kugel.new()
-	orb_en.setup(Spiel.CLS[Spiel.cls].rc, Spiel.CLS[Spiel.cls].res, f_zier, 140.0)
+	orb_en.setup(rc, Spiel.CLS[Spiel.cls].res, Zier.schrift("zahl"), KUGEL)
 	orb_en.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(orb_en)
 	leiste_skalieren.call_deferred()
@@ -308,9 +352,6 @@ func _ready() -> void:
 		ab.custom_minimum_size = Vector2(132, 78)
 		ab.pressed.connect(func(): game.hero.dodge())
 		root.add_child(ab)
-	punkt_tw = create_tween().set_loops()
-	punkt_tw.tween_property(punkt_btn, "modulate", Color(1.15, 1.1, 1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE)
-	punkt_tw.tween_property(punkt_btn, "modulate", Color(0.85, 0.85, 0.85, 0.8), 1.2).set_trans(Tween.TRANS_SINE)
 
 # Zeichen der Aufgaben (3.0): kleine goldene Symbole statt eines Punktes; erledigt wird zum Haken
 const Q_ZEICHEN := {
@@ -366,16 +407,37 @@ func _ohne_rahmen(t: Texture2D) -> Texture2D:
 
 # Abklingzeit als gezeichneter Bogen: der noch fehlende Teil liegt als dunkler Fächer über dem Zeichen,
 # an seiner Kante läuft ein goldener Bogen im Uhrzeigersinn
+# seit 4.7 steht darin die Restzeit in Sekunden, sobald mehr als eine Sekunde bleibt
 class Abklang extends Control:
 	var wert := 0.0:
 		set(v):
 			if absf(v - wert) > 0.004 or (v <= 0.0) != (wert <= 0.0):
 				wert = v
 				queue_redraw()
+	var sek := 0:
+		set(v):
+			if v != sek:
+				sek = v
+				queue_redraw()
+	var gr := 22:
+		set(v):
+			if v != gr:
+				gr = v
+				queue_redraw()
 
 	func _draw() -> void:
 		if wert <= 0.0:
 			return
+		_bogen()
+		if sek > 0:
+			var f := Zier.schrift("zahl")
+			var s := str(sek)
+			var tw := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, gr)
+			var p := Vector2((size.x - tw.x) / 2.0, size.y / 2.0 + (f.get_ascent(gr) - f.get_descent(gr)) / 2.0 - gr * 0.04)
+			draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, gr, 6, Color(0, 0, 0, 0.9))
+			draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, gr, Color("f6dc9a"))
+
+	func _bogen() -> void:
 		var m := size / 2.0
 		var r := size.x * 0.72
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.28))
@@ -390,11 +452,80 @@ class Abklang extends Control:
 		draw_arc(m, size.x * 0.43, a0, -PI / 2.0 + TAU, maxi(4, int(48 * wert)), Color(1.0, 0.82, 0.42, 0.95), 3.0, true)
 		draw_circle(m + Vector2(cos(a0), sin(a0)) * size.x * 0.43, 3.5, Color(1.0, 0.92, 0.65))
 
+# Fassung eines Platzes der Leiste und was über dem Zeichen liegt (4.7).
+#   stand ""         gelernt: nur die Fassung mit dem Ring in der Farbe der Klasse
+#   stand "lernbar"  Stufe erreicht, Weg im Baum da, ein Punkt frei: der Rand atmet in Laternenlicht, in der Mitte ein
+#                    goldenes „+“ (anklicken, antippen oder die Taste des Platzes öffnet den Baum bei diesem Knoten)
+#   sonst            gesperrt ("stufe", "weg", "punkt"): ein Tonsiegel an der Schnur. Gemalt aus
+#                    ui/zier/gemalt/siegel.webp, sobald die Datei da ist; bis dahin gezeichnet.
+# Nur der lernbare Platz zeichnet laufend neu (zwanzigmal je Sekunde), alle anderen stehen still.
+class Platz extends Control:
+	const LICHT := Color("ffc96b")
+	var ring := Color(0, 0, 0, 0)
+	var siegel: Texture2D
+	var stand := "":
+		set(v):
+			if v != stand:
+				stand = v
+				set_process(v == "lernbar")
+				queue_redraw()
+	var t := 0.0
+	var _seit := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(false)
+
+	func _process(d: float) -> void:
+		t += d
+		_seit += d
+		if _seit >= 0.05:
+			_seit = 0.0
+			queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var m := size / 2.0
+		var a := 0.5 + 0.5 * sin(t * 2.6)
+		if stand == "lernbar":
+			draw_rect(r.grow(-5.0), Color(LICHT, 0.06 + 0.1 * a))
+		Zier.platz_zeichnen(self, r, ring if stand == "" else Color(0, 0, 0, 0), true)
+		if stand == "":
+			return
+		if stand == "lernbar":
+			draw_rect(r.grow(-2.5), Color(LICHT, 0.5 + 0.5 * a), false, 3.0)
+			draw_rect(r.grow(0.5 + 2.0 * a), Color(LICHT, 0.28 * a), false, 2.0)
+			# goldenes Plus mit dunklem Rand
+			var l := roundf(size.x * 0.17)
+			var d := roundf(size.x * 0.045)
+			for k in [[2.5, Color(0.03, 0.02, 0.02, 0.9)], [0.0, Color("f6dc9a").lerp(LICHT, a)]]:
+				var g: float = k[0]
+				draw_rect(Rect2(m - Vector2(l + g, d + g), Vector2(l + g, d + g) * 2.0), k[1])
+				draw_rect(Rect2(m - Vector2(d + g, l + g), Vector2(d + g, l + g) * 2.0), k[1])
+			return
+		# Tonsiegel: etwas über der Mitte, darunter steht, was fehlt
+		var sm := m + Vector2(0, -size.y * 0.1)
+		var sr := size.x * 0.29
+		if siegel:
+			draw_texture_rect(siegel, Rect2(sm - Vector2(sr, sr), Vector2(sr, sr) * 2.0), false)
+			return
+		sr *= 0.86
+		draw_line(Vector2(7.0, sm.y), Vector2(size.x - 7.0, sm.y), Color(0.06, 0.04, 0.03, 0.9), 4.0)
+		draw_line(Vector2(7.0, sm.y), Vector2(size.x - 7.0, sm.y), Color("8a6a44"), 1.5)
+		draw_circle(sm + Vector2(0, 2), sr + 1.5, Color(0, 0, 0, 0.6))
+		draw_circle(sm, sr, Color("9a5a3c"))
+		draw_arc(sm, sr - 1.5, 0.0, TAU, 28, Color("6a3624"), 2.0, true)
+		draw_arc(sm, sr - 1.5, PI * 1.05, PI * 1.6, 10, Color("d09a72"), 2.0, true)
+		draw_arc(sm, sr * 0.56, 0.0, TAU, 20, Color("6a3624"), 1.5, true)
+		# eingedrücktes Zeichen: ein Riegel
+		draw_line(sm + Vector2(-sr * 0.3, 0), sm + Vector2(sr * 0.3, 0), Color("5a2c1c"), 3.0)
+
 static var _grau_mat: ShaderMaterial
 static func _grau() -> ShaderMaterial:
 	if _grau_mat == null:
 		var sh := Shader.new()
-		sh.code = "shader_type canvas_item;\nvoid fragment(){vec4 c=texture(TEXTURE,UV)*COLOR;float g=dot(c.rgb,vec3(0.3,0.59,0.11));COLOR=vec4(mix(vec3(g),c.rgb,0.15)*0.85,c.a);}"
+		# gesperrt: Farbe auf 35 % (4.7), etwas dunkler
+		sh.code = "shader_type canvas_item;\nvoid fragment(){vec4 c=texture(TEXTURE,UV)*COLOR;float g=dot(c.rgb,vec3(0.3,0.59,0.11));COLOR=vec4(mix(vec3(g),c.rgb,0.35)*0.85,c.a);}"
 		_grau_mat = ShaderMaterial.new()
 		_grau_mat.shader = sh
 	return _grau_mat
@@ -513,82 +644,156 @@ func _fuellung(col: Color) -> StyleBoxFlat:
 	f.border_color = col.lightened(0.4)
 	return f
 
+# Platz einer Fähigkeit in der Leiste (seit 4.7 ohne Namenszeile: 76 E, am Handy 84 E). Oben links die Taste als Kappe
+# (am Gamepad dessen Taste, am Handy keine), unten rechts die Kosten, in der Abklingzeit die Restsekunden. Der Name
+# steht im Tooltip unter der Maus, nach langem Druck mit dem Finger und fünf Sekunden nach dem Erlernen (leisten_name).
+const PAD_PLATZ := ["X", "Y", "LB", "RB", "RT", "LT"]
+
 func _skill_box(id: String) -> Control:
 	var S: Dictionary = game.hero.SK[id]
 	var slot: int = game.hero.ORDER.find(id)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var g: float = PLATZ_TOUCH if game.touch else PLATZ
 	var p := Panel.new()
-	p.custom_minimum_size = Vector2(84, 84)
+	p.custom_minimum_size = Vector2(g, g)
 	p.add_theme_stylebox_override("panel", Zier.stil("platz"))
 	p.tooltip_text = "%s: %s" % [S.name, S.txt]
 	p.gui_input.connect(func(ev):
+		# langer Druck mit dem Finger zeigt den Namen (am Handy gibt es keinen Tooltip): _process_innen sieht nach
+		if ev is InputEventScreenTouch:
+			druck_id = id if ev.pressed else ""
+			druck_ab = Time.get_ticks_msec()
 		# Maus oder Finger. Ein zweiter Finger kommt nur als Berührung an (der erste hält die Figur in Bewegung),
 		# der erste Finger meldet sich als beides: darum je Bild nur einmal auslösen.
 		var tap: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
 		if tap and not get_tree().paused and tap_frame != Engine.get_process_frames():
 			tap_frame = Engine.get_process_frames()
 			if not Spiel.gelernt(id):
-				game.nicht_gelernt(id)
+				if skill_ui[id].stand == "lernbar":
+					baum_mit(id)   # lernbar: der Baum geht auf, dieser Knoten ist gewählt
+				else:
+					game.nicht_gelernt(id)
 				return
 			# der Zeiger liegt auf dem Knopf, nicht auf einem Ziel: auf den nächsten Gegner zielen, sonst nach vorn
 			var near: Foe = game.foe_near(game.hero.global_position, 20.8)
 			game.hero.aim = near.global_position if near else game.hero.global_position + game.hero.forward() * 8.8
 			game.hero.auto_aim = true
 			game.hero.cast(id))
-	box.add_child(p)
 	# das Zeichen füllt den Platz: goldene Hieroglyphe auf der Steintafel der Klasse (scripts/glyphen.gd); trägt es
 	# einen eigenen Goldrahmen (ui/symbole/), wird der abgeschnitten, die Fassung des Platzes liegt darüber
 	var ic := TextureRect.new()
 	ic.texture = _ohne_rahmen(Klassen.icon(id, 160))
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.position = Vector2(5, 5)
-	ic.size = Vector2(74, 74)
+	ic.size = Vector2(g - 10.0, g - 10.0)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(ic)
 	var cdr := Abklang.new()
 	cdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cdr.position = Vector2(5, 5)
-	cdr.size = Vector2(74, 74)
+	cdr.size = Vector2(g - 10.0, g - 10.0)
 	p.add_child(cdr)
-	# Fassung über dem Zeichen, innen ein feiner Ring in der Farbe der Klasse
-	var fassung := Control.new()
-	fassung.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fassung.size = Vector2(84, 84)
-	var kfarbe: Color = Color(Spiel.CLS[Spiel.cls].get("col", GOLD), 0.55)
-	fassung.draw.connect(func(): Zier.platz_zeichnen(fassung, Rect2(Vector2.ZERO, fassung.size), kfarbe, true))
+	# Fassung über dem Zeichen, innen ein feiner Ring in der Farbe der Klasse; gesperrt das Siegel, lernbar das Plus
+	var fassung := Platz.new()
+	fassung.size = Vector2(g, g)
+	fassung.ring = Color(Spiel.CLS[Spiel.cls].get("col", GOLD), 0.55)
+	fassung.siegel = Zier.tex("siegel")
 	p.add_child(fassung)
-	var k := _label(Klassen.keys()[slot], 13, PARCH)
-	k.position = Vector2(8, 4)
-	k.add_theme_constant_override("outline_size", 5)
-	k.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	# Taste als Kappe oben links
+	var keys: Array = Klassen.keys()
+	var k := Zier.Kappe.new(str(keys[slot]) if slot < keys.size() else "", str(PAD_PLATZ[slot]) if slot < PAD_PLATZ.size() else "", Zier.gr(17))
+	k.position = Vector2(3, 3)
 	p.add_child(k)
-	var c := _label(str(int(S.cost)) if S.cost > 0 else "", 12, PARCH)
-	c.position = Vector2(0, 60)
-	c.size = Vector2(75, 18)
+	# Kosten unten rechts, in der aufgehellten Farbe der Kraft (zu teuer: roter Ocker)
+	var kfarbe: Color = (Spiel.CLS[Spiel.cls].rc as Color).lerp(Color.WHITE, 0.72)
+	var c := _label(str(int(S.cost)) if S.cost > 0 else "", 17, kfarbe, "zahl")
+	c.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	c.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	c.offset_left = -8.0
+	c.offset_right = -8.0
+	c.offset_top = -3.0
+	c.offset_bottom = -3.0
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	c.add_theme_constant_override("outline_size", 5)
-	c.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	c.add_theme_constant_override("outline_size", 6)
+	c.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	p.add_child(c)
-	# noch nicht gelernt: Hinweis mit der Stufe
-	var lock := _label("", 12, GOLD)
-	lock.position = Vector2(0, 30)
-	lock.size = Vector2(84, 24)
+	leiste_schrift.append([c, 17])
+	# noch nicht gelernt: unter dem Siegel steht, was fehlt („St. 2“)
+	var lock := _label("", 15, PARCH)
+	lock.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	lock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	lock.offset_left = -6.0
+	lock.offset_right = 6.0
+	lock.offset_top = -2.0
+	lock.offset_bottom = -2.0
 	lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lock.add_theme_constant_override("outline_size", 6)
 	lock.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	p.add_child(lock)
-	var nm := _label(S.name, 10, DIM)
-	nm.custom_minimum_size = Vector2(84, 30)
-	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.add_theme_constant_override("line_spacing", -3)
-	nm.add_theme_constant_override("outline_size", 4)
-	nm.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	box.add_child(nm)
-	skill_ui[id] = {"panel": p, "cd": cdr, "sub": c, "key": k, "icon": ic, "lock": lock, "name": nm, "need": Klassen.unlock_lvl(Spiel.cls, id)}
-	return box
+	leiste_schrift.append([lock, 15])
+	skill_ui[id] = {"panel": p, "cd": cdr, "sub": c, "key": k, "icon": ic, "lock": lock, "platz": fassung, "stand": "?", "name": str(S.name),
+		"kfarbe": kfarbe, "need": Klassen.unlock_lvl(Spiel.cls, id)}
+	return p
+
+# den Fähigkeitenbaum öffnen, der Knoten dieser Fähigkeit ist gewählt (lernbarer Platz der Leiste)
+func baum_mit(id: String) -> bool:
+	if overlay != null or get_tree().paused or not game.started or game.hero.dead:
+		return false
+	game.sfx.play("ui")
+	get_tree().paused = true
+	show_tree("s:" + id)
+	return true
+
+# Fläche eines Teils der Oberfläche auf dem Bild, auch wenn er verkleinert ist (die Leiste unten)
+func _bild_rect(c: Control) -> Rect2:
+	return c.get_global_transform() * Rect2(Vector2.ZERO, c.size)
+
+# kleine Tafel über dem Platz mit dem Namen der Fähigkeit: fünf Sekunden nach dem Erlernen („GELERNT“), nach langem
+# Druck mit dem Finger auch mit ihrer Beschreibung
+func leisten_name(ids: Array, gelernt := true, secs := 5.0) -> void:
+	if ids.is_empty():
+		return
+	if leisten_tipp != null and is_instance_valid(leisten_tipp):
+		leisten_tipp.queue_free()
+	var p := PanelContainer.new()
+	var st: StyleBox = Zier.stil("klein", 8.0).duplicate()
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	p.add_theme_stylebox_override("panel", st)
+	p.set_meta("dunkel", true)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.z_index = 20
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
+	var namen: Array = []
+	for id in ids:
+		namen.append(str(game.hero.SK[id].name))
+	if gelernt:
+		var kopf := _label("GELERNT", 15, GOLD, "zier")
+		kopf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(kopf)
+	var nl := _label(" · ".join(namen), 18, Zier.GOLD_HELL, "stark")
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nl)
+	if not gelernt and ids.size() == 1:
+		var tl := _para(str(game.hero.SK[ids[0]].txt), 16, PARCH, true)
+		tl.custom_minimum_size.x = 320.0
+		v.add_child(tl)
+	root.add_child(p)
+	leisten_tipp = p
+	# über den Plätzen, mittig über dem ersten und letzten genannten; bleibt im Bild
+	var r := _bild_rect(skill_ui[ids[0]].panel).merge(_bild_rect(skill_ui[ids[-1]].panel))
+	var ts := p.get_combined_minimum_size()
+	p.size = ts
+	p.position = Vector2(clampf(r.get_center().x - ts.x / 2.0, 8.0, root.size.x - ts.x - 8.0), maxf(8.0, r.position.y - ts.y - 8.0))
+	p.modulate.a = 0.0
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.2)
+	tw.tween_interval(secs)
+	tw.tween_property(p, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(p.queue_free)
 
 # Ankündigung in der Bildmitte oben: neue Fähigkeit, Stufenaufstieg, freier Punkt. Mehrere stehen nacheinander an.
 # bild: Pfad eines breiten Bildes (Akttafel, ui/akte/…): dann steht der Text hell auf dem abgedunkelten Bild statt auf Papyrus
@@ -702,10 +907,12 @@ func aufstieg(lvl: int, neu: Array) -> void:
 		for id in neu:
 			namen.append(str(game.hero.SK[id].name))
 		unter.append("Jetzt lernbar: " + ", ".join(namen))
-	schriftzug("AUFSTIEG", "Stufe %d" % lvl, unter, Color(1.0, 0.82, 0.42), 1.8, punkt_btn if punkt_btn.visible or Spiel.tree_points() > 0 else erfahrung)
+	schriftzug("AUFSTIEG", "Stufe %d" % lvl, unter, Color(1.0, 0.82, 0.42), 1.8, punkt_siegel if punkt_siegel.visible or Spiel.tree_points() > 0 else erfahrung)
 	var tw := create_tween()
 	tw.tween_interval(2.6)
-	tw.tween_callback(func(): Zier.glanz(punkt_btn, 0.7))
+	tw.tween_callback(func():
+		erfahrung.siegel_blitz = 1.0   # der Funke kommt am Siegel an
+		Zier.glanz(punkt_btn, 0.7))
 
 # ein Zeichen (Fähigkeit, Gegenstand) in einem vertieften Platz mit Goldfassung; farbe: Ring der Seltenheit
 func _zeichen_platz(t: Texture2D, groesse: float, farbe := Color(0, 0, 0, 0)) -> Control:
@@ -733,6 +940,11 @@ func _process_innen(_d: float) -> void:
 		_pad_gezeigt = pad_jetzt
 		Zier.am_pad = pad_jetzt
 		get_tree().call_group("tastenkappe", "geraet")
+	# der Finger liegt seit einer halben Sekunde auf einem Platz der Leiste: Name und Beschreibung zeigen
+	if druck_id != "" and Time.get_ticks_msec() - druck_ab > 500:
+		if skill_ui.has(druck_id):
+			leisten_name([druck_id], false, 3.0)
+		druck_id = ""
 	if ann_box and is_instance_valid(ann_box):
 		ann_box.visible = overlay == null   # Ankündigungen liegen nie über einem Fenster
 	if l_quer:
@@ -743,6 +955,7 @@ func mouse_over_ui() -> bool:
 	return overlay != null or get_viewport().gui_get_hovered_control() != null
 
 var leiste_stand := []   # Stand der Leiste beim letzten Ordnen (refresh)
+var gelernt_wartet: Array = []   # eben gelernte Fähigkeiten, deren Name noch gezeigt werden soll
 
 func refresh() -> void:
 	var h: Hero = game.hero
@@ -751,6 +964,10 @@ func refresh() -> void:
 	orb_hp.set_text(str(int(ceil(h.hp))))
 	orb_en.value = h.en / 100.0
 	orb_en.set_text(str(int(h.en)))
+	if orb_hp.ueber or orb_hp.tipp:   # unter der Maus oder nach dem Antippen: „372 / 448“
+		orb_hp.set_voll("%d / %d" % [int(ceil(h.hp)), int(h.max_hp)])
+	if orb_en.ueber or orb_en.tipp:
+		orb_en.set_voll("%d / 100" % int(h.en))
 	if game.orte.dirty or not game.orte.buffs.is_empty():
 		game.orte.dirty = false
 		_quests()
@@ -759,7 +976,7 @@ func refresh() -> void:
 	# Abklingen und Kraft jedes Bild; Sperren, Schilder und Knöpfe nur, wenn sich Stufe, Punkte, Tränke oder Neues
 	# in der Tasche ändern (4.6.2: das lief jedes Bild für alle sechs Plätze, mit Suche im Fähigkeitenbaum)
 	var pts: int = Spiel.tree_points()
-	var stand := [Spiel.lvl, pts, h.pots, Spiel.neu, overlay == null, Spiel.cls]
+	var stand := [Spiel.lvl, pts, h.pots, Spiel.neu, overlay == null, Spiel.cls, leiste_s, (punkt_btn.get_parent() as Control).size.x]
 	var neu_ordnen: bool = stand != leiste_stand
 	leiste_stand = stand
 	if neu_ordnen:
@@ -768,16 +985,37 @@ func refresh() -> void:
 			Bildrate.schriftfarbe(tasche_btn, GOLD if Spiel.neu > 0 else PARCH)
 		if tree_btn:
 			Bildrate.schriftfarbe(tree_btn, GOLD if pts > 0 else PARCH)
-		punkt_btn.visible = pts > 0 and overlay == null
 		if pts > 0:
-			punkt_btn.text = ("◆ %d Fähigkeitenpunkt%s frei" % [pts, "" if pts == 1 else "e"]) + ("" if game.touch else " · K")
+			punkt_btn.text = " %d Fähigkeitenpunkt%s frei " % [pts, "" if pts == 1 else "e"]
+			# passt der Satz nicht neben die Herzwaage (kleine Leiste, also große Schrift): die kurze Fassung
+			var platz_x: float = (punkt_btn.get_parent() as Control).size.x
+			if platz_x > 10.0 and punkt_btn.get_combined_minimum_size().x > platz_x + SCHILD_UEBER - 6.0:
+				punkt_btn.text = " %d Punkt%s frei " % [pts, "" if pts == 1 else "e"]
+	# freie Punkte: das Siegel am Erfahrungsbalken bleibt, das Schild mit dem Satz steht sechs Sekunden nach einem
+	# neuen Punkt und unter der Maus
+	var jetzt := Time.get_ticks_msec()
+	if pts > punkte_alt:
+		punkt_bis = jetzt + 6000
+	punkte_alt = pts
+	var frei: bool = pts > 0 and overlay == null
+	punkt_siegel.visible = frei
+	if not frei:
+		punkt_ueber = false
+	punkt_btn.visible = frei and (jetzt < punkt_bis or punkt_ueber or punkt_btn.is_hovered())
+	erfahrung.ruhe_zahlen = herzwaage.wort_t > 0.0   # das Wort der Waage und die Zahlen stehen an derselben Stelle
 	for id in h.ORDER:
 		var S: Dictionary = h.SK[id]
 		var u: Dictionary = skill_ui[id]
-		u.cd.wert = clampf(h.cd[id] / h.cd_of(id), 0.0, 1.0)
+		var rest: float = h.cd[id]
+		u.cd.wert = clampf(rest / h.cd_of(id), 0.0, 1.0)
+		u.cd.sek = ceili(rest) if rest > 1.0 else 0
 		var locked: bool = not Spiel.gelernt(id)
+		# zu wenig Kraft (kein Rotbier mehr): das Zeichen dunkelt ab, die Zahl wird roter Ocker; nichts wird durchsichtig
 		var poor: bool = (h.pots <= 0) if id == "potion" else h.en < h.cost_of(id)
-		u.panel.modulate = Color(1, 1, 1, 0.45) if poor and not locked else Color.WHITE
+		var farbe: Color = Color(0.7, 0.68, 0.66) if locked else (Color(0.4, 0.4, 0.46) if poor else Color.WHITE)
+		if u.icon.modulate != farbe:
+			u.icon.modulate = farbe
+			Bildrate.schriftfarbe(u.sub, OCKER if poor and not locked else u.kfarbe)
 		if id != "potion" and S.cost > 0 and not locked:
 			u.sub.text = str(int(round(h.cost_of(id))))
 		if not neu_ordnen:
@@ -786,18 +1024,28 @@ func refresh() -> void:
 		var mat: Material = _grau() if locked else null
 		if u.icon.material != mat:
 			u.icon.material = mat
-		u.icon.modulate = Color(0.72, 0.7, 0.68, 0.9) if locked else Color.WHITE
 		# ungelernt: erst ab ihrer Stufe lernbar, dann wartet sie im Fähigkeitenbaum auf einen Punkt
 		# seit 3.3: auf der Stufe, aber im Baum noch kein Weg dorthin
+		# seit 4.7 als Zustand des Platzes: "stufe" (Siegel, „St. 2“), "weg" (Siegel, „Weg fehlt“), "punkt" (Siegel,
+		# „Punkt fehlt“), "lernbar" (kein Siegel: der Rand atmet, ein goldenes Plus), "" gelernt
 		var weg: bool = Spiel.nachbar_gelernt("s:" + id) if locked and id != "potion" else true
-		u.lock.text = "" if not locked else ("AB STUFE %d" % u.need if u.need > Spiel.lvl else ("LERNEN" if weg else "WEG FEHLT"))
-		Bildrate.schriftfarbe(u.lock, GOLD if pts > 0 and u.need <= Spiel.lvl and weg else DIM)
-		u.name.modulate.a = 0.45 if locked else 1.0
+		var st := ""
+		if locked:
+			st = "stufe" if u.need > Spiel.lvl else ("weg" if not weg else ("lernbar" if pts > 0 else "punkt"))
+		if str(u.stand) != "?" and str(u.stand) != "" and st == "":
+			gelernt_wartet.append(id)   # eben gelernt: der Name steht fünf Sekunden über dem Platz
+		u.stand = st
+		u.platz.stand = st
+		u.lock.text = {"stufe": "St. %d" % u.need, "weg": "Weg fehlt", "punkt": "Punkt fehlt"}.get(st, "")
+		u.key.visible = st == "" or st == "lernbar"   # unter dem Siegel steht keine Taste
 		if locked:
 			u.sub.text = ""
 			continue
 		if id == "potion":
 			u.sub.text = "×%d" % h.pots
+	if not gelernt_wartet.is_empty() and overlay == null:   # erst, wenn der Baum wieder zu ist
+		leisten_name(gelernt_wartet)
+		gelernt_wartet = []
 	if boss_box.visible:
 		_hueter_leiste_tick()
 	_champion_tick()
@@ -1884,12 +2132,14 @@ func show_werkstatt() -> void:
 	v.add_child(t)
 	secondary = func(): get_tree().paused = false
 
-func show_tree() -> void:
+# wahl: Knoten, der beim Öffnen gewählt ist (lernbarer Platz der Leiste); leer: der Baum schlägt selbst einen vor
+func show_tree(wahl := "") -> void:
 	var v := _sheet(0.86, 1200, false, "", "dunkel")
 	tree_open = true
 	var t := Baum.new()
 	t.hud = self
 	t.game = game
+	t.wahl = wahl
 	baum_ui = t
 	v.add_child(t)
 	secondary = func(): get_tree().paused = false
@@ -1920,15 +2170,47 @@ func press_primary() -> bool:
 	f.call()
 	return true
 
-# Größe der Leiste unten (4.0.4): am Rechner von Haus aus 75 %, einstellbar im Menü; am Handy bleibt sie fingergroß.
-# Sie schrumpft zur unteren Bildmitte hin, damit sie am Rand sitzen bleibt.
+# Größe der Leiste unten (4.0.4): am Rechner von Haus aus 90 % (bis 4.6.5: 75 %), einstellbar im Menü; am Handy bleibt
+# sie fingergroß. Sie schrumpft zur unteren Bildmitte hin, damit sie am Rand sitzen bleibt.
+# Seit 4.7 schrumpft die Schrift nicht mit unter die Untergrenze: Je kleiner die Leiste, desto größer wird die Schrift
+# in ihr gesetzt (Zier.gr mit der Verkleinerung), auch bei einer gespeicherten Größe von 60 oder 75 %.
 var leiste: Control
+var leiste_s := -1.0
 func leiste_skalieren() -> void:
 	if leiste == null:
 		return
-	var s: float = 1.0 if game.touch else clampf(float(Spiel.einst.get("leiste", 0.75)), 0.5, 1.0)
+	var s: float = 1.0 if game.touch else clampf(float(Spiel.einst.get("leiste", 0.9)), 0.5, 1.0)
 	leiste.pivot_offset = Vector2(leiste.size.x / 2.0, leiste.size.y + 8.0)
 	leiste.scale = Vector2(s, s)
+	if not is_equal_approx(s, leiste_s):
+		leiste_s = s
+		for e in leiste_schrift:
+			(e[0] as Control).add_theme_font_size_override("font_size", Zier.gr(e[1], s))
+		for id in skill_ui:
+			skill_ui[id].key.groesse = Zier.gr(17, s)
+			skill_ui[id].cd.gr = Zier.gr(22, s)
+		var pk: Node = punkt_btn.get_node_or_null("Tastenkappe")
+		if pk:
+			pk.groesse = Zier.gr(15, s)
+		for teil in [erfahrung, herzwaage, orb_hp, orb_en]:
+			teil.skal = s
+
+# alle Schriftgrößen der Leiste unten, so wie sie gesetzt sind: [Name, Größe] (Spieltest: mal Verkleinerung nie unter
+# der Untergrenze)
+func leiste_schriften() -> Array:
+	var out: Array = []
+	for e in leiste_schrift:
+		out.append([str((e[0] as Control).name), (e[0] as Control).get_theme_font_size("font_size")])
+	for id in skill_ui:
+		out.append(["Kappe " + id, skill_ui[id].key.groesse])
+		out.append(["Restzeit " + id, skill_ui[id].cd.gr])
+	out.append(["Erfahrung Zahlen", erfahrung.zahlen_gr()])
+	out.append(["Erfahrung Siegel", erfahrung.siegel_gr()])
+	out.append(["Wort der Waage", herzwaage.wort_gr()])
+	out.append(["Satz der Waage", herzwaage.l_satz.get_theme_font_size("font_size")])
+	out.append(["Kugel Zahl", orb_hp.zahl_gr()])
+	out.append(["Kugel voll", orb_hp.voll_gr()])
+	return out
 
 var baum_ui: Baum
 var blatt: PanelContainer   # das Blatt des offenen Fensters (Papyrus oder dunkle Tafel)
@@ -2064,6 +2346,18 @@ func _input(ev: InputEvent) -> void:
 		fokus_setze(overlay)   # der Stick ruft den Fokus, wenn das Fenster noch keinen hat
 		get_viewport().set_input_as_handled()
 		return
+	# Taste eines lernbaren Platzes (1 bis 4, am Gamepad X, Y, LB, RB): statt einer Meldung geht der Baum auf
+	if overlay == null and not get_tree().paused:
+		var platz := -1
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode >= KEY_1 and ev.keycode <= KEY_4:
+			platz = ev.keycode - KEY_1
+		elif ev is InputEventJoypadButton and ev.pressed:
+			platz = {JOY_BUTTON_X: 0, JOY_BUTTON_Y: 1, JOY_BUTTON_LEFT_SHOULDER: 2, JOY_BUTTON_RIGHT_SHOULDER: 3}.get(ev.button_index, -1) as int
+		if platz >= 0 and platz < game.hero.ORDER.size():
+			var pid: String = game.hero.ORDER[platz]
+			if skill_ui.has(pid) and str(skill_ui[pid].stand) == "lernbar" and baum_mit(pid):
+				get_viewport().set_input_as_handled()
+				return
 	if ev is InputEventJoypadButton and ev.pressed:
 		if _pad(ev):
 			get_viewport().set_input_as_handled()
