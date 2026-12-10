@@ -4,6 +4,8 @@ name: Bauen und veröffentlichen
 # (Adresse steht im Lauf unter „deploy“). Mac und Windows ruhen vorerst: Ihre Voreinstellungen liegen in
 # export_presets.cfg, über die Plattformen wird am Ende entschieden.
 # Der Job „fotos“ (nur bei Pull Requests) nimmt Bildschirmfotos aller zwölf Stunden auf; er hält den Bau nie auf.
+# Der Job „browser“ (nur bei Pull Requests) öffnet die fertige Webfassung in Chromium, in Rechner- und in Handygröße
+# (tools/browserprobe); auch er hält den Bau nie auf. Ein iPhone ersetzt er nicht.
 
 on:
   push:
@@ -187,6 +189,73 @@ jobs:
         with:
           name: bildschirmfotos
           path: ${{ env.PROJEKT }}/test_out/fotos
+          if-no-files-found: warn
+
+  # Browserprobe für den Pull Request: die eben gebaute Webfassung in einem echten Browser (Chromium, WebGL ohne
+  # Grafikkarte), einmal mit Maus in 1280 × 720, einmal mit Berührung in 844 × 390. Fotos und Konsole als Artefakt
+  # „browserprobe“. Färbt den Lauf nicht rot, wenn er scheitert.
+  browser:
+    if: github.event_name == 'pull_request'
+    needs: bauen
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Webfassung aus dem Bau holen
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: paket
+
+      - name: Webfassung auspacken
+        run: |
+          mkdir -p webfassung
+          tar -xf paket/artifact.tar -C webfassung
+          test -s webfassung/index.pck
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Chromium für die Probe
+        run: |
+          mkdir -p probe && cd probe
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+
+      - name: Probe in Rechnergröße
+        run: |
+          set -o pipefail
+          NODE_PATH=$PWD/probe/node_modules node $PROJEKT/tools/browserprobe/probe.js webfassung browser rechner | tee browser_rechner.txt
+
+      - name: Probe in Handygröße
+        if: always()
+        run: |
+          set -o pipefail
+          NODE_PATH=$PWD/probe/node_modules node $PROJEKT/tools/browserprobe/probe.js webfassung browser handy | tee browser_handy.txt
+
+      - name: Ergebnis in die Zusammenfassung des Laufs
+        if: always()
+        run: |
+          {
+            echo "## Browserprobe"
+            echo
+            echo "Fotos und Konsole liegen im Artefakt **browserprobe** (unten auf der Seite des Laufs)."
+            echo
+            echo '```'
+            cat browser_rechner.txt browser_handy.txt 2>/dev/null || echo "keine Ausgabe"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fotos als Artefakt „browserprobe“ hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browserprobe
+          path: browser
           if-no-files-found: warn
 
   deploy:
