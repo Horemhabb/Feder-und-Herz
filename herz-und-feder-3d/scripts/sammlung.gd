@@ -162,7 +162,7 @@ static func zeichnen(c: CanvasItem, art: String, r: Rect2, da := true) -> void:
 # Eine Tafel mit allen Arten: Gefundenes mit Bild, Text, Gabe und Zahl; Fehlendes als dunkler Umriss
 static func sammlung(hud: Hud) -> Control:
 	var p := PanelContainer.new()
-	Zier.tafel(p, "klein", "", 16.0)
+	Zier.tafel(p, "einlage", "", 16.0)   # in der Tasche: versenktes Feld ohne Gold
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)

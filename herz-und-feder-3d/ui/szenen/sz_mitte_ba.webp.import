@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/sz_mitte_ba.webp-7cb51b7a7148b90d391bc9477815
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

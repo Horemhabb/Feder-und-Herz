@@ -44,6 +44,7 @@ Zwei Fronten laufen gleichzeitig: **Erzeugen** (Nacht) und **Einbauen** (Tag). W
 15. **Freistellen:** Gegenstände und Abziehbilder auf „a plain flat medium grey background“ (nicht Weiß wegen Leinen, nicht Schwarz wegen Eisen). Leuchtendes auf reinem Schwarz.
 16. **Additive Bilder müssen am Rand reines Schwarz sein**, sonst sieht man im Spiel ein helles Viereck. `einbauen.bat` zieht das Rest-Grau ab und blendet den Rand weich aus.
 17. **Wiederkehrende Figuren als Bausteine.** Spielfigur, Laterne, Nebet, Haremhab, Sammler, sein Schatten, der Ba und Thot stehen unter `bausteine` im Plan und werden in Motiven als `{NEBET}` usw. eingesetzt: überall wortgleich, damit sie wiedererkennbar bleiben. Die Laterne darf als Gegenstand gemalt werden, aber nur über `{LATERNE}` (alte runde Bronzelaterne mit Löchern an kurzer Kette; „oil-lamp“ gab die moderne Sturmlaterne). `pruefe_plan.py` lässt „lantern“ nur dort durch (Feld `ausnahme` mit `grund`).
+18. **Große gemalte Bilder verlustbehaftet ins Paket.** Szenen, Porträts, Hüter- und Aktbilder (`ui/szenen`, `ui/portraits`, `ui/hueter`, `ui/akte`) stehen im Import auf „Lossy“, Qualität 0,85 (`compress/mode=1` in der `.import`-Datei). Verlustfrei wogen sie im Paket rund 37 MB statt 4,8 MB, ohne sichtbaren Gewinn (Messung 4.7: Bildtreue mindestens 41,8 dB). Neue Bilder in diesen Ordnern ebenso einstellen.
 
 ## 3. Bestandsaufnahme (26.11.)
 

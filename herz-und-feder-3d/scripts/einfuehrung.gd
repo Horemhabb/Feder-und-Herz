@@ -282,7 +282,8 @@ func tick(delta: float) -> void:
 	for id in REIHE:
 		if not fertig(id) and bool(_def(id).get("erfuellt", false)):
 			_erledigt(id)
-	var frei: bool = not get_tree().paused and game.hud.overlay == null and not h.dead and game.cine_t <= 0.0 and not Szene.laeuft()
+	# 4.7: auch nicht, solange eine Ankündigung in der Mitte steht (Hüter gefallen, Hinweis zur Grafikkarte): ein Hinweis zur Zeit
+	var frei: bool = not get_tree().paused and game.hud.overlay == null and not is_instance_valid(game.hud.ann_box) and not h.dead and game.cine_t <= 0.0 and not Szene.laeuft()
 	if aktuell != "":
 		var d := _def(aktuell)
 		if not frei or not bool(d.get("wenn", false)):

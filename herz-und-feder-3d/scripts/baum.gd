@@ -190,7 +190,7 @@ func _beschreibung(neben: bool) -> Control:
 	p.custom_minimum_size = Vector2(320 if neben else 0, 0)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	Zier.tafel(p, "klein", "", 16.0)
+	Zier.tafel(p, "einlage", "", 16.0)   # versenktes Feld ohne Gold neben dem gefassten Sternenhimmel
 	var m := MarginContainer.new()
 	p.add_child(m)
 	var v := VBoxContainer.new()

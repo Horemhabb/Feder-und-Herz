@@ -348,9 +348,33 @@ def tafel_dunkel():
     feld = ueber(feld, rgba(np.zeros_like(gold), schatten(m, (1.0, 1.8), 2.2, 0.8) * grund))
     feld = ueber(feld, rgba(gold, m))
     speichern(feld, "tafel_dunkel", W, H)
-    # dieselbe Fassung ohne Grund: für gemalte Hintergründe (ui/zier/gemalt/…)
+    # dieselbe Fassung ohne Grund: über Bildern (Auftrittsbild, Zwischensequenzen)
     rahmen = ueber(rgba(np.zeros_like(gold), schatten(m, (1.0, 1.8), 2.2, 0.8)), rgba(gold, m))
     speichern(rahmen, "rahmen_dunkel", W, H)
+    # Fassung der Fenster auf gekacheltem Grund (ui/zier/gemalt/grund_dunkel): innen dunkelt das Feld zum Rahmen hin
+    # ab (40 breit, kühles Blauschwarz, 35 %), damit die Mitte ruhig bleibt und die Fassung plastisch sitzt
+    speichern(ueber(_innen_schatten(W, H), rahmen), "rahmen_fenster", W, H)
+    # und schlicht, ohne Lotosecken: für Tafeln unter 640 Breite (Pforte, Niederlage, Truhe, Hinweise)
+    bl = Blatt(W, H)
+    bl.rrect(5, 5, W - 5, H - 5, 9, breite=4.2)
+    bl.rrect(13, 13, W - 13, H - 13, 5, breite=1.3)
+    for (ex, ey) in ((0, 0), (W, 0), (W, H), (0, H)):
+        sx = 1 if ex == 0 else -1
+        sy = 1 if ey == 0 else -1
+        bl.kreis(ex + sx * 9, ey + sy * 9, 5.2)
+        bl.kreis(ex + sx * 9, ey + sy * 9, 1.6, rille=True)
+    m = bl.maske()
+    gold = metall(relief(m, 1.8, bl.rillen(), 0.6), GOLD)
+    schlicht = ueber(rgba(np.zeros_like(gold), schatten(m, (1.0, 1.8), 2.2, 0.8)), rgba(gold, m))
+    speichern(ueber(_innen_schatten(W, H), schlicht), "rahmen_schlicht", W, H)
+
+def _innen_schatten(W, H, innen=10.0, breit=40.0, kraft=0.35):
+    """weicher Schatten vom Rahmen ins Feld: am Rahmen kraft, nach breit Einheiten nichts (bleibt im 9-Feld-Rand 60)"""
+    yy, xx = np.mgrid[0:H * SS, 0:W * SS].astype(np.float32)
+    d = np.minimum(np.minimum(xx, W * SS - xx), np.minimum(yy, H * SS - yy)) / SS
+    a = (1.0 - smooth(innen, innen + breit, d)) * kraft * (d >= innen)
+    col = np.zeros((H * SS, W * SS, 3), np.float32) + np.array([7, 8, 15], np.float32)
+    return rgba(col, a.astype(np.float32))
 
 # ---------------------------------------------------------------- 2. schlanke Tafel (Meldungen, Hinweise, Einlagen; Rand 22)
 def tafel_klein():
@@ -452,8 +476,7 @@ def trenner():
     pts = [(0, H / 2), (W * 0.15, H / 2 - 1.4), (W, H / 2 - 1.6), (W, H / 2 + 1.6), (W * 0.15, H / 2 + 1.4)]
     bl.poly(pts)
     bl.linie([(W * 0.25, H / 2), (W - 2, H / 2)], 0.5, rille=True)
-    for x in range(30, W, 26):
-        bl.poly([(x, H / 2 - 3.2), (x + 3.2, H / 2), (x, H / 2 + 3.2), (x - 3.2, H / 2)])
+    # ohne Nieten (4.7): die Linie trennt, sie schmückt nicht; Gold bleibt für Rahmen und Plätze
     feld = gold_teil(bl, 0.6, sch_r=1.2, versatz=(0.5, 1.0), schatten_kraft=0.6)
     speichern(feld, "trenner_linie", W, H)
     W, H = 200, 48

@@ -427,6 +427,17 @@ func einfuehrung() -> void:
 	# 1. Laufen: erscheint, ist weg, sobald die Figur ein Stück gelaufen ist
 	alle.call("laufen")
 	E.start_pos = Vector3.INF
+	# 4.7: solange eine Ankündigung in der Mitte steht, wartet der Hinweis (nie zwei übereinander)
+	G.hud.announce(null, "HINWEIS", "Probe", "Eine Ankündigung steht.", 0.1)
+	E.tick(0.1)
+	check("Einführung: wartet, solange eine Ankündigung steht", is_instance_valid(G.hud.ann_box) and not E.panel.visible)
+	# die Ankündigungen von selbst vergehen lassen (nicht entfernen: ihr Ablauf hängt am HUD, Gegenprüfung T12)
+	G.hud.ann_queue.clear()
+	for i in 80:
+		if not is_instance_valid(G.hud.ann_box):
+			break
+		await wait(0.2)
+	E.pause_t = 0.0
 	E.tick(0.1)
 	check("Einführung: zuerst „Laufen“, mit Tasten für Tastatur und Maus", E.aktuell == "laufen" and E.panel.visible and "W A S D" in E.l_text.text)
 	await wait(0.6)
@@ -1387,6 +1398,7 @@ func run() -> void:
 	await pruef_web()
 	await geschichte()
 	await zwischensequenzen()
+	await pruef_grafik()   # zuletzt: öffnet Fenster (die würfeln ihren Gruß) und soll den Zufall der übrigen Prüfungen nicht verschieben
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])
 	get_tree().quit(1 if bad > 0 else 0)   # Fehlercode für die Prüfung beim Bauen (bauen.yml)
 
@@ -1968,6 +1980,7 @@ func pruef_kampfbild(G: Node) -> void:
 	for rar in [1, 2, 3]:
 		G.drop_item(wo2 + weg, Spiel.new_item(Spiel.fall, rar), wo2)
 	var blut: Beute = G.drop("blood", wo2 + weg, 1, "", wo2 + Vector3(0.6, 0, 0))
+	var eigene: Array = G.loot.duplicate()   # nur diese vier zählen; was ringsum fällt (Gegner, Krüge), bleibt außen vor
 	await wait(0.2)
 	var it: Beute = G.loot[0]
 	var im_flug: bool = not it.gelandet and it.spr.scale.x > 1.2
@@ -1975,14 +1988,14 @@ func pruef_kampfbild(G: Node) -> void:
 	check("Beute: springt groß im Bogen heraus und liegt dann klein am Boden", im_flug and it.gelandet and absf(it.spr.scale.x - 1.0) < 0.05 and it.schild.visible)
 	check("Isisblut: eine Phiole mit Trank statt einer grellen Kugel", blut.gelandet and not (blut.spr is Sprite3D) and blut.spr.find_children("*", "MeshInstance3D", true, false).size() >= 1)
 	# die Teile landen ein Stück gestreut; für die Prüfung liegen alle drei genau an einer Stelle
-	for b in G.loot:
-		if b.schild:
+	for b in eigene:
+		if is_instance_valid(b) and b.schild:
 			b.global_position = wo2
 	await wait(0.1)
 	Beute.schilder_ordnen(get_tree())
 	var ziele := []
-	for b in G.loot:
-		if b.schild:
+	for b in eigene:
+		if is_instance_valid(b) and b.schild:
 			ziele.append(snappedf(b.schild_ziel, 1.0))
 	ziele.sort()
 	var getrennt: bool = ziele.size() == 3 and ziele[0] != ziele[1] and ziele[1] != ziele[2]
@@ -2825,3 +2838,154 @@ func pruef_web() -> void:
 	var css := Webfilm.Filmloch.css([1.12, 0.0, 1.0], 0.5)
 	check("Web: Fahrt über den Film als CSS wie szene.gd (Zoom 1,12 mit Tiefe 0,5, unten: %s)" % css, "scale(1.06)" in css and ", 3.0%)" in css)
 	check("Web: Hinweis für Browser ohne Beschleunigung nennt den Weg", "Sicherheit" in Webtempo.text() or "Optimierung" in Webtempo.text())
+
+# Grafik und Art Direction (4.7): Basalt statt Fell (gekachelt, nie gestreckt), Einlagen und Zeilen statt Goldrahmen
+# in Goldrahmen, gemalte Bilder an ihrem Platz, Fenster passen ins Bild.
+func pruef_grafik() -> void:
+	var G := g()
+	var H: Hud = G.hud
+	H._close()
+	get_tree().paused = false
+	await wait(0.1)
+	# --- der Grund der dunklen Fenster
+	var grund := Zier.stil("dunkel") as StyleBoxTexture
+	check("Fenstergrund: gemalter Basalt, gekachelt statt gestreckt (%d Punkte je Kachel)" % (grund.texture.get_width() if grund and grund.texture else 0),
+		grund != null and grund.texture != null and Zier.gemalt("grund_dunkel")
+		and grund.axis_stretch_horizontal == StyleBoxTexture.AXIS_STRETCH_MODE_TILE and grund.axis_stretch_vertical == StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		and grund.texture.get_width() >= 512 and grund.texture.get_width() == grund.texture.get_height())
+	# die Kachel ist dunkel und ruhig genug für Schrift: kein Punkt heller als matter Text, kein Braun
+	var gi: Image = grund.texture.get_image() if grund and grund.texture else null
+	if gi:
+		if gi.is_compressed():
+			gi.decompress()
+		var hellster := 0.0
+		var summe := Color(0, 0, 0)
+		var n := 0
+		for y in range(0, gi.get_height(), 7):
+			for x in range(0, gi.get_width(), 7):
+				var c := gi.get_pixel(x, y)
+				hellster = maxf(hellster, c.get_luminance())
+				summe += c
+				n += 1
+		var mittel := summe / float(n)
+		check("Basalt: dunkel und blauschwarz (Mittel %.2f/%.2f/%.2f), kein greller Punkt (hellster %.2f)" % [mittel.r, mittel.g, mittel.b, hellster],
+			mittel.get_luminance() < 0.16 and mittel.b > mittel.r and hellster < 0.3)
+	var einlage := Zier.stil("einlage") as StyleBoxFlat
+	var zeile := Zier.stil("zeile") as StyleBoxFlat
+	var gewaehlt := Zier.stil("zeile_gewaehlt") as StyleBoxFlat
+	check("Stile „einlage“ und „zeile“: flach, ohne Gold; gewählt Lapis mit Goldbalken",
+		einlage != null and einlage.border_color == Zier.FUGE and zeile != null and zeile.bg_color.a == 0.0 and zeile.border_width_bottom == 1
+		and gewaehlt != null and gewaehlt.border_width_left == 3 and gewaehlt.border_color == Zier.GOLD and Zier.stil("zeile_ueber") != zeile)
+	check("Fassung: schmale Tafeln schlicht, breite mit Lotosecken",
+		Zier.tex("rahmen_fenster") != null and Zier.tex("rahmen_schlicht") != null and Zier.fassung_stil(500.0) != Zier.fassung_stil(900.0)
+		and Zier.fassung_stil(500.0).texture == Zier.tex("rahmen_schlicht"))
+	# --- höchstens zwei Goldebenen: in den Arbeitsfenstern steckt keine kleine Goldtafel mehr im Fenster
+	var klein: Texture2D = Zier.tex("tafel_klein")
+	var fenster := {"Tasche": func(): H.show_bag(), "Werkstatt": func(): H.show_werkstatt(), "Baum": func(): H.show_tree(),
+		"Händler": func(): Haendler.oeffnen(G), "Karte": func(): H.show_karte(), "Menü": func(): H.show_menu()}
+	for name in fenster:
+		H._close()
+		get_tree().paused = name != "Händler"
+		fenster[name].call()
+		await wait(0.25)
+		if H.overlay == null:
+			check("%s: Fenster öffnet sich" % name, false)
+			continue
+		var gold_in_gold := 0
+		for p in H.blatt.find_children("*", "PanelContainer", true, false):
+			var sb := (p as PanelContainer).get_theme_stylebox("panel") as StyleBoxTexture
+			if sb and sb.texture == klein:
+				gold_in_gold += 1
+		check("%s: keine Goldtafel im Goldrahmen (%d)" % [name, gold_in_gold], gold_in_gold == 0)
+		# das Fenster passt ins Bild; ist der Inhalt länger, rollt er innen, der Kopf mit „Schließen“ steht fest darüber
+		var vs := get_viewport().get_visible_rect().size
+		var kopf_fest: bool = H.kopf_platz.visible and H.kopf_platz.get_child_count() == 2 and not H.blatt_rollen.is_ancestor_of(H.kopf_platz)
+		if name == "Menü":
+			kopf_fest = not H.kopf_platz.visible   # die Hauptseite des Menüs hat keinen Kopf
+		check("%s: Fenster passt ins Bild (%.0f von %.0f E hoch, Inhalt %.0f E), Kopf steht fest" % [name, H.blatt.size.y, vs.y, H.blatt_inhalt.size.y],
+			_im_bild(H.blatt) and kopf_fest and H.blatt_rollen.size.y >= 119.0)
+		# nichts von der Spielfläche liegt über dem Fenster (4.7: der Erfahrungsbalken mit z_index 1 lag über der Tasche)
+		var drueber := _ueber_fenster(H)
+		check("%s: nichts von der Spielfläche liegt darüber (%s)" % [name, ", ".join(drueber.slice(0, 3))], drueber.is_empty())
+	# Einstellungen: die längste Seite des Menüs
+	H._close()
+	get_tree().paused = true
+	H.show_menu()
+	await wait(0.1)
+	if H.menue:
+		H.menue.geh("einstellungen")
+	await wait(0.3)
+	check("Einstellungen: Fenster passt ins Bild (%.0f E hoch, Inhalt %.0f E), „Zurück“ steht fest" % [H.blatt.size.y, H.blatt_inhalt.size.y],
+		_im_bild(H.blatt) and H.kopf_platz.visible and not H.kopf_platz.find_children("*", "Button", true, false).is_empty())
+	if H.menue:
+		H.menue.geh("")
+	await wait(0.2)
+	check("Menü: zurück auf der Hauptseite ist der Kopf der Unterseite fort", H.menue != null and not H.kopf_platz.visible and H.kopf_platz.get_child_count() == 0)
+	# ein sehr langer Inhalt rollt innen, das Blatt wächst nicht über das Bild
+	var lang := H._sheet(0.8, 600, false, "", "dunkel", "sonne", false)
+	H.fenster_kopf(lang, "Probe", "  Schließen  ", func(): pass)
+	for i in 40:
+		lang.add_child(H._label("Zeile %d" % i, 18, Color.WHITE))
+	await wait(0.3)
+	check("Langes Fenster: bleibt im Bild (%.0f E), der Inhalt (%.0f E) rollt innen" % [H.blatt.size.y, H.blatt_inhalt.size.y],
+		_im_bild(H.blatt) and H.blatt_inhalt.size.y > H.blatt_rollen.size.y + 100.0 and H.blatt_rollen.get_v_scroll_bar().max_value > H.blatt_rollen.size.y)
+	H._close()
+	# --- gemalte Bilder (4.7): Flügelsonne in festen Maßen, Pforte und Niederlage mit ihrem Bild, voller Symbolbogen
+	var fs: Texture2D = Zier.tex("fluegelsonne")
+	check("Flügelsonne: feiner gemalt (%d Punkte breit), gezeichnet in festen 200 × 48 Einheiten" % (fs.get_width() if fs else 0),
+		fs != null and fs.get_width() >= 200 and Zier.mass("fluegelsonne") == Vector2(200, 48))
+	var nichts := func(): pass
+	get_tree().paused = true
+	H.show_gate("ERSTE STUNDE · VOLLENDET", "Probe", "Hinter dir schließt sich der Sand.", [["12:40", "Zeit"], ["84", "Gegner"]], "HINTER DER PFORTE", "Probe", "Vor dir liegt Wasser.", nichts, nichts)
+	await wait(0.25)
+	check("Pforte: gemaltes Tor hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_PFORTE) and _im_bild(H.blatt))
+	# die Knöpfe stehen fest unter dem Rollbereich: auch wenn am Handy der Inhalt rollt, bleiben sie sichtbar (Gegenprüfung T1)
+	check("Pforte: „Durch die Pforte gehen“ steht fest unter dem Rollbereich und im Bild",
+		H.fuss_platz.visible and H.fuss_platz.is_ancestor_of(H.primary_btn) and not H.blatt_rollen.is_ancestor_of(H.primary_btn) and _im_bild(H.primary_btn))
+	H.show_dead("Die Schatten haben dich zu Boden gezogen.", nichts)
+	await wait(0.25)
+	check("Niederlage: erloschene Laterne hinter der Tafel, Tafel ganz im Bild", _bild_hinter(H, Hud.BILD_NIEDERLAGE) and _im_bild(H.blatt))
+	H._close()
+	get_tree().paused = false
+	var bogen: Texture2D = load("res://ui/icons.webp")
+	var bi: Image = bogen.get_image()
+	if bi.is_compressed():
+		bi.decompress()
+	var feld := bi.get_width() / Daten.ICON_N
+	var leer := []
+	var am_rand := []
+	for i in Daten.ICON_N * Daten.ICON_N:
+		var x0 := (i % Daten.ICON_N) * feld
+		var y0 := (i / Daten.ICON_N) * feld
+		var voll := 0
+		var rand := 0
+		for y in range(0, feld, 3):
+			for x in range(0, feld, 3):
+				if bi.get_pixel(x0 + x, y0 + y).a > 0.5:
+					voll += 1
+					if x < 3 or y < 3 or x >= feld - 3 or y >= feld - 3:
+						rand += 1
+		if voll < 120:
+			leer.append(i)
+		if rand > 6:
+			am_rand.append(i)
+	check("Symbolbogen: 36 Felder, keines leer %s, keines am Feldrand beschnitten %s, mit Mipmaps" % [leer, am_rand],
+		bogen.get_width() == bogen.get_height() and leer.is_empty() and am_rand.is_empty() and bi.has_mipmaps())
+	await wait(0.1)
+
+# liegt hinter dem offenen Fenster das genannte Bild?
+func _bild_hinter(H: Hud, pfad: String) -> bool:
+	if H.overlay == null:
+		return false
+	for c in H.overlay.get_children():
+		if c is TextureRect and c.texture and c.texture.resource_path == pfad:
+			return true
+	return false
+
+# steht die Fläche ganz im sichtbaren Bild?
+func _im_bild(c: Control) -> bool:
+	if c == null:
+		return false
+	var vs := get_viewport().get_visible_rect().size
+	var r := c.get_global_rect()
+	return r.position.x >= -0.5 and r.position.y >= -0.5 and r.end.x <= vs.x + 0.5 and r.end.y <= vs.y + 0.5
