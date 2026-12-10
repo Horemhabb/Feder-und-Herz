@@ -555,6 +555,16 @@ func run() -> void:
 	await key(KEY_E)
 	await wait(0.4)
 	check("Titel: E öffnet die Wahl der Figur", G.hud.intro_stufe == 1 and G.hud.overlay != null and not G.started)
+	# 4.7: die Fähigkeiten der gewählten Klasse stehen als fünf Zeichen da, nicht als Namenszeile
+	var zeichen := []
+	for c in G.hud.overlay.find_children("*", "Control", true, false):
+		if c.has_meta("faehigkeit"):
+			zeichen.append(c)
+	if not G.touch:
+		var ids := zeichen.map(func(c): return c.get_meta("faehigkeit"))
+		var soll := Klassen.order(G.hud.intro_cls).filter(func(id): return id != "potion")
+		check("Titel: die Fähigkeiten der Klasse als %d Zeichen mit Name unter der Maus" % zeichen.size(),
+			ids == soll and zeichen.size() == 5 and zeichen.all(func(c): return c.tooltip_text.begins_with(Klassen.SK[c.get_meta("faehigkeit")].name) and c.is_visible_in_tree()))
 	await key(KEY_E)
 	await wait(2.0)
 	G = g()
