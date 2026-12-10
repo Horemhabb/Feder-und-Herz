@@ -106,6 +106,13 @@ static func gegner(game: Node, f: Foe) -> void:
 	if randf() < (0.5 if el else 0.07):
 		game.drop("blood", at)
 
+# trägt oder besitzt die Figur ein Teil mit dieser legendären Kraft?
+static func hat_legende(id: String) -> bool:
+	for it in Spiel.eq.values() + Spiel.bag:
+		if it is Dictionary and str(it.get("leg", "")) == id:
+			return true
+	return false
+
 static func hueter(game: Node, at: Vector3) -> void:
 	game.drop("mat", at, randi_range(4, 6), "staub")
 	var m: String = game.boss.K.mat
@@ -120,6 +127,12 @@ static func hueter(game: Node, at: Vector3) -> void:
 	# ein Teil sicher selten (zur Hälfte legendär), zur Hälfte ein zweites: oft eine Legende der Stunde
 	var n1 := Spiel.fall + 1
 	var its := [teil(n1, 3 if randf() < 0.5 else 2)]
+	# Der König ohne Namen hält den Sonnenrichter (Text der Stunde): Wer ihn noch nicht hat, bekommt ihn sicher.
+	# Bis 4.6.4 fiel er nirgends: als „quest“ aus jeder Zufallsbeute ausgenommen, aber nie eigens vergeben.
+	# Einmal je Figur: gemerkt in Spiel.wissen, damit er nach Verkauf oder Zerlegen nicht wieder fällt.
+	if str(game.hdef.boss.get("look", "")) == "koenig" and not hat_legende("sun") and not Spiel.gesehen("legende_sun"):
+		its.push_front(Spiel.new_item(n1, 3, {"slot": "waffe", "leg": "sun"}))
+		Spiel.merke("legende_sun")
 	if randf() < HUETER_ZWEITES:
 		if randf() < 0.6:
 			var lid: String = game.hdef.legs.pick_random()

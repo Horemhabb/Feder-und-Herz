@@ -298,6 +298,8 @@ static func schrein_fragen(gr: Gruft) -> void:
 static func schrein_nehmen(gr: Gruft) -> void:
 	var g: Node = gr.game
 	var s: Dictionary = gr.schrein
+	if s.done:
+		return   # schon genommen (doppelter Druck)
 	s.done = true
 	gr.fluch = true
 	s.vis.glow.emission_energy_multiplier = 0.2
@@ -509,6 +511,8 @@ static func kruege_fragen(gr: Gruft) -> void:
 static func kruege_entscheiden(gr: Gruft, frei: bool) -> void:
 	var g: Node = gr.game
 	var k: Dictionary = gr.kruege
+	if k.done:
+		return   # schon entschieden (doppelter Druck)
 	k.done = true
 	for v in k.vis:
 		v.light.light_energy = 0.0

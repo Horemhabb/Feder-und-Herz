@@ -1433,11 +1433,19 @@ func _antwort(nr: int, text: String, cb: Callable) -> Button:
 	b.focus_entered.connect(b.queue_redraw)
 	b.focus_exited.connect(b.queue_redraw)
 	b.pressed.connect(func():
+		if not _knopf_gilt(b):
+			return
 		game.sfx.play("ui")
 		var f := cb
 		_close()
 		f.call())
 	return b
+
+# Ein Fenster antwortet nur einmal (4.6.5): Nach dem ersten Druck ist es geschlossen, seine Knöpfe leben aber noch bis
+# zum Ende des Bildes. Zwei Klicks im selben Bild (nach einem Ruckler im Browser) oder Taste und Klick zugleich
+# lösten die Wahl sonst doppelt aus: Herz, Lohn und Beute zweimal.
+func _knopf_gilt(b: Control) -> bool:
+	return overlay != null and is_instance_valid(b) and overlay.is_ancestor_of(b)
 
 func press_option(i: int) -> bool:
 	if i < 0 or i >= dialog_opts.size():
@@ -1470,6 +1478,8 @@ func _button(text: String, main: bool, cb: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 48)
 	Zier.knopf_stil(b, "haupt" if main else "zweit", 17)
 	b.pressed.connect(func():
+		if not _knopf_gilt(b):
+			return
 		game.sfx.play("ui")
 		var f := cb
 		_close()
@@ -1480,7 +1490,7 @@ func _taste(text: String) -> String:
 	# auf dem Handy gibt es keine Tasten: den Hinweis in eckigen Klammern weglassen
 	if not game.touch:
 		return text
-	return text.replace("[E]  ", "").replace("[Esc]  ", "").replace("[I]  ", "")
+	return text.replace("[E]  ", "").replace("[Esc]  ", "").replace("[I]  ", "").replace("[Tab]  ", "").replace("[K]  ", "")
 
 # Bild hinter einem Verlauf von oben (Anteil oben) nach unten (Anteil unten) dunkel: Titelbild, Akttafeln
 func _hintergrund(c: Control, pfad: String, oben: float, unten: float, im_container := false) -> void:

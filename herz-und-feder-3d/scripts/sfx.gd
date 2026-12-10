@@ -471,6 +471,9 @@ func _process(delta: float) -> void:
 
 # Lautstärke aus den Einstellungen (Spielmenü): gesamt über den Hauptkanal, Musik, Geräusche und Stimmen je über ihren Bus
 func einst_anwenden() -> void:
+	# „Ton aus“ gilt über Stunden und Starts hinweg (4.6.5): bis dahin vergaß jede neue Stunde die Wahl im Menü
+	muted = float(Spiel.einst.get("stumm", 0.0)) > 0.5
+	AudioServer.set_bus_mute(0, muted)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, float(Spiel.einst.laut))))
 	for k in BUS_REGLER:
 		var i := AudioServer.get_bus_index(BUS_REGLER[k])
@@ -480,3 +483,7 @@ func einst_anwenden() -> void:
 func set_muted(m: bool) -> void:
 	muted = m
 	AudioServer.set_bus_mute(0, m)
+	Spiel.einst["stumm"] = 1.0 if m else 0.0
+	var g := get_parent()
+	if g == null or not g.has_method("_prueflauf") or not g._prueflauf():   # Prüfläufe ändern keine Einstellungen des Rechners
+		Spiel.einst_speichern()

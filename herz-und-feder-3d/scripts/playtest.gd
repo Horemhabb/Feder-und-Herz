@@ -718,6 +718,12 @@ func run() -> void:
 	await key(KEY_E)
 	await wait(0.3)
 	check("Entscheidung für Maat: Herz leichter, Hüter geschwächt, gemerkt", Spiel.herz > hz and G.boss.hp < boss_hp and Spiel.wahl.get("1", "") == "maat" and not get_tree().paused)
+	# 4.6.5: wer die Stunde wiederholt, steht zu seiner Wahl; in der zweiten Nacht ist dieselbe Stunde eine neue Wahl
+	check("Waage: dieselbe gespielte Stunde wiegt kein zweites Mal", O._frueher_gewogen() == "maat")
+	var fall0: int = Spiel.fall
+	Spiel.fall += Stunden.HOURS
+	check("Waage: in der zweiten Nacht ist dieselbe Stunde eine neue Wahl", O._frueher_gewogen() == "")
+	Spiel.fall = fall0
 	# Leute und ihre Sorgen: der Hirte und seine drei Schafe
 	O.helfer_talked = false
 	O.helfer.asked = false
@@ -1189,6 +1195,7 @@ func run() -> void:
 	await pruef_sand(G3)
 	await pruef_feinschliff(G3)
 	await pruef_leistung(G3)
+	await pruef_verlaesslich(G3)
 	await pruef_gruft(G3)
 	await pruef_start()
 	await pruef_web()
@@ -2044,6 +2051,11 @@ func pruef_gruft(G: Node) -> void:
 	check("Gruft: hinab, eigene Karte (%d × %d, %s)" % [Karte.GW, Karte.GH, gr.art], gr.innen and k != karte0 and Karte.GW == Karte.GRUFT_W and k.plan.has("treppe"))
 	check("Gruft: die Welt der Stunde ist beiseitegelegt", opfer == null or not opfer.is_inside_tree())
 	check("Gruft: unten ist es dunkel (Lichtkreis)", G.dunkel.stufe == "gruft" and G.env.ambient_light_energy < float(G.dunkel.vorher.amb_e) * 0.6 and G.moon.light_energy == 0.0 and not Gelaende.an)
+	# 4.6.5: ein Segen läuft auch unten ab (die Stunde ruht, Orte.tick läuft in der Gruft nicht)
+	G.orte.buffs["sachmet"] = 0.25
+	Spiel.segen["sachmet"] = true
+	await wait(0.7)
+	check("Gruft: ein Segen läuft auch in der Nebengruft ab", not G.orte.buffs.has("sachmet") and not Spiel.segen.has("sachmet"))
 	# jede Kammer liegt im Raster am Weg, nur die Siegeltür und das Tor sperren
 	var f0: PackedInt32Array = k.flood(int(k.plan.start.x), int(k.plan.start.y))
 	var alle := true
@@ -2201,6 +2213,65 @@ func pruef_gruft(G: Node) -> void:
 # Bildrate (4.6.2, bildrate.gd): höchstens ein Licht mit Schatten, kurzer Mondschatten, Wirkungen ohne Schatten,
 # Teilchen fern vom Bild ruhen, die Karte malt nur bei Neuem, die Waage zeichnet nur, wenn sie sich bewegt,
 # im Browser eine Grenze der 3D-Bildpunkte je Stufe. (Zeichenaufrufe zählt nur der Messlauf mit Bild: --leistung.)
+# 4.6.5: vier Fehler, die der Auftraggeber vermutet und der Code bestätigt hat
+func pruef_verlaesslich(G: Node) -> void:
+	if G == null or G.get("hud") == null:
+		check("Verlässlich: Spiel vorhanden", false)
+		return
+	# ein Fenster antwortet nur einmal, auch bei zwei Drücken im selben Bild: einmal der einzelne Knopf, einmal eine Antwort
+	var n := [0]
+	G.hud.show_dialog("PROBE", "Doppelter Druck", "", ["Zwei Klicks im selben Bild."], [["Nehmen", func(): n[0] += 1]])
+	await wait(0.2)
+	var kn: Button = G.hud.primary_btn
+	if kn == null:
+		check("Verlässlich: das Probefenster hat einen Knopf", false)
+		G.hud._close()
+	else:
+		kn.pressed.emit()
+		kn.pressed.emit()
+		check("Verlässlich: zwei Drücke im selben Bild lösen den Knopf nur einmal aus (%d)" % n[0], n[0] == 1 and G.hud.overlay == null)
+	n[0] = 0
+	G.hud.show_dialog("PROBE", "Doppelter Druck", "", ["Zwei Antworten."], [["Die eine", func(): n[0] += 1], ["Die andere", func(): n[0] += 10]])
+	await wait(0.2)
+	var an: Array = G.hud.antwort_btns.duplicate()
+	if an.size() < 2:
+		check("Verlässlich: das Probefenster hat zwei Antworten", false)
+		G.hud._close()
+	else:
+		an[0].pressed.emit()
+		an[1].pressed.emit()
+		an[0].pressed.emit()
+		check("Verlässlich: nach der ersten Antwort zählt keine zweite mehr (%d)" % n[0], n[0] == 1 and G.hud.overlay == null)
+	get_tree().paused = false
+	await wait(0.2)
+	# „Ton aus“ überlebt den Wechsel der Stunde (der Ton-Knoten entsteht dort neu und liest die Einstellungen)
+	G.sfx.set_muted(true)
+	var neu_sfx := Sfx.new()
+	G.add_child(neu_sfx)
+	await wait(0.1)
+	check("Verlässlich: „Ton aus“ gilt auch für den nächsten Ton-Knoten", neu_sfx.muted and AudioServer.is_bus_mute(0))
+	neu_sfx.queue_free()
+	G.sfx.set_muted(false)
+	check("Verlässlich: „Ton an“ stellt den Ton wieder her", not AudioServer.is_bus_mute(0) and float(Spiel.einst.stumm) == 0.0)
+	# der Sonnenrichter fällt beim König ohne Namen, einmal je Figur
+	var koenig := -1
+	for i in Stunden.ACT.size():
+		if str(Stunden.ACT[i].boss.get("look", "")) == "koenig":
+			koenig = i
+	check("Verlässlich: es gibt die Stunde des Königs ohne Namen", koenig >= 0)
+	check("Verlässlich: die Figur hat den Sonnenrichter noch nicht", not Beuteplan.hat_legende("sun"))
+	var probe := Spiel.new_item(4, 3, {"slot": "waffe", "leg": "sun"})
+	check("Verlässlich: der Sonnenrichter lässt sich erzeugen (%s)" % str(probe.get("name", "?")), str(probe.get("leg", "")) == "sun")
+	Spiel.bag.append(probe)
+	check("Verlässlich: wer ihn hat, bekommt keinen zweiten", Beuteplan.hat_legende("sun"))
+	Spiel.bag.erase(probe)
+	# Steuerung: die Tasche liegt auf I, Tab öffnet die Karte (die Hilfe nannte bis 4.6.4 beide für die Tasche)
+	await key(KEY_TAB)
+	await wait(0.3)
+	check("Verlässlich: Tab öffnet die Karte, nicht die Tasche", G.hud.karte_open and not G.hud.bag_open)
+	await key(KEY_TAB)
+	await wait(0.3)
+
 func pruef_leistung(G: Node) -> void:
 	if get_tree().paused:
 		G.hud._close()

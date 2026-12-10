@@ -174,17 +174,17 @@ func _def(id: String) -> Dictionary:
 				"erfuellt": false}   # erledigt sich, sobald ein Rotbier getrunken ist (tick)
 		"beute":
 			return {"titel": "BEUTE", "bild": "truhe",
-				"text": "Was am Boden liegt, hebst du auf, wenn du darüber gehst. Besseres legt sich gleich an.",
+				"text": "Was am Boden liegt, hebst du auf, wenn du darüber gehst. Ist der Platz noch leer, legt es sich gleich an, sonst wandert es in die Tasche.",
 				"wenn": _beute_nah(16.0) and not _kampf(),
 				"erfuellt": false}   # Aufruf ereignis("beute") aus main.gd
 		"tasche":
 			return {"titel": "TASCHE", "bild": "truhe",
-				"text": _tasten("Taste I oder Tab öffnet die Tasche: Ausrüstung, Werte, Material.", "Steuerkreuz nach unten öffnet die Tasche: Ausrüstung, Werte, Material.", "„Tasche“ oben rechts öffnet sie: Ausrüstung, Werte, Material."),
+				"text": _tasten("Taste I öffnet die Tasche: Ausrüstung, Werte, Material.", "Steuerkreuz nach unten öffnet die Tasche: Ausrüstung, Werte, Material.", "„Tasche“ oben rechts öffnet sie: Ausrüstung, Werte, Material."),
 				"wenn": fertig("beute") and not _kampf(),
 				"erfuellt": game.hud.bag_open}
 		"feuer":
 			return {"titel": "FEUERSCHALE", "bild": "feuer",
-				"text": "Geh nah heran, dann entzündet sie sich. Das heilt etwas, und nach einer Niederlage erwachst du an der letzten brennenden Schale.",
+				"text": "Geh nah heran, dann entzündet sie sich. Das heilt etwas, und nach einer Niederlage erwachst du an einer brennenden Schale in der Nähe.",
 				"wenn": _ort_nah("feuer", 12.0) and not _kampf(),
 				"erfuellt": game.orte.count("feuer", true) > 0}
 		"gruft":

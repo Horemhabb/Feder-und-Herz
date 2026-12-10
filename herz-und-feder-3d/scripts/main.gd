@@ -2635,6 +2635,8 @@ func _physics_process_innen(delta: float) -> void:
 	var _uorte := Time.get_ticks_usec()
 	if gruft == null or not gruft.innen:
 		orte.tick(delta)
+	else:
+		orte.segen_tick(delta)   # unten ruht die Stunde, die Segen laufen trotzdem ab
 	Protokoll.zeit("orte", _uorte)
 	var _uleben := Time.get_ticks_usec()
 	if gruft == null or not gruft.innen:   # unten in der Gruft ruht die Stunde (gruft.gd)
