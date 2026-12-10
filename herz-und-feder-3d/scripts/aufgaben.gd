@@ -65,11 +65,11 @@ func bauen(h: Node, stunde: String, name: String) -> void:
 	reihen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(reihen)
 
-func _text(t: String, gr: int, col: Color, f: FontFile = null) -> Label:
+func _text(t: String, gr: int, col: Color, f: Font = null) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_override("font", f if f else hud.f_text)
-	l.add_theme_font_size_override("font_size", gr)
+	l.add_theme_font_size_override("font_size", Zier.gr(gr))   # nie unter der Untergrenze (Rechner 15 E, Handy 17 E)
 	l.add_theme_color_override("font_color", col)
 	l.add_theme_constant_override("outline_size", 4)
 	l.add_theme_color_override("font_outline_color", Color(0.02, 0.01, 0.0, 0.85))
@@ -178,7 +178,7 @@ func _zeile() -> Dictionary:
 	lohn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lohn.custom_minimum_size = Vector2(BREITE - 22.0, 0)
 	sp.add_child(lohn)
-	var satz := _text("", 12, Color(PARCH, 0.9))
+	var satz := _text("", 12, PARCH)
 	satz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	satz.custom_minimum_size = Vector2(BREITE - 22.0, 0)
 	satz.visible = false

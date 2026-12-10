@@ -10,7 +10,7 @@ const VERSION := 1   # Aufbau des Spielstands (nicht die Fassung)
 # Fassung des Spiels, sichtbar auf dem Titel und im Menü. Bei jeder Änderung, die man im Spiel merkt, erhöhen.
 # Dahinter steht der Bau: GitHub schreibt beim Veröffentlichen Nummer, Zeit und Stand in scripts/bau.gd,
 # am eigenen Rechner steht dort „eigener Stand“. So lässt sich die Webfassung vom PC unterscheiden.
-const FASSUNG := "4.6.5"
+const FASSUNG := "4.6.6"
 
 func fassung_txt() -> String:
 	var bau = load("res://scripts/bau.gd")
@@ -38,7 +38,7 @@ var tree := {"r": {}, "a": {}, "p": {}, "key": false}   # Fähigkeitenbaum: Rän
 var pots := Daten.POTS   # Rotbier: wird nicht gespeichert, wie in der 2D-Fassung
 var herz := 0.0          # Herzwaage: über null leicht (Maat), unter null schwer (Isfet); −100 bis 100
 var ba_heim := 0         # so viele Ba ohne Namen hat die Figur heimgeführt (2.9); jeder sagt einen Satz mehr
-var einst := {"laut": 1.0, "musik": 1.0, "gera": 1.0, "stimme": 1.0, "leiste": 0.75, "einfuehrung": 1.0, "stumm": 0.0}   # Einstellungen (3.0): gelten für alle Figuren, eigene Datei
+var einst := {"laut": 1.0, "musik": 1.0, "gera": 1.0, "stimme": 1.0, "leiste": 0.9, "einfuehrung": 1.0, "stumm": 0.0}   # Einstellungen (3.0): gelten für alle Figuren, eigene Datei
 const EINST_DATEI := "user://einstellungen.json"
 var wissen := {}         # was die Figur schon gesehen, gehört oder erklärt bekommen hat (3.0): Lexikon, Hinweise, Textwahl
 var baum_neu := false   # 3.3: der alte Baum passte nicht mehr, die Punkte sind zurückgegeben (einmal sagen)

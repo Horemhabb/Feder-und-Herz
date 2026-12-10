@@ -1,13 +1,13 @@
 class_name Einfuehrung extends Node
 # Einführung für die ersten Minuten (FAHRPLAN B4): kurze Hinweise, die im passenden Moment erscheinen, je Figur einmal,
-# und nach dem Erfüllen verschwinden. Immer nur einer, klein am linken Rand, nie mitten im Kampf.
+# und nach dem Erfüllen verschwinden. Immer nur einer, unten mittig wie ein Untertitel (seit 4.7), nie mitten im Kampf.
 #
 # Alles, was der Hinweis wissen muss, liest dieser Knoten aus dem Spiel (Wege der Figur, Gegner in der Nähe, Orte,
 # Beute, Tasche, Pforte); in main.gd hängt nur das Anlegen und ein Aufruf bei der Beute (ereignis).
 # Fortschritt: Spiel.wissen „ef_<id>“ (gehört zur Figur; eine neue Figur beginnt von vorn).
 # Schalter: Spiel.einst["einfuehrung"] (1 an, 0 aus; Menü › Einstellungen › Hilfe).
-# Bilder (später): res://ui/szenen/lehr_<bild>.webp mit laterne, trank, seelenkrug, schrein, feuer, pforte, champion,
-# truhe. Fehlt die Datei, steht der Hinweis ohne Bild da.
+# Bilder: res://ui/szenen/lehr_<bild>.webp (laterne, trank, seelenkrug, schrein, feuer, pforte, champion, truhe; alle
+# vorhanden). Fehlt eine Datei, steht der Hinweis ohne Bild da.
 
 var game: Node
 var panel: PanelContainer
@@ -57,9 +57,12 @@ func ereignis(was: String) -> void:
 # ---------------------------------------------------------------- Aufbau
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# seit 4.7 unten mittig wie ein Untertitel, gleich über der kurzen Meldung (Hud.toast): links stehen die Aufgaben
+	# und die Fundzeilen, dort lag der Hinweis früher darüber
 	panel = PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	panel.position = Vector2(16, 150)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.z_index = 3   # über Erfahrungsbalken und Wort der Waage
+	_lage()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st: StyleBox = Zier.stil("klein", 8.0).duplicate()
 	st.content_margin_left = 14
@@ -82,11 +85,11 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	l_titel = game.hud._label("", 11, Zier.GOLD)
+	l_titel = game.hud._label("", 15, Zier.GOLD, "zier")
 	v.add_child(l_titel)
-	l_text = game.hud._label("", 13, Hud.PARCH)
+	l_text = game.hud._label("", 18, Hud.PARCH)
 	l_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l_text.custom_minimum_size = Vector2(250, 0)
+	l_text.custom_minimum_size = Vector2(440, 0)
 	v.add_child(l_text)
 	game.hud.root.add_child(panel)
 	_stand_pruefen()
@@ -155,7 +158,9 @@ func _def(id: String) -> Dictionary:
 		"baum":
 			return {"titel": "FÄHIGKEITEN LERNEN", "bild": "",
 				"text": _tasten("Taste K öffnet den Fähigkeitenbaum. Dort gibst du deine Punkte aus.", "Steuerkreuz nach oben öffnet den Fähigkeitenbaum. Dort gibst du deine Punkte aus.", "„Fähigk.“ oben rechts öffnet den Fähigkeitenbaum. Dort gibst du deine Punkte aus."),
-				"wenn": _faehigkeit_slot() < 0 and Spiel.tree_points() > 0 and h.hits > 0 and not _kampf(),
+				# seit 4.7 gleich nach den ersten Schritten: wer mit freien Punkten und ohne Fähigkeit beginnt, soll nicht
+				# erst einen Kampf lang suchen
+				"wenn": _faehigkeit_slot() < 0 and Spiel.tree_points() > 0 and fertig("laufen") and not _kampf(),
 				"erfuellt": _faehigkeit_slot() >= 0}
 		"faehigkeit":
 			var i := _faehigkeit_slot()
@@ -310,8 +315,18 @@ func _fuellen(d: Dictionary) -> void:
 		gezeigt_text = t
 		l_text.text = t
 
+# Lage: am Rechner unten mittig über der kurzen Meldung. Am Handy steht dort die Figur (die Kamera folgt ihr in der
+# Bildmitte, und 600 E Höhe lassen über der Leiste keinen Platz), darum oben mittig zwischen Aufgaben und Knöpfen.
+func _lage() -> void:
+	var handy: bool = game != null and game.touch
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP if handy else Control.PRESET_CENTER_BOTTOM)
+	panel.grow_vertical = Control.GROW_DIRECTION_END if handy else Control.GROW_DIRECTION_BEGIN
+	panel.offset_top = 66.0 if handy else -296.0
+	panel.offset_bottom = panel.offset_top
+
 func _zeigen(id: String, d: Dictionary) -> void:
 	aktuell = id
+	_lage()
 	gezeigt_text = ""
 	l_titel.text = d.titel
 	_fuellen(d)
