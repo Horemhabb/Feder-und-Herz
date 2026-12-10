@@ -48,10 +48,10 @@ jobs:
           V=$GODOT_VERSION
           B=https://github.com/godotengine/godot-builds/releases/download/$V-stable
           mkdir -p ~/godot
-          curl -sSL -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip
+          curl -sSL --retry 5 --retry-delay 5 --retry-all-errors -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip
           unzip -q -o g.zip -d ~/godot && rm g.zip
           mv ~/godot/Godot_v$V-stable_linux.x86_64 ~/godot/godot
-          curl -sSL -o t.tpz $B/Godot_v$V-stable_export_templates.tpz
+          curl -sSL --retry 5 --retry-delay 5 --retry-all-errors -o t.tpz $B/Godot_v$V-stable_export_templates.tpz
           T=~/.local/share/godot/export_templates/$V.stable
           mkdir -p $T
           unzip -q -o -j t.tpz templates/version.txt templates/web_nothreads_release.zip templates/web_nothreads_debug.zip -d $T
@@ -62,10 +62,13 @@ jobs:
           ~/godot/godot --headless --path $PROJEKT --import || true
           ~/godot/godot --headless --path $PROJEKT --import
 
+      # --fixed-fps 60: jedes Bild rechnet genau 1/60 s Spielzeit und genau einen Physikschritt, egal wie schnell der
+      # Bau-Server gerade ist. Ohne das lief auf einem langsamen Server die Uhr der Prüfungen der Physik davon, und
+      # bei jedem Lauf kippte eine andere Prüfung (Gliederpuppe, Seelenlicht, Gruft, Beute-Schilder).
       - name: Spieltest (bricht den Bau ab, bevor etwas veröffentlicht wird)
         run: |
           set -o pipefail
-          timeout 900 ~/godot/godot --headless --path $PROJEKT -- --neu --playtest --seed=1 2>&1 | tee spieltest.log | grep -E "^SPIELTEST|  FEHLER  |SCRIPT ERROR" || true
+          timeout 900 ~/godot/godot --headless --path $PROJEKT --fixed-fps 60 -- --neu --playtest --seed=1 2>&1 | tee spieltest.log | grep -E "^SPIELTEST|  FEHLER  |SCRIPT ERROR" || true
           grep -q "^SPIELTEST: [0-9]* ok, 0 Fehler" spieltest.log || { echo "Der Spieltest ist nicht sauber durchgelaufen."; tail -40 spieltest.log; exit 1; }
           if grep -q "SCRIPT ERROR" spieltest.log; then echo "Skriptfehler im Spieltest:"; grep -A3 "SCRIPT ERROR" spieltest.log | head -40; exit 1; fi
 
@@ -124,14 +127,18 @@ jobs:
           V=$GODOT_VERSION
           B=https://github.com/godotengine/godot-builds/releases/download/$V-stable
           mkdir -p ~/godot
-          curl -sSL -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip
+          curl -sSL --retry 5 --retry-delay 5 --retry-all-errors -o g.zip $B/Godot_v$V-stable_linux.x86_64.zip
           unzip -q -o g.zip -d ~/godot && rm g.zip
           mv ~/godot/Godot_v$V-stable_linux.x86_64 ~/godot/godot
 
       - name: Bildschirm ohne Grafikkarte (xvfb, Mesa)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libfontconfig1 libasound2t64
+          # die Paketquellen des Bau-Servers antworten manchmal nicht: bis zu dreimal versuchen
+          for i in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y -o Acquire::Retries=3 xvfb libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libfontconfig1 libasound2t64 && break
+            [ $i = 3 ] && exit 1
+            sleep 20
+          done
 
       - name: Projekt importieren
         run: |
@@ -223,8 +230,12 @@ jobs:
         run: |
           mkdir -p probe && cd probe
           npm init -y > /dev/null
-          npm install --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
+          # Laden und Installieren scheitern manchmal am Netz: bis zu dreimal versuchen
+          for i in 1 2 3; do
+            npm install --no-audit --no-fund playwright && npx playwright install --with-deps chromium && break
+            [ $i = 3 ] && exit 1
+            sleep 20
+          done
 
       - name: Probe in Rechnergröße
         run: |

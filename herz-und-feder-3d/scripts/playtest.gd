@@ -398,6 +398,11 @@ func pruef_leiste(G: Node) -> void:
 	finger.pressed = true
 	H.skill_ui["dash"].panel.gui_input.emit(finger)
 	await wait(0.75)
+	# die Leiste misst den Druck mit der Wanduhr (ein Finger liegt echte Zeit): läuft der Test mit fester Bildrate
+	# schneller als die Uhr (--fixed-fps auf dem Bau-Server), auf die halbe Sekunde der Uhr warten
+	var t_druck := Time.get_ticks_msec()
+	while H.druck_id != "" and Time.get_ticks_msec() - t_druck < 3000:
+		await get_tree().process_frame
 	var tt := ""
 	if H.leisten_tipp != null and is_instance_valid(H.leisten_tipp):
 		for l in H.leisten_tipp.find_children("*", "Label", true, false):
@@ -1032,12 +1037,13 @@ func run() -> void:
 	h.global_position = frei_neben(G, killer.global_position, 1.6)
 	G.cam_pos = h.global_position
 	G.wake_pack(killer.pack)
-	var t0 := Time.get_ticks_msec()
-	while not h.dead and Time.get_ticks_msec() - t0 < 70000:   # auf dem Bau-Server läuft das Spiel langsamer als die Uhr: großzügig
+	var gewartet := 0.0   # in Spielzeit: auf dem Bau-Server läuft das Spiel langsamer als die Uhr (großzügig)
+	while not h.dead and gewartet < 70.0:
 		h.inv = 0.0
 		h.hp = minf(h.hp, 3.0)   # ein Stufenaufstieg durch den Auto-Angriff heilt sonst
 		await wait(0.2)
-	check("die Figur kann fallen (nach %d s: Gegner %s, Zustand %s, Abstand %.1f m, Leben %.1f, Figur geschützt %.2f, gesperrt %.2f)" % [(Time.get_ticks_msec() - t0) / 1000, killer.K.get("name", "?"), str(killer.state), killer.global_position.distance_to(h.global_position), h.hp, h.inv, h.busy], h.dead)
+		gewartet += 0.2
+	check("die Figur kann fallen (nach %d s: Gegner %s, Zustand %s, Abstand %.1f m, Leben %.1f, Figur geschützt %.2f, gesperrt %.2f)" % [int(gewartet), killer.K.get("name", "?"), str(killer.state), killer.global_position.distance_to(h.global_position), h.hp, h.inv, h.busy], h.dead)
 	await wait(2.6)
 	check("Fenster nach der Niederlage erscheint", G.hud.overlay != null and get_tree().paused)
 	shot("niederlage")
@@ -2739,11 +2745,12 @@ func pruef_start() -> void:
 	var fertig := [false]
 	Szene.spielen(G, "auftakt", func(): fertig[0] = true, true)
 	await wait(1.5)
-	var t1 := Time.get_ticks_msec()
+	# gemessen in Spielzeit (Summe der Bildschritte): unter Last läuft die Uhr dem Spiel davon, das Ausblenden nicht
+	var dauer := 0.13   # so lange hält key() die Taste samt Nachlauf
 	await key(KEY_ESCAPE)
-	while not fertig[0] and Time.get_ticks_msec() - t1 < 5000:
+	while not fertig[0] and dauer < 5.0:
 		await get_tree().process_frame
-	var dauer := (Time.get_ticks_msec() - t1) / 1000.0
+		dauer += get_process_delta_time()
 	check("Start: Überspringen des Auftakts ist nach %.2f s durch" % dauer, fertig[0] and dauer < 1.2 and not Szene.laeuft())
 	check("Start: nach dem Überspringen steht die Tafel, das Spiel wartet", G.hud.overlay != null and not G.started)
 	await key(KEY_E)
