@@ -106,7 +106,7 @@ Jede Probe ist ein kleiner Versuch. Besteht sie ihr Tor nicht, wird der Weg verw
 | Alle zwölf Stunden zugleich ausbauen | Akt für Akt, jeder abgeschlossen |
 | Weitere Klassen, Mehrspieler, offene Welt | sprengt den Rahmen |
 | Englisch, Steam, Rechtliches | kein Verkauf geplant (Lernprojekt) |
-| Bezahlte Dienste | nur offen und lokal |
+| Bezahlte Dienste | nur mit ausdrücklichem Auftrag und fester Obergrenze (4.7: ElevenCreative für sieben Bausteine der Oberfläche, `ELEVENLABS_BUDGET.md`); sonst offen und lokal |
 | WebGPU, gebackene Lightmaps | kein offizieller Weg, Karten entstehen im Code |
 | Sprachaufnahmen für alle Figuren | erst wenn die Texte stehen |
 | Neue Bildnächte, bevor die Bilder der letzten eingebaut sind | sonst stauen sich Bilder, die niemand sieht |
