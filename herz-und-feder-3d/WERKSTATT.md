@@ -10,7 +10,7 @@ und welche Werkzeuge und Lizenzen dahinterstehen.
   fertige, animierte Figur für Godot erzeugt. Ein Lauf dauert etwa 15 Sekunden.
 - Zwei Figuren sind fertig: der **Eidträger** (Spielfigur) und der **Herzlose** (Gegner, nach dem Bild G13).
 - Beide laufen im echten Spiel, hinter dem Schalter „Neue 3D-Figuren“ auf dem Titelbild. Der Spielstand bleibt unberührt.
-- Der **Schaukasten** (Knopf auf dem Titelbild, im Web auch `…/Feder-und-Herz/?schau`) zeigt beide Figuren in einer
+- Der **Schaukasten** (Knopf im Menü, im Web auch `…/Feder-und-Herz/?schau`) zeigt beide Figuren in einer
   Tempelkammer mit Lichtstrahlen, Bodennebel, glühenden Runen, Feuer und Staub, mit allen neun Bewegungen.
 - Ausgegeben wurde nichts. Die einzige Ausnahme waren die ausdrücklich freigegebenen Gomo-Credits für Geräusche.
 
@@ -280,7 +280,7 @@ Fehler. Das Paket ist 53,8 MB groß (Fassung 2.2: rund 51 MB). Die Texturtafeln 
 Paket (175 KB für den Eidträger) und belegen im Grafikspeicher etwa 5,6 MB (Eidträger) und 2,8 MB (Herzloser).
 
 **Nicht gemessen:** die Bildrate auf einem echten iPhone. Die Bauumgebung hat keinen Grafikprozessor; Bildraten von
-dort sagen nichts. Die Zähler oben sind der belastbare Teil. Bitte auf dem Gerät prüfen: Titelbild → Schaukasten,
+dort sagen nichts. Die Zähler oben sind der belastbare Teil. Bitte auf dem Gerät prüfen: Menü → Schaukasten,
 dann ein Spiel mit „Neue 3D-Figuren“. Ruckelt es, hilft Taste G (oder der Knopf „Grafik“).
 
 **Stellschrauben, falls nötig:** Texturtafel des Eidträgers auf 512 verkleinern; Bewegungen streichen, die das Spiel

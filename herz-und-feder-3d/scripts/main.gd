@@ -1138,6 +1138,13 @@ func zum_titel() -> void:
 	Spiel.speichern()
 	restart(false)
 
+func zum_schaukasten() -> void:
+	Spiel.speichern()
+	Spiel.skip_intro = false
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://schau.tscn")
+
 func toggle_tree() -> void:
 	if not started or hero.dead:
 		return
