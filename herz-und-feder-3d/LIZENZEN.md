@@ -11,7 +11,7 @@ hier **und** dort eingetragen. Das ist eine sorgfältige Übersicht, keine Recht
 | Figuren, Bauten, Gelände | eigene Fabrik (`tools/figurenfabrik/`, Skripte GPL-3.0) | eigene | – | ja |
 | Schriften Alegreya, Alegreya Sans SC, Almendra | Google Fonts | SIL OFL 1.1 (`ui/fonts/OFL-*.txt`) | Lizenztext beim Weitergeben der Schrift | ja |
 | Ein Teil der Geräusche (Fassung 2.7: `truhe`, `segen`, `katze`, `ziege`, `esel` …) | Gomo Sounds, Gratistarif | gomosounds.com/terms, gelesen am 25.12.2026 | **Nennung von Gomo Sounds** | ja, mit Nennung |
-| Musik, Stimmen, übrige Geräusche | ElevenLabs | elevenlabs.io/creative-terms, gelesen am 25.12.2026 | nicht als einzelne Dateien bereitstellen | nur, wenn beim Erzeugen ein Bezahltarif lief: **für November unbelegt** |
+| Stimmen, übrige Geräusche und die Instrumenttöne, aus denen `tools/ton/musik.py` die Musik baut | ElevenLabs | elevenlabs.io/creative-terms, gelesen am 25.12.2026 | nicht als einzelne Dateien bereitstellen | nur, wenn beim Erzeugen ein Bezahltarif lief: **für November unbelegt** |
 | 7 Bausteine der Oberfläche (4.7) | ElevenLabs, Tarif Starter (`ELEVENLABS_BUDGET.md`) | wie oben | – | wohl ja; Bedingungen des Modellanbieters ungeprüft |
 | Szenen, Porträts, Zeichen aus ComfyUI | Z-Image Turbo, auf dem eigenen PC | Apache 2.0 | – | ja |
 | Stein- und Bodentexturen, einige Porträts, Titelbild | Higgsfield | AGB von Higgsfield | – | **unklar**: Tarif beim Erzeugen unbekannt |
