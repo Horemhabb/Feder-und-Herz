@@ -2476,7 +2476,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		pad = true
 	elif ev is InputEventMouseMotion or ev is InputEventKey or ev is InputEventMouseButton:
 		pad = false
-	if not started or get_tree().paused:
+	if not started or get_tree().paused or (gruft and gruft.wechsel):
 		return
 	if ev is InputEventJoypadButton and ev.pressed:
 		_pad_taste(ev)
@@ -2502,31 +2502,33 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_I: toggle_bag()
 			KEY_TAB: toggle_karte()
 			KEY_M: sfx.set_muted(not sfx.muted)
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.talked and orte.near_npc() \
+	# unten in der Gruft ruht die Stunde: Ihre Leute stehen dort an denselben Koordinaten, sind aber nicht da (4.7.2)
+	var oben := gruft == null or not gruft.innen
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.talked and orte.near_npc() \
 			and mouse_ground().distance_to(orte.npc.pos) < 1.8 and not hud.mouse_over_ui():
 		# die Figur der Stunde antippen oder anklicken: noch einmal mit ihr sprechen
 		orte.talk()
 		return
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not hud.mouse_over_ui():
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not hud.mouse_over_ui():
 		# jemanden mit einer Bitte antippen oder anklicken (3.2)
 		var bp := leben.naechster_auftrag()
 		if not bp.is_empty() and mouse_ground().distance_to(bp.n.global_position) < 1.6:
 			leben.auftrag_reden(bp)
 			return
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.helfer_talked and orte.near_helfer() \
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.helfer_talked and orte.near_helfer() \
 			and mouse_ground().distance_to(orte.helfer.pos) < 1.8 and not hud.mouse_over_ui():
 		orte.talk_helfer()
 		return
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.near_thot() \
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.near_thot() \
 			and mouse_ground().distance_to(orte.thot.pos) < 2.0 and not hud.mouse_over_ui():
 		orte.thot_reden()
 		return
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.near_werkstatt() \
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.near_werkstatt() \
 			and mouse_ground().distance_to(orte.werk.pos) < 2.2 and not hud.mouse_over_ui():
 		# die Werkstatt antippen oder anklicken: eintreten
 		orte.werkstatt_oeffnen()
 		return
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not Haendler.nah(self).is_empty() \
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not Haendler.nah(self).is_empty() \
 			and mouse_ground().distance_to(Haendler.nah(self).pos) < 2.0 and not hud.mouse_over_ui():
 		Haendler.oeffnen(self)   # den Händler antippen oder anklicken (4.4)
 		return
@@ -2696,7 +2698,9 @@ func _physics_process_innen(delta: float) -> void:
 	_shots_tick(delta)
 	_zones_tick(delta)
 	_pet_tick(delta)
-	if autotest == null:
+	if gruft and gruft.wechsel:
+		hero.want_dir = Vector3.ZERO   # während der Blende steht sie, sonst liefe sie noch in eine Truhe oder ein Gespräch
+	elif autotest == null:
 		# Eingabe: WASD läuft (zur Kamera gedreht), linke Maustaste gehalten läuft zum Zeiger oder greift an
 		var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 		if Input.is_physical_key_pressed(KEY_A): v.x -= 1

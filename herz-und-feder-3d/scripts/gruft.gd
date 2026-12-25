@@ -9,7 +9,8 @@ class_name Gruft extends Node
 # (Karte, Wegnetz, Gegner, Beute, Truhen, Lichter …) werden gegen die der Gruft getauscht. Beim Hinaufsteigen kehrt
 # alles genau so zurück: besiegte Gegner, entzündete Schalen, offene Truhen, Aufgaben, die Stelle am Eingang.
 # Die Gruft bleibt ebenso liegen, solange die Stunde läuft: Wer zurückkehrt, findet sie, wie er sie verlassen hat.
-# Ist der Krugträger gefallen, merkt sich das der Spielstand (Spiel.wissen „gruft_<Stunde>“).
+# Ist der Krugträger gefallen, merkt sich das der Spielstand (Spiel.wissen „gruft_<Stunde>“). Das heißt nur „schon einmal
+# geschafft“: Beginnt die Stunde neu, steht auch er wieder da, und Krüge und Schacht warten, bis er fällt (4.7.2).
 #
 # Einhängepunkte: main.gd (_ready, Takt von Orten und Leben, interagieren, Niederlage), karte_anzeige.gd (Zeichen),
 # einfuehrung.gd (Hinweis am ersten Eingang), Fallen in fallen.gd.
@@ -58,7 +59,8 @@ var schwarz: ColorRect
 var raus_gefragt := false
 var weg_von_treppe := false
 var klang_alt := {}
-var fertig := false        # Krugträger gefallen (auch aus dem Spielstand)
+var fertig := false        # Krugträger gefallen, in dieser gespielten Stunde
+var frueher := false       # schon in einer früheren gespielten Stunde (Spielstand)
 
 static func einhaengen(g: Node) -> Gruft:
 	var gr := Gruft.new()
@@ -79,7 +81,7 @@ func vorbereiten() -> void:
 	art = ARTEN[rng.randi() % ARTEN.size()]
 	verstorbener = NAMEN[rng.randi() % NAMEN.size()]
 	titel = "%s des %s" % [ART_NAME[art], verstorbener] if art != "flut" else "%s des %s" % [ART_NAME[art], verstorbener]
-	fertig = Spiel.gesehen(_schluessel())
+	frueher = Spiel.gesehen(_schluessel())
 	var p := _eingang_platz()
 	if p == Vector3.INF:
 		return
@@ -100,7 +102,7 @@ func _quest(text := "") -> void:
 		return
 	q.done = fertig
 	q["kurz"] = "geplündert" if fertig else ("unten" if innen else "frei")
-	q.text = text if text != "" else ("%s ist gefallen. Die Toten schlafen wieder." % kh_name() if fertig else "Ein Grabeingang führt in die Tiefe: %s. Man kann, man muss nicht." % titel)
+	q.text = text if text != "" else ("%s ist gefallen. Die Toten schlafen wieder." % kh_name() if fertig else "Ein Grabeingang führt in die Tiefe: %s. Man kann, man muss nicht.%s" % [titel, " Du warst schon unten, doch mit der Stunde stehen auch die Toten wieder auf." if frueher else ""])
 	game.orte.dirty = true
 
 # eine freie, ebene Stelle, erreichbar vom Eingang der Stunde, nicht am Hüter, nicht an anderen Orten
@@ -322,6 +324,16 @@ func _auspacken(s: Dictionary) -> void:
 	game.sfx.raum_schleifen = s.schleifen
 	game.orte.sites = s.sites
 	game.orte.thot = s.thot
+
+# Endet die Stunde, vergeht auch die beiseitegelegte Welt (4.7.2): Ihre Knoten hängen nicht im Baum, niemand sonst gibt
+# sie frei. Bis 4.7.1 blieben je Besuch über tausend im Speicher.
+func _exit_tree() -> void:
+	for s in [draussen, drinnen]:
+		for n in s.get("knoten", []):
+			if is_instance_valid(n) and not n.is_inside_tree():
+				n.free()
+	draussen = {}
+	drinnen = {}
 
 func _blende(an: bool, dauer: float) -> void:
 	if schwarz == null:
