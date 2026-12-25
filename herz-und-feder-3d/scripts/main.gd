@@ -1937,10 +1937,15 @@ func on_boss_dead() -> void:
 	# 4.3: nach dem Hüter ein Moment der Geschichte (am Ende eines Aktes die große Sequenz), wenn die Pforte steht
 	var nach := Szenen.nach(Spiel.fall)
 	if Szene.offen(nach):
-		get_tree().create_timer(3.4).timeout.connect(func():
-			if hero.dead:
-				return
-			Szene.spielen(self, nach))
+		nach_offen = true
+		get_tree().create_timer(3.4).timeout.connect(_nach_szene.bind(nach))
+
+# Die Sequenz legt sich über kein Fenster und spielt nicht unten in der Gruft; bis sie vorbei ist, wartet die Pforte (4.7.2)
+func _nach_szene(nach: String) -> void:
+	if hero.dead or not fenster_frei() or (gruft and gruft.innen):
+		get_tree().create_timer(1.0).timeout.connect(_nach_szene.bind(nach))
+		return
+	Szene.spielen(self, nach, func(): nach_offen = false)
 
 func on_hero_dead() -> void:
 	deaths += 1
@@ -2056,7 +2061,7 @@ func _aktende_lohn() -> void:
 		"Zeit dieser Stunde %s · Rückschläge %d · Dein Herz ist %s." % [_clock(), deaths, Geschichte.herz_name(Spiel.herz)],
 		"Als Lohn für den ersten Akt darfst du eines von drei legendären Stücken wählen."]
 	# dahinter schon das Bild des zweiten Aktes (die Waage): der Übergang, solange es keinen eigenen Abspann gibt
-	hud.show_dialog("ENDE DES ERSTEN AKTES", "Der Abstieg", "", rueck, wahl, "", Stunden.akt_bild(1), Geschichte.akt1_bilder())
+	hud.show_dialog("ENDE DES ERSTEN AKTES", "Der Abstieg", "", rueck, wahl, "", Stunden.akt_bild(1), Geschichte.akt1_bilder(), true)
 
 # Scheintür: durch sie gehen die Toten zwischen den Welten
 func _build_gate(pos: Vector3) -> void:
@@ -2811,7 +2816,7 @@ func _physics_process_innen(delta: float) -> void:
 		var lohn_offen := boss.ist_aktende() and not akt_lohn_genommen and not Spiel.gesehen(_akt_lohn_key())
 		if dg.length() > 6.0 and not lohn_offen:
 			gate_ask = true
-		if gate_t > 3.0 and gate_ask and not lohn_offen and dg.length() < 2.2 and not hero.dead:
+		if gate_t > 3.0 and gate_ask and not lohn_offen and not nach_offen and dg.length() < 2.2 and not hero.dead:
 			gate_ask = false
 			_ask_gate()
 
