@@ -77,6 +77,10 @@ var gruft: Gruft     # Nebengruft der Stunde (gruft.gd, 4.6)
 var aufbau_fertig := false   # die Stunde steht ganz (aufbau.gd): bis dahin rechnet main.gd nichts je Bild
 var vorgewaermt := false     # die Shader der Stunde sind übersetzt (Aufbau.vorwaermen): erst dann zeigt sich die Welt
 var _saat := -1              # „--seed=“ der Prüfläufe
+var waechter := false        # sichern und anhalten von selbst (4.7.2): nur im echten Spiel, nicht in Prüf- und Fotoläufen
+const SICHER_TAKT := 20.0    # so oft wird im Spiel zwischengesichert, in Sekunden
+var sicher_t := SICHER_TAKT
+var nach_offen := false      # die Zwischensequenz nach dem Hüter steht noch aus: solange fragt die Pforte nicht
 
 func _ready() -> void:
 	if ("--schau" in OS.get_cmdline_user_args() or Spiel.web_frage("schau")) and not Spiel.schau_gesehen:
@@ -85,6 +89,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://schau.tscn")
 		return
 	Aufbau.beginn()
+	Spiel.tab_verborgen.connect(_tab_verborgen)
 	randomize()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
@@ -359,6 +364,7 @@ func begin() -> void:
 		set_fullscreen(true)
 	sfx.hush()
 	started = true
+	waechter = not _prueflauf() and not "--neu" in OS.get_cmdline_user_args()
 	karte_ui.visible = true
 	sfx.music_set(area_music())
 	klang.starten(karte.kind if karte.indoor else "")
@@ -411,6 +417,49 @@ func set_fullscreen(on: bool) -> void:
 func toggle_fullscreen() -> void:
 	set_fullscreen(not is_fullscreen())
 
+# Darf jetzt ein Fenster aufgehen? Nicht über einem anderen, nicht wenn das Spiel steht, und nicht während der Blende
+# zur Nebengruft: Der Wechsel lässt das Spiel danach weiterlaufen, auch hinter einem offenen Fenster (4.7.2).
+func fenster_frei() -> bool:
+	return hud.overlay == null and not get_tree().paused and not (gruft and gruft.wechsel)
+
+# ---------------------------------------------------------------- Sichern und Anhalten (4.7.2)
+# Gesichert wird alle SICHER_TAKT Sekunden, beim Öffnen des Menüs, beim Schließen und wenn das Fenster den Fokus verliert.
+# Im Browser zählt vor allem der Takt: Ein verborgener Tab rechnet nicht mehr und gleicht seinen Speicher erst ab, wenn
+# man zurückkommt.
+func stand_sichern() -> void:
+	sicher_t = SICHER_TAKT
+	if waechter and started:
+		Spiel.sichern()
+
+func _notification(what: int) -> void:
+	if not waechter:
+		return
+	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_APPLICATION_PAUSED:
+			stand_sichern()
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			stand_sichern()
+			# Umschalten auf Vollbild oder ein Hinweis des Browsers nimmt den Fokus nur für einen Augenblick. Darum erst
+			# nachsehen, dann anhalten.
+			get_tree().create_timer(0.4, true, false, true).timeout.connect(_fokus_pruefen)
+
+func _tab_verborgen() -> void:
+	stand_sichern()
+	anhalten()
+
+func _fokus_pruefen() -> void:
+	if OS.has_feature("web"):
+		# am Handy kommen und gehen Fokusmeldungen auch beim Tippen: Dort hält nur das Verbergen an
+		if not touch and str(JavaScriptBridge.eval("document.hasFocus() ? 'ja' : 'nein'", true)) == "nein":
+			anhalten()
+	elif not DisplayServer.window_is_focused():
+		anhalten()
+
+# Niemand sieht hin: Das Menü geht auf, das Spiel steht. In Fenstern, Zwischensequenzen und auf dem Titel steht es ohnehin.
+func anhalten() -> void:
+	if waechter and aufbau_fertig and fenster_frei():
+		toggle_menu()
+
 func toggle_bag() -> void:
 	# Tasche: Ausrüstung, Werte, Material, Buch des Thot; das Spiel steht, solange sie offen ist
 	if not started or hero.dead:
@@ -418,7 +467,7 @@ func toggle_bag() -> void:
 	if hud.bag_open:
 		sfx.play("ui")
 		hud.close_bag()
-	elif hud.overlay == null and not get_tree().paused:
+	elif fenster_frei():
 		sfx.play("ui")
 		get_tree().paused = true
 		Spiel.neu = 0
@@ -453,7 +502,7 @@ func toggle_karte() -> void:
 	if hud.karte_open:
 		sfx.play("ui")
 		hud.close_bag()
-	elif hud.overlay == null and not get_tree().paused:
+	elif fenster_frei():
 		sfx.play("ui")
 		get_tree().paused = true
 		hud.show_karte()
@@ -1079,7 +1128,8 @@ func toggle_menu() -> void:
 	if hud.menu_open:
 		hud._close()
 		get_tree().paused = false
-	elif hud.overlay == null and not get_tree().paused:
+	elif fenster_frei():
+		stand_sichern()
 		sfx.play("ui")
 		get_tree().paused = true
 		hud.show_menu()
@@ -1094,7 +1144,7 @@ func toggle_tree() -> void:
 	if hud.tree_open:
 		sfx.play("ui")
 		hud.close_bag()
-	elif hud.overlay == null and not get_tree().paused:
+	elif fenster_frei():
 		sfx.play("ui")
 		get_tree().paused = true
 		hud.show_tree()
@@ -1896,7 +1946,7 @@ func on_hero_dead() -> void:
 	deaths += 1
 	if Spiel.hc:
 		# Hardcore: der Spielstand ist sofort verloren (04-combat.js › hurt)
-		Spiel.loeschen()
+		Spiel.figur_gefallen()
 	await get_tree().create_timer(1.6).timeout
 	sprich("vo_death")
 	get_tree().paused = true
@@ -1980,7 +2030,7 @@ func _aktende_lohn() -> void:
 	if hero.dead:
 		get_tree().create_timer(1.0).timeout.connect(_aktende_lohn)
 		return
-	if hud.overlay != null or get_tree().paused:
+	if not fenster_frei():
 		get_tree().create_timer(1.0).timeout.connect(_aktende_lohn)
 		return
 	akt_lohn_genommen = true
@@ -2828,6 +2878,9 @@ func _process_innen(delta: float) -> void:
 		if n.position.x < 2.0:
 			n.position.x = W * CELL - 2.0
 	if started:
+		sicher_t -= delta
+		if sicher_t <= 0.0:
+			stand_sichern()
 		var _ul := Time.get_ticks_usec()
 		hud.refresh()
 		Protokoll.zeit("leiste", _ul)
