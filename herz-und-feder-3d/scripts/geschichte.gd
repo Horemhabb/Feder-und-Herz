@@ -370,14 +370,24 @@ static func herz_wirkung(h: float) -> String:
 		return "Schaden +20 %, Scherben +50 %, aber Leben −10 %"
 	if h <= SCHWER:
 		return "Schaden +10 %, Scherben +25 %"
-	return "Noch neigt sich die Waage nicht. Entscheidungen, Feuerschalen und Seelenkrüge legen Gewicht darauf."
+	return "Noch neigt sich die Waage nicht. Das meiste Gewicht legen deine Entscheidungen darauf."
+
+# Was die Waage in dieser Stunde noch bewegt (Erklärung an der Herzwaage, 4.8): nur versprechen, was noch wiegt
+static func neben_satz() -> String:
+	if Spiel.fall < Spiel.max_fall:
+		return "Diese Stunde liegt schon hinter dir. Ihre Schalen und Krüge rühren die Waage nicht mehr."
+	if Spiel.neben_rest(1.0) == 0.0:
+		return "Schalen und Krüge machen es in dieser Stunde nicht mehr leichter."
+	if Spiel.neben_rest(-1.0) == 0.0:
+		return "Die Krüge machen es in dieser Stunde nicht mehr schwerer."
+	return "Am meisten wiegt, wie du dich entscheidest. Seelenkrüge und Feuerschalen wiegen nur ein wenig."
 
 # Das Tuch der Gewogenen (Nemes): bekommt die Figur nach dem Urteil der fünften Stunde.
 # Aus dem Spielstand abgeleitet (die sechste Stunde ist erreicht), damit alte Spielstände ohne neues Feld auskommen.
 static func hat_tuch() -> bool:
 	return Spiel.max_fall >= 6
 
-# Wie das Herz in der fünften Stunde gewogen wurde. Steht fest, sobald die Pforte durchschritten ist;
+# Was Thots Vorprüfung nach der fünften Stunde ergab. Steht fest, sobald die Pforte durchschritten ist;
 # ältere Spielstände ohne diesen Eintrag nehmen das jetzige Herz.
 static func urteil_art(h: float = Spiel.herz) -> String:
 	if Spiel.urteil5 != "":
@@ -396,16 +406,17 @@ static func ende_nebet() -> String:
 		return "Nebet fliegt mit dem ersten Licht nach Westen, sechs Stunden in einem Atemzug. Ob sie ankommt, siehst du nicht mehr. Thot sieht ihr nach und lächelt."
 	return "Nebet fliegt mit dem ersten Licht nach Westen, sechs Stunden in einem Atemzug. Sie ist schneller als die Sonne. Sie hat es dir ja gesagt."
 
-# Urteil nach der fünften Stunde (die Waage bewegt sich wieder) und am Tor des Ostens (Ende der Nacht)
+# Nach der fünften Stunde (die Waage bewegt sich wieder) nur eine Vorprüfung: Thot hält die Laterne gegen die Feder. Das
+# Herz bleibt darin bis zum Finale, und erst dort ruft er den Namen. Das Urteil fällt am Tor des Ostens (Ende der Nacht)
 static func urteil(n: int) -> String:
 	var h: float = Spiel.herz
 	var hour := Stunden.hour_of(n)
 	if hour == 5:
 		if h >= LEICHT:
-			return fuell("Thot ruft einen Namen, und es ist deiner. Dein Herz liegt auf der Schale, und die Waage neigt sich zu dir. Bring die Barke zum Morgen, dann schreibt er es auf. Als du gehst, legt er dir ein Tuch um den Kopf, gestreift in Lapis und Gold, wie es die Könige im Westen tragen. „Wer gewogen wurde, geht nicht mehr barhäuptig.“")
+			return fuell("Hinter der Pforte steht Thot an der Waage. Er ruft dich nicht auf. Er hält deine Laterne gegen die Feder, das Glas bleibt zu, und die Flamme steigt. „Noch kein Urteil. Das fällt am Tor des Ostens. Aber so brennt ein leichtes Herz.“ Als du gehst, legt er dir ein Tuch um den Kopf, gestreift in Lapis und Gold, wie es die Könige im Westen tragen. „Wer vor der Waage stand, geht nicht mehr barhäuptig.“")
 		if h <= SCHWER:
-			return fuell("Thot ruft einen Namen, und es ist deiner. Die Schale mit deinem Herzen sinkt, und am Fuß der Waage hebt die Fresserin den Kopf. Thot legt die Hand auf die Schale. „Noch nicht. Die Barke braucht jede Hand. Sieben Stunden hast du, um leichter zu werden.“ Als du gehst, legt er dir ein Tuch um den Kopf, gestreift im Rot der Wüste und im Schwarz des Schlamms, die Farben des Seth. „Wer gewogen wurde, geht nicht mehr barhäuptig. Trag, was du bist.“")
-		return fuell("Thot ruft einen Namen, und es ist deiner. Dein Herz liegt auf der Schale, und die Waage zittert und bleibt in der Schwebe. Thot wartet mit der Binse. „Sieben Stunden bis zum Morgen. Zeig mir bis dahin, wohin sie sich neigt.“ Als du gehst, legt er dir ein Tuch um den Kopf, gestreift in ungefärbtem Leinen und im Silber des Mondes. „Wer gewogen wurde, geht nicht mehr barhäuptig. Die Farbe kommt noch.“")
+			return fuell("Hinter der Pforte steht Thot an der Waage. Er ruft dich nicht auf. Er hält deine Laterne gegen die Feder, das Glas bleibt zu, und die Flamme duckt sich. Am Fuß der Waage hebt die Fresserin den Kopf. „Noch nicht“, sagt Thot. „Sieben Stunden hast du, um leichter zu werden.“ Als du gehst, legt er dir ein Tuch um den Kopf, gestreift im Rot der Wüste und im Schwarz des Schlamms, die Farben des Seth. „Wer vor der Waage stand, geht nicht mehr barhäuptig. Trag, was du bist.“")
+		return fuell("Hinter der Pforte steht Thot an der Waage. Er ruft dich nicht auf. Er hält deine Laterne gegen die Feder, das Glas bleibt zu, und die Flamme zittert und findet keine Seite. „Sieben Stunden bis zum Morgen. Zeig mir bis dahin, wohin sie sich neigt.“ Als du gehst, legt er dir ein Tuch um den Kopf, gestreift in ungefärbtem Leinen und im Silber des Mondes. „Wer vor der Waage stand, geht nicht mehr barhäuptig. Die Farbe kommt noch.“")
 	if hour == 12:
 		var nebet := ende_nebet()
 		if h >= LEICHT:

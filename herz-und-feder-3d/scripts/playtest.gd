@@ -231,6 +231,133 @@ func geschichte() -> void:
 	Spiel.max_fall = mf
 	Spiel.herz = hz
 
+# Die Waage misst Entscheidungen (4.8): Nebengewichte haben je Stunde einen Deckel, der unter jeder Wahl liegt, zählen
+# über Neuladen und Wiederholen nur einmal und drehen das Ende der Nacht nicht um
+func waage() -> void:
+	var merk := [Spiel.fall, Spiel.max_fall, Spiel.herz, Spiel.neben.duplicate()]
+	var O: Orte = g().orte
+	Spiel.neben = {}
+	Spiel.fall = 2
+	Spiel.max_fall = 2
+	Spiel.herz = 0.0
+	for v in [1.5, 1.5, 1.5, 4.0, 4.0, 4.0, 3.0, 6.0]:
+		O._weigh(v)
+	var voll := Spiel.herz
+	var satz_voll := Geschichte.neben_satz()
+	Spiel.speichern()
+	Spiel.neben = {}
+	Spiel.laden()
+	for v in [1.5, 4.0, 6.0]:
+		O._weigh(v)
+	check("Waage: Nebengewichte zählen je Stunde nur bis zum Deckel (%.1f), auch nach dem Neuladen (%.1f)" % [voll, Spiel.herz],
+		voll == Spiel.NEBEN_DECKEL and Spiel.herz == voll and "nicht mehr leichter" in satz_voll)
+	O._weigh(-5.0)
+	var geraubt := Spiel.herz
+	for i in 4:
+		O._weigh(-5.0)
+	check("Waage: ein geplünderter Krug wiegt auch nach allen Schalen, mehrere nur bis zum Deckel (%.1f, %.1f)" % [geraubt, Spiel.herz],
+		geraubt < voll and Spiel.herz == -Spiel.NEBEN_DECKEL and "nicht mehr schwerer" in Geschichte.neben_satz())
+	Spiel.max_fall = 3
+	var vor := Spiel.herz
+	O._weigh(4.0)
+	Spiel.neben = {}
+	O._weigh(4.0)
+	check("Waage: eine vollendete Stunde wiegt beim Wiederholen nicht", Spiel.herz == vor and "hinter dir" in Geschichte.neben_satz())
+	# alle Wahlen schlecht und nebenbei alles gut, und umgekehrt: mit den Gewichten aus der Geschichte
+	var enden := []
+	var leichteste := 99.0
+	for gut in [false, true]:
+		Spiel.neben = {}
+		Spiel.herz = 0.0
+		for st in range(1, 13):
+			Spiel.fall = st
+			Spiel.max_fall = st
+			for i in 20:
+				O._weigh(-5.0 if gut else 4.0)
+			Spiel.wiegen(Geschichte.H[st - 1].wahl[0 if gut else 1][2])
+			leichteste = minf(leichteste, absf(Geschichte.H[st - 1].wahl[0 if gut else 1][2]))
+		enden.append(Geschichte.ende_art())
+	check("Waage: alles Gute nebenbei hebt zwölf schlechte Wahlen nicht auf, alles Schlechte nicht zwölf gute (%s)" % [enden],
+		enden[0] != "leicht" and enden[1] != "schwer" and Spiel.NEBEN_DECKEL < leichteste)
+	Spiel.neben = {}
+	Spiel.herz = 0.0
+	for st in [1, 2, 3]:
+		Spiel.fall = st
+		Spiel.max_fall = st
+		for i in 20:
+			O._weigh(4.0)
+		Spiel.wiegen(Geschichte.H[st - 1].wahl[0][2])
+	check("Waage: nach drei guten Stunden ist noch Platz bis zum Anschlag (%.0f von 100)" % Spiel.herz, Spiel.herz < 60.0)
+	Spiel.fall = merk[0]
+	Spiel.max_fall = merk[1]
+	Spiel.herz = merk[2]
+	Spiel.neben = merk[3]
+	Spiel.calc()
+	g().hero.apply_stats()
+	Spiel.speichern()
+
+# Widersprüche der Geschichte (4.8): eine Nacht ohne Jahreszeit, Nebets Krug verschwindet nicht stumm, und in der
+# fünften Stunde liegt das Herz noch in der Laterne (es war „die ganze Nacht dort“, Finale)
+func widersprueche() -> void:
+	var alles := str(Worte.T) + str(Worte.BISHER) + str(Geschichte.H) + str(Geschichte.LEUTE) + str(Stunden.ACT) + str(Stunden.OPEN)
+	check("Geschichte: niemand spricht vom Herbst, es ist eine einzige Nacht", not "Herbst" in alles)
+	check("Geschichte: Nebets Krug ist erst in der Tasche, dann sagt eine Tafel, dass er fort ist",
+		"liegt in deiner Tasche" in Stunden.def(4).brief and "Jetzt ist er fort" in Stunden.def(5).brief and "nicht unter den Scherben" in Stunden.def(5).epi)
+	var h0 := Spiel.herz
+	var vorpruefung := true
+	for h in [40.0, 0.0, -40.0]:
+		Spiel.herz = h
+		var u := Geschichte.urteil(5)
+		vorpruefung = vorpruefung and "Laterne" in u and "Tuch" in u and "nicht auf" in u and not "Dein Herz liegt" in u and not "deinem Herzen" in u
+	Spiel.herz = h0
+	check("Geschichte: nach der fünften Stunde nur eine Vorprüfung, das Herz bleibt in der Laterne", vorpruefung and not "gewogen" in Worte.bisher(6))
+
+# Jeder Hüter spricht für sich (4.8): Wer ab der sechsten Stunde ein Kampfmuster leiht, leiht nicht dessen Sätze
+const HUETER_WORTE := {1: ["Mahaf", "Fährmann", "Überfahrt", "Übersetzen"], 2: ["Mutter", "zwölfte Haut"], 3: ["König", "Grabwache", "Goldschwert"],
+	4: ["Türhüter"], 5: ["Sammler", "Zweiundvierzig", "sein Verzeichnis"], 6: ["Osiris"], 7: ["Apophis", "Windung"], 8: ["ohne Stimme"],
+	9: ["Ruderer"], 10: ["Ertrunkene"], 11: ["Entronnene", "Grube"], 12: ["Nebet"]}
+
+func hueter_worte() -> void:
+	var fremd := []
+	var krumm := []
+	for st in range(1, 13):
+		if st == 4:
+			continue   # der Türhüter kämpft nach seinem eigenen Ablauf (foe.gd)
+		var boss: Dictionary = Stunden.def(st).boss
+		var look: String = {"apophis": "mutter"}.get(boss.look, boss.look)
+		var grund: Dictionary = Hueter.MUSTER[look]
+		var M: Dictionary = Hueter.muster(look, st)
+		var eigen: Dictionary = Hueter.EIGEN.get(st, {})
+		var texte: Array = M.pnamen + M.ptexte + M.angriffe.map(func(a): return a.name) + [M.beiname]
+		if look == "koenig" or look == "wisp":
+			for k in Hueter.WORTE:
+				texte.append(eigen.get("worte", {}).get(k, Hueter.WORTE[k]))
+		for andere in HUETER_WORTE:
+			for w in HUETER_WORTE[andere]:
+				if andere != st and not w in boss.name and texte.any(func(t): return w in t):
+					fremd.append("%d: %s" % [st, w])
+		if M.pnamen.size() != M.phasen.size() + 1 or M.ptexte.size() != M.pnamen.size() or M.ptexte[0] != "":
+			krumm.append("%d: Zahl der Phasen" % st)
+		if st >= 6 and st != 8 and M.ptexte.slice(1).any(func(t): return t in grund.ptexte):
+			krumm.append("%d: geliehener Phasentext" % st)
+		for id in eigen.get("angriffe", {}):
+			if not grund.angriffe.any(func(a): return a.id == id):
+				krumm.append("%d: Angriff %s gibt es nicht" % [st, id])
+		for k in eigen.get("worte", {}):
+			if eigen.worte[k].count("%d") != Hueter.WORTE.get(k, "").count("%d"):
+				krumm.append("%d: Satz %s" % [st, k])
+	check("Hüter: keiner spricht die Sätze eines anderen (%s)" % ", ".join(fremd), fremd.is_empty())
+	check("Hüter: geliehene Muster haben eigene, vollständige Worte (%s)" % ", ".join(krumm), krumm.is_empty())
+	# im Kampf: Mahafs Muster in der neunten Stunde
+	var f0 := Spiel.fall
+	var b: Foe = g().boss
+	Spiel.fall = 9
+	var k9 := Hueter.fuer(b)
+	Spiel.fall = f0
+	if k9:
+		k9.phase = 2
+		check("Hüter der neunten Stunde: Phase zwei heißt „%s“" % k9.phasen_name(), k9.phasen_name() == Hueter.EIGEN[9].pnamen[1] and k9.wort("licht_zurueck") == Hueter.EIGEN[9].worte.licht_zurueck and k9.wort("schild") == Hueter.WORTE.schild)
+
 # Zwischensequenzen (4.3): Daten vollständig, Tests zeigen keine, eine erzwungene läuft, pausiert, lässt sich weiterschalten
 # und überspringen (Taste und Gamepad), gilt danach als gesehen und steht unter den Erinnerungen
 func zwischensequenzen() -> void:
@@ -858,6 +985,7 @@ func run() -> void:
 		var l: Array = O.sites.filter(func(s): return s.kind == kind)
 		return l[n] if n < l.size() else {}
 	Spiel.herz = 0.0
+	Spiel.neben = {}
 	O.auto = true
 	O.helfer_talked = true   # der Mensch am Eingang spricht erst in seinem eigenen Abschnitt
 	var fs: Dictionary = site.call("feuer")
@@ -1420,6 +1548,9 @@ func run() -> void:
 	await pruef_start()
 	await pruef_web()
 	await geschichte()
+	waage()
+	hueter_worte()
+	widersprueche()
 	await zwischensequenzen()
 	await pruef_grafik()   # zuletzt: öffnet Fenster (die würfeln ihren Gruß) und soll den Zufall der übrigen Prüfungen nicht verschieben
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])

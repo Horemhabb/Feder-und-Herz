@@ -22,9 +22,9 @@ const ART_SATZ := {"fels": "Lange Gänge, in den Fels geschlagen. Die Luft ist k
 	"katakombe": "Nische an Nische. Wer hier liegt, wartet darauf, dass jemand seinen Namen liest.",
 	"flut": "Das Wasser des Nun ist eingedrungen. Es steht knietief und spiegelt deine Laterne."}
 const KLEINHUETER := {
-	"haut": {"name": "Der Krugträger", "satz": "Er trägt die Krüge hinab, wo niemand sucht."},
-	"guard": {"name": "Der Siegelwächter", "satz": "Er bewacht ein Siegel, dessen Namen er vergessen hat."},
-	"fahl": {"name": "Der Namenschaber", "satz": "Er kratzt Namen von den Wänden, einen nach dem anderen."},
+	"haut": {"name": "Der Krugträger", "mit": "dem Krugträger", "satz": "Er trägt die Krüge hinab, wo niemand sucht."},
+	"guard": {"name": "Der Siegelwächter", "mit": "dem Siegelwächter", "satz": "Er bewacht ein Siegel, dessen Namen er vergessen hat."},
+	"fahl": {"name": "Der Namenschaber", "mit": "dem Namenschaber", "satz": "Er kratzt Namen von den Wänden, einen nach dem anderen."},
 }
 
 var game: Node

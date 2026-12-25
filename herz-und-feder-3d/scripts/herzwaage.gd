@@ -260,7 +260,7 @@ func _tafel_bauen() -> PanelContainer:
 	var h := Spiel.herz
 	var kopf: Label = hud._label("Dein Herz ist %s." % wort(h), 22, farbe(h))
 	v.add_child(kopf)
-	v.add_child(hud._para("Auf der Waage liegt dein Herz gegen die Feder der Maat. Was du tust, macht es leicht oder schwer: Entscheidungen, Seelenkrüge, Feuerschalen.", 16, Hud.PARCH))
+	v.add_child(hud._para("Auf der Waage liegt dein Herz gegen die Feder der Maat. " + Geschichte.neben_satz(), 16, Hud.PARCH))
 	var wirkung := Geschichte.herz_wirkung(h)
 	if h > Geschichte.SCHWER and h < Geschichte.LEICHT:
 		wirkung = "Noch keine Wirkung. Leicht: Kraft kehrt schneller zurück, mehr Erfahrung. Schwer: mehr Schaden und Scherben."
