@@ -4,13 +4,15 @@ extends Node
 # und der Spielstand. Wie in der 2D-Fassung wird nur die Figur gespeichert: Eine Stunde beginnt nach dem Laden von vorn.
 
 const DATEI := "user://spielstand.json"
+const SICHERUNG := "user://spielstand_alt.json"          # der Stand davor: springt ein, wenn DATEI unlesbar ist
+const UNLESBAR := "user://spielstand_unlesbar.json"      # beiseitegelegt statt überschrieben, falls beides nicht zu lesen ist
 var schau_gesehen := false   # „-- --schau“ öffnet den Schaukasten nur beim Start, nicht bei der Rückkehr ins Spiel
 var neu3d := true    # seit 2.5 stammen alle Figuren aus der Figurenfabrik
 const VERSION := 1   # Aufbau des Spielstands (nicht die Fassung)
 # Fassung des Spiels, sichtbar auf dem Titel und im Menü. Bei jeder Änderung, die man im Spiel merkt, erhöhen.
 # Dahinter steht der Bau: GitHub schreibt beim Veröffentlichen Nummer, Zeit und Stand in scripts/bau.gd,
 # am eigenen Rechner steht dort „eigener Stand“. So lässt sich die Webfassung vom PC unterscheiden.
-const FASSUNG := "4.7.1"
+const FASSUNG := "4.7.2"
 
 func fassung_txt() -> String:
 	var bau = load("res://scripts/bau.gd")
@@ -438,24 +440,51 @@ func speichern() -> void:
 		"shards": shards, "evid": evid, "cls": cls, "diff": diff, "hc": hc, "mats": mats, "maxFall": max_fall, "tree": tree,
 		"herz": herz, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys(),
 		"funde": funde, "taschen": taschen, "saat": saat, "handel": handel, "rueck": rueck}
-	var f := FileAccess.open(DATEI, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	# Erst daneben schreiben, dann tauschen: Bricht das Schreiben ab (Absturz, voller Speicher), bleibt der alte Stand heil.
+	var neu := DATEI + ".neu"
+	var f := FileAccess.open(neu, FileAccess.WRITE)
+	if f == null:
+		return
+	var ganz := f.store_string(JSON.stringify(d))
+	f.close()
+	if not ganz:
+		DirAccess.remove_absolute(neu)
+		return
+	if FileAccess.file_exists(DATEI):
+		DirAccess.rename_absolute(DATEI, SICHERUNG)
+	if DirAccess.rename_absolute(neu, DATEI) == OK:
 		hat_stand = true
 
 func loeschen() -> void:
-	if FileAccess.file_exists(DATEI):
-		DirAccess.remove_absolute(DATEI)
+	# auch die Sicherung: sonst stünde eine gefallene Hardcore-Figur beim nächsten Start wieder auf
+	for pfad in [DATEI, SICHERUNG, DATEI + ".neu"]:
+		if FileAccess.file_exists(pfad):
+			DirAccess.remove_absolute(pfad)
 	hat_stand = false
+
+# Einen Spielstand lesen; leer, wenn er fehlt oder nicht zu gebrauchen ist
+func _stand_lesen(pfad: String) -> Dictionary:
+	if not FileAccess.file_exists(pfad):
+		return {}
+	var leser := JSON.new()   # statt JSON.parse_string: das schriebe bei einer kaputten Datei einen Fehler ins Protokoll
+	if leser.parse(FileAccess.get_file_as_string(pfad)) != OK or not (leser.data is Dictionary):
+		return {}
+	var d: Dictionary = leser.data
+	if int(d.get("v", 0)) != VERSION or not CLS.has(d.get("cls", "")):
+		return {}
+	return d
 
 func laden() -> void:
 	hat_stand = false
-	if not FileAccess.file_exists(DATEI):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
-	if not (d is Dictionary) or int(d.get("v", 0)) != VERSION or not CLS.has(d.get("cls", "")):
-		return
+	var d := _stand_lesen(DATEI)
+	if d.is_empty():
+		# Den unlesbaren Stand nie überschreiben: Er kommt beiseite, und die Sicherung springt ein.
+		if FileAccess.file_exists(DATEI):
+			DirAccess.rename_absolute(DATEI, UNLESBAR)
+		d = _stand_lesen(SICHERUNG)
+		if d.is_empty():
+			return
+		print("SPIELSTAND: war nicht zu lesen, die Sicherung ist eingesprungen")
 	cls = d.cls
 	diff = clampi(int(d.get("diff", 0)), 0, 2)
 	hc = bool(d.get("hc", false))

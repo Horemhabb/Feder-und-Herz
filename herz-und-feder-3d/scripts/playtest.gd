@@ -1160,6 +1160,12 @@ func run() -> void:
 	await key(KEY_ESCAPE)
 	await wait(0.2)
 	check("Esc auf einer Unterseite führt zurück ins Menü", G3.hud.menu_open and G3.hud.menue.seite == "")
+	# 4.7.2: Pflichthinweise, ohne die das Spiel nicht öffentlich stehen dürfte
+	G3.hud.menue.geh("mitwirkende")
+	await wait(0.2)
+	var hinweise := " ".join(PackedStringArray(G3.hud.menue.find_children("*", "Label", true, false).map(func(l): return l.text)))
+	check("Mitwirkende: Gomo Sounds, ElevenLabs, Schriften und der Lizenztext von Godot stehen da",
+		["gomosounds.com", "ElevenLabs", "Almendra", "Permission is hereby granted", "FreeType"].all(func(t): return hinweise.contains(t)))
 	G3.hud.menue.geh("einstellungen")
 	await wait(0.2)
 	shot("einstellungen")
@@ -2506,6 +2512,7 @@ func pruef_verlaesslich(G: Node) -> void:
 	for i in Stunden.ACT.size():
 		if str(Stunden.ACT[i].boss.get("look", "")) == "koenig":
 			koenig = i
+	_spielstand_netz()
 	check("Verlässlich: es gibt die Stunde des Königs ohne Namen", koenig >= 0)
 	check("Verlässlich: die Figur hat den Sonnenrichter noch nicht", not Beuteplan.hat_legende("sun"))
 	var probe := Spiel.new_item(4, 3, {"slot": "waffe", "leg": "sun"})
@@ -3006,3 +3013,37 @@ func _im_bild(c: Control) -> bool:
 	var vs := get_viewport().get_visible_rect().size
 	var r := c.get_global_rect()
 	return r.position.x >= -0.5 and r.position.y >= -0.5 and r.end.x <= vs.x + 0.5 and r.end.y <= vs.y + 0.5
+
+# Spielstand (4.7.2): ein kaputter Stand wird nicht überschrieben, die Sicherung springt ein, Löschen löscht beides
+func _spielstand_netz() -> void:
+	var vorher := {}
+	for pfad in [Spiel.DATEI, Spiel.SICHERUNG, Spiel.UNLESBAR]:
+		if FileAccess.file_exists(pfad):
+			vorher[pfad] = FileAccess.get_file_as_string(pfad)
+	var scherben := Spiel.shards
+	Spiel.speichern()
+	Spiel.speichern()
+	check("Spielstand: neben dem Stand liegt der Stand davor", FileAccess.file_exists(Spiel.SICHERUNG) and not FileAccess.file_exists(Spiel.DATEI + ".neu"))
+	_datei_schreiben(Spiel.DATEI, "{\"v\":1,\"cls\":\"")   # mitten im Schreiben abgebrochen
+	Spiel.shards = -1
+	Spiel.laden()
+	check("Spielstand: ist er unlesbar, springt die Sicherung ein", Spiel.hat_stand and Spiel.shards == scherben)
+	check("Spielstand: der unlesbare ist beiseitegelegt, nicht überschrieben", FileAccess.file_exists(Spiel.UNLESBAR) and FileAccess.get_file_as_string(Spiel.UNLESBAR).length() < 40)
+	Spiel.speichern()
+	Spiel.speichern()
+	Spiel.loeschen()
+	Spiel.laden()
+	check("Spielstand: gelöscht bleibt gelöscht, auch die Sicherung (Hardcore)", not Spiel.hat_stand and not FileAccess.file_exists(Spiel.SICHERUNG))
+	for pfad in [Spiel.DATEI, Spiel.SICHERUNG, Spiel.UNLESBAR]:
+		if vorher.has(pfad):
+			_datei_schreiben(pfad, vorher[pfad])
+		elif FileAccess.file_exists(pfad):
+			DirAccess.remove_absolute(pfad)
+	Spiel.shards = scherben
+	Spiel.laden()
+	Spiel.speichern()
+
+func _datei_schreiben(pfad: String, inhalt: String) -> void:
+	var f := FileAccess.open(pfad, FileAccess.WRITE)
+	f.store_string(inhalt)
+	f.close()

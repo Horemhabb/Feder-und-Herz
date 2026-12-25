@@ -210,6 +210,13 @@ erkennt, dazu warme Lichtinseln. Alles spielt im alten Ägypten.
 - Geprüft und verworfen: Eckenverschattung (SSAO). Mit derselben Karte (`-- --seed=4242`) verglichen, ergab sie im
   Web-Renderer keinen sichtbaren Unterschied.
 
+### Fassung 4.7.2: Verlässlich und mit Dank
+
+- **Spielstand mit Netz:** Neben dem Stand liegt immer der Stand davor. Ist der neue nicht zu lesen (Absturz beim
+  Schreiben), springt der alte ein; der kaputte wird beiseitegelegt, nie überschrieben.
+- **Menü › „Mitwirkende und Lizenzen“:** Dank und Pflichthinweise (Gomo Sounds, Godot, Schriften). Ganze Übersicht samt
+  offener Fragen: `LIZENZEN.md`.
+
 ### Fassung 4.7.1: Klassenwahl mit Fähigkeitszeichen
 
 - Auf dem Titel zeigt jede Klasse ihre fünf Fähigkeiten als Zeichen statt einer Zeile mit Namen.
