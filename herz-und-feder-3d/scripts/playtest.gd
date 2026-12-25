@@ -2060,6 +2060,7 @@ func pruef_wirtschaft() -> void:
 	var e := Beuteplan.schaetzen(G)
 	check("Beute: höchstens %.1f Teile in dieser Stunde, kaum Graues (%.1f Teile, grau %.1f, %.0f Scherben)" % [Beuteplan.ZIEL, e.teile, e.rar[0], e.scherben],
 		e.teile <= Beuteplan.ZIEL and e.rar[0] < 1.0 and e.scherben > 200.0)
+	_durststrecken(G)
 	var hs: Array = G.orte.sites.filter(func(s): return s.kind == "haendler")
 	check("Händler steht in der Stunde nahe am Eingang (%s)" % (Haendler.fuer(Spiel.fall).name), hs.size() == 1 and hs[0].pos.distance_to(G.start_pos) < 40.0)
 	if hs.is_empty():
@@ -3515,3 +3516,34 @@ func _datei_schreiben(pfad: String, inhalt: String) -> void:
 	var f := FileAccess.open(pfad, FileAccess.WRITE)
 	f.store_string(inhalt)
 	f.close()
+
+func _durststrecken(G: Node) -> void:
+	# 4.8.2: Durststrecken enden. Dreimal dieselbe Lage: nackte Figur, wenig an, gut ausgerüstet; sonst fällt hier nichts
+	var eq0: Dictionary = Spiel.eq
+	var bag0: Array = Spiel.bag
+	var opfer: Array = G.foes.filter(func(f): return f != G.boss and f.elite == "" and not f.summoned)
+	var find0: float = Spiel.S.find
+	Spiel.S.find = 0.0
+	var gezaehlt := []
+	for an in [0, 2, 6]:
+		Spiel.eq = {}
+		Spiel.bag = []
+		for s in Daten.SLOTS.slice(0, an):
+			Spiel.eq[s] = Spiel.new_item(1, 1, {"slot": s})
+		Spiel.durst = 0
+		var n := 0
+		while n < 40 and not opfer.is_empty():
+			n += 1
+			var vor: int = G.loot.filter(func(b): return is_instance_valid(b) and b.kind == "item").size()
+			Beuteplan.gegner(G, opfer[0])
+			if G.loot.filter(func(b): return is_instance_valid(b) and b.kind == "item").size() > vor:
+				break
+		gezaehlt.append(n)
+	Spiel.eq = eq0
+	Spiel.bag = bag0
+	Spiel.S.find = find0
+	for b in G.loot:
+		if is_instance_valid(b):
+			b.queue_free()
+	G.loot.clear()
+	check("Beute: jede Durststrecke endet (nach %s Gegnern)" % str(gezaehlt), gezaehlt == [Beuteplan.DURST_ERSTES, Beuteplan.DURST_WENIG, Beuteplan.DURST_SONST])

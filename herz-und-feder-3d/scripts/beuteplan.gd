@@ -13,7 +13,20 @@ class_name Beuteplan
 # Grundsätze: lieber seltener, dafür brauchbar. Gewöhnliches fällt kaum noch; was fällt, ist öfter für den Platz, an
 # dem die Figur am schwächsten ist (KLUG); der Hüter gibt zwei gute Teile statt vier mittelmäßiger.
 
-const ZIEL := 9.0            # höchstens so viele Teile in einer Stunde, auch wenn viele Champions darin sind (Spieltest)
+# 4.8.2, vom Auftraggeber gefunden: vier Minuten gespielt, kein Teil. Rund 90 Gegner der ersten Stunde ließen zusammen im
+# Mittel ein halbes fallen. Darum endet jede Durststrecke: Nach so vielen besiegten Gegnern ohne neues Teil (gleich woher)
+# kommt eines sicher, magisch und für den schwächsten Platz. Wer noch wenig trägt, wartet kürzer.
+const DURST_ERSTES := 3      # noch gar nichts an und nichts in der Tasche
+const DURST_WENIG := 8       # weniger als DURST_PLAETZE Teile angelegt
+const DURST_SONST := 18
+const DURST_PLAETZE := 4
+
+static func durst_grenze() -> int:
+	if Spiel.eq.is_empty() and Spiel.bag.is_empty():
+		return DURST_ERSTES
+	return DURST_WENIG if Spiel.eq.size() < DURST_PLAETZE else DURST_SONST
+
+const ZIEL := 12.0           # (bis 4.8.1: 9) höchstens so viele Teile in einer Stunde, auch wenn viele Champions darin sind (Spieltest)
 
 # gewöhnliche Gegner: Anteil an der Fundchance ihrer Art (Daten.ET.drop); vorher das Ganze
 const GEGNER_TEIL := 0.06
@@ -85,6 +98,7 @@ static func gegner(game: Node, f: Foe) -> void:
 		if randf() < 0.07:
 			game.drop("blood", at)
 		return
+	Spiel.durst += 1   # drop_item und truhe setzen ihn auf null
 	if el:
 		if randf() < CHAMP_LEGENDE * Spiel.S.find:
 			game.drop_item(at, Spiel.new_item(n, 3))
@@ -92,6 +106,8 @@ static func gegner(game: Node, f: Foe) -> void:
 			game.drop_item(at, teil(n, 1))
 	elif randf() < T.drop * GEGNER_TEIL * Spiel.S.find:
 		game.drop_item(at, teil(n, 1 if randf() < GEGNER_MAGISCH else 0))
+	if Spiel.durst >= durst_grenze():
+		game.drop_item(at, Spiel.new_item(n, 1, {"slot": schwacher_platz()}))
 	if randf() < GEGNER_SCHERBEN:
 		game.drop("shard", at, randi_range(GEGNER_SCHERBEN_MENGE[0], GEGNER_SCHERBEN_MENGE[1]) * (CHAMP_SCHERBEN_MAL if el else 1) * game._shard_mul())
 	if el and randf() < 0.4:
@@ -177,6 +193,7 @@ static func truhe(T: int, mul: int) -> Dictionary:
 		its.append(teil(n, 3 if T == 2 and randf() < 0.3 else R.rar))
 		if randf() < R.zwei:
 			its.append(teil(n, R.rar))
+		Spiel.durst = 0
 	return {"its": its, "sh": randi_range(R.sh[0], R.sh[1]) * mul}
 
 # ---------------------------------------------------------------- Rechnung
@@ -224,6 +241,12 @@ static func schaetzen(game: Node) -> Dictionary:
 	var kruege: int = game.orte.count("krug")
 	dazu.call("Krüge", kruege * 0.5 * KRUG_TEIL, 1)
 	out.scherben += kruege * 0.5 * (12 + 6 * Spiel.fall)
+	# Durststrecken (4.8.2): Fällt je Gegner mit Anteil r ohnehin ein Teil, endet nach DURST_SONST leeren Gegnern eine Strecke
+	var zahl: int = game.foes.filter(func(f): return f != game.boss and not f.summoned).size()
+	if zahl > 0:
+		var r: float = clampf(out.teile / zahl, 0.001, 0.9)
+		var leer := pow(1.0 - r, DURST_SONST)
+		dazu.call("Durst", zahl * r * leer / (1.0 - leer), 1)
 	out.scherben += game.breakables.size() * 0.34 * 2.0
 	if game.leben:
 		out.scherben += game.leben.funde.filter(func(f): return not f.has("fuer")).size() * (4 + 2 * Spiel.fall)
