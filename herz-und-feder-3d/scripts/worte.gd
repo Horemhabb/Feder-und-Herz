@@ -110,7 +110,7 @@ const BISHER := ["",
 # Stunden mit zwei Fassungen: welche Entscheidung sie wählt
 const BISHER_WAHL := {7: 6, 12: 11}
 
-const SO_GEHT_ES := "So geht es: Besiege die Gegner dieser Stunde, bis sich ihr Hüter zeigt. Fällt er, öffnet sich die Pforte zur nächsten Stunde. Am Eingang wartet jemand, der dir mehr erzählen kann, und daneben steht die Werkstatt des Ptah für deine Ausrüstung."
+const SO_GEHT_ES := "So geht es: Besiege die Gegner, bis sich ihr Hüter zeigt. Fällt er, öffnet sich die Pforte zur nächsten Stunde."
 
 static var stapel := {}
 

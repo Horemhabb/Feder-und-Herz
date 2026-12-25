@@ -372,10 +372,12 @@ func begin() -> void:
 	Spiel.speichern()
 	hud.banner(hdef.name, Stunden.case_no(Spiel.fall))
 	if Stunden.hour_of(Spiel.fall) in [1, 5, 9] and not Spiel.gesehen("akt_%d_n%d" % [Stunden.akt(Spiel.fall), Stunden.night_of(Spiel.fall)]):
-		# Akttafel (4.0): Zu Beginn jedes Aktes steht groß, wohin er führt
+		# Akttafel (4.0): Zu Beginn jedes Aktes steht groß, wohin er führt. Seit 4.8.1 erst, wenn der Name der Stunde
+		# verklungen ist, und nicht vor der allerersten Stunde: Dort haben Auftakt und Tafel eben dasselbe erzählt.
 		Spiel.merke("akt_%d_n%d" % [Stunden.akt(Spiel.fall), Stunden.night_of(Spiel.fall)])
-		var A: Dictionary = Stunden.AKTE[Stunden.akt(Spiel.fall)]
-		hud.announce(null, A.nr, A.name, A.txt + " " + A.eigen, 8.0, Stunden.akt_bild(Stunden.akt(Spiel.fall)))
+		if Spiel.fall > 1:
+			var A: Dictionary = Stunden.AKTE[Stunden.akt(Spiel.fall)]
+			hud.nach_banner(func(): hud.announce(null, A.nr, A.name, A.txt + " " + A.eigen, 8.0, Stunden.akt_bild(Stunden.akt(Spiel.fall))))
 	# noch nichts gelernt (neue Figur): der Fähigkeitenbaum öffnet sich von selbst, sonst stünde man ohne alles da
 	var test := autotest != null or "--playtest" in OS.get_cmdline_user_args() or "--klassentest" in OS.get_cmdline_user_args() or "--bosstest" in OS.get_cmdline_user_args() or Fotos.laeuft() or Leistung.laeuft()
 	if not test and Spiel.tree_points() > 0 and not hero.ORDER.any(func(i): return i != "potion" and Spiel.gelernt(i)):
@@ -1138,6 +1140,13 @@ func zum_titel() -> void:
 	Spiel.speichern()
 	restart(false)
 
+func zum_schaukasten() -> void:
+	Spiel.speichern()
+	Spiel.skip_intro = false
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://schau.tscn")
+
 func toggle_tree() -> void:
 	if not started or hero.dead:
 		return
@@ -1486,21 +1495,10 @@ func _pet_tick(delta: float) -> void:
 
 func spawn_bolt(pos: Vector3, dir: Vector3, dmg: float, speed: float, col := Color(0.95, 0.55, 0.9), life := 3.2) -> void:
 	# ohne eigenes Licht: ein Geschossring des Hüters hätte sonst zwanzig Lichter auf einmal
-	var n := Node3D.new()
-	var m := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.24
-	sm.height = 0.48
-	sm.radial_segments = 10
-	sm.rings = 5
-	m.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = col
-	m.material_override = mat
-	n.add_child(m)
+	var n := Wirkung.geschoss(col)   # glühender Kern mit Schweif in der Farbe des Schützen (4.8.1)
 	add_child(n)
 	n.global_position = pos
+	Wirkung.geschoss_richten(n, dir, cam.global_basis)
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	bolts.append({"n": n, "v": dir * speed, "dmg": dmg, "life": life})
 
@@ -1546,11 +1544,11 @@ func _drops(f: Foe) -> void:
 	else:
 		Beuteplan.gegner(self, f)
 
-func _drop_page(at: Vector3) -> void:
+func _drop_page(at: Vector3, to := Vector3.INF) -> void:
 	var lying := loot.filter(func(b): return b.kind == "page").map(func(b): return b.page)
 	for i in Daten.EVID.size():
 		if not Spiel.evid.has(i) and not lying.has(i):
-			var b := drop("page", at)
+			var b := drop("page", at, 1, "", to)
 			b.page = i
 			return
 
@@ -1574,13 +1572,14 @@ func drop(kind: String, at: Vector3, amount := 1, m := "", to := Vector3.INF) ->
 	loot.append(b)
 	return b
 
-func drop_item(at: Vector3, it: Dictionary, to := Vector3.INF) -> void:
+# geprueft: „to“ ist schon als freie Stelle ausgesucht (Beuteplan.hueter_ort) und gilt, auch wenn von „at“ kein gerader Weg hinführt
+func drop_item(at: Vector3, it: Dictionary, to := Vector3.INF, geprueft := false) -> void:
 	var b := Beute.new()
 	b.kind = "item"
 	b.item = it
 	b.von = at
 	add_child(b)
-	b.global_position = _spot(at) if to == Vector3.INF else (to if walkable(at, to) else _spot(at))
+	b.global_position = _spot(at) if to == Vector3.INF else (to if geprueft or walkable(at, to) else _spot(at))
 	loot.append(b)
 	if it.rar >= 2:
 		sfx.play_at("udjat" if it.rar == 3 else "ui", b.global_position, 0.05, -4.0 if it.rar == 2 else 0.0)
@@ -2064,12 +2063,16 @@ func _aktende_lohn() -> void:
 	hud.show_dialog("ENDE DES ERSTEN AKTES", "Der Abstieg", "", rueck, wahl, "", Stunden.akt_bild(1), Geschichte.akt1_bilder(), true)
 
 # Scheintür: durch sie gehen die Toten zwischen den Welten
+# wohin die Pforte ihr Gesicht wendet
+func pforte_vorn(pos: Vector3) -> Vector3:
+	var zu := start_pos - pos
+	return Vector3(0, 0, 1) if zu.z >= zu.x else Vector3(1, 0, 0)
+
 func _build_gate(pos: Vector3) -> void:
 	# Pylon in Stein und Farbe dieser Stunde; am Ende eines Aktes (Stunde 4, 8, 12) größer
 	# Die Kamera schaut immer schräg von +X/+Z herab. Darum wendet die Pforte ihr Gesicht (den gemalten Blick) einer
 	# dieser beiden Achsen zu, und zwar der, die eher zum Eingang der Stunde weist: So sieht man sie nie von hinten.
-	var zu := start_pos - pos
-	var rot := 0.0 if zu.z >= zu.x else PI / 2
+	var rot := 0.0 if pforte_vorn(pos).z > 0.5 else PI / 2
 	var stein: Material = surf(Welt.LOOK.get(karte.kind if karte.indoor else "", Welt.LOOK[""]).wall)
 	var aktende := Stunden.hour_of(Spiel.fall) % 4 == 0
 	var pf := Deko.pforte(self, pos + Vector3(0, -7.5, 0), rot, stein, Stunden.def(Spiel.fall + 1), aktende)
@@ -2428,7 +2431,8 @@ func interagieren() -> bool:
 		orte.thot_reden()
 	elif orte.near_werkstatt() and not orte.near_helfer() and not orte.near_npc():
 		orte.werkstatt_oeffnen()
-	elif not Haendler.nah(self).is_empty() and not orte.near_npc():
+	elif not Haendler.nah(self).is_empty() and not orte.near_npc() and not (orte.near_helfer()
+			and hero.global_position.distance_to(orte.helfer.pos) < hero.global_position.distance_to(Haendler.nah(self).pos)):
 		Haendler.oeffnen(self)   # Händler der Stunde (4.4)
 	elif orte.near_helfer() and (not orte.near_npc() or hero.global_position.distance_to(orte.helfer.pos) < hero.global_position.distance_to(orte.npc.pos)):
 		orte.talk_helfer()
@@ -2520,7 +2524,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if not bp.is_empty() and mouse_ground().distance_to(bp.n.global_position) < 1.6:
 			leben.auftrag_reden(bp)
 			return
-	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.helfer_talked and orte.near_helfer() \
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.near_helfer() \
 			and mouse_ground().distance_to(orte.helfer.pos) < 1.8 and not hud.mouse_over_ui():
 		orte.talk_helfer()
 		return
@@ -2798,6 +2802,7 @@ func _physics_process_innen(delta: float) -> void:
 			if Spiel.has_leg("mirror") and randf() < 0.25:
 				# Spiegel der Hathor: das Geschoss fliegt zum Schützen zurück
 				b.v = -b.v * 1.6
+				Wirkung.geschoss_richten(n, b.v, cam.global_basis)
 				b.dmg *= 1.6
 				b.life = 1.6
 				b["hero"] = true

@@ -648,6 +648,62 @@ func einfuehrung() -> void:
 	alle.call("beute")
 	E.ereignis("beute")
 	check("Einführung: erste aufgehobene Beute erledigt ihren Hinweis", E.fertig("beute"))
+	# 3b. kein Hinweis kehrt ständig wieder (4.8.1): zweimal in Ruhe gelesen genügt, sonst höchstens viermal gezeigt
+	var herz0: float = Spiel.herz
+	var kommt_und_geht := func(steht: float) -> bool:
+		Spiel.herz = 5.0
+		E.pause_t = 0.0
+		E.tick(0.1)
+		var da: bool = E.aktuell == "waage"
+		E.tick(steht)
+		Spiel.herz = 0.0
+		E.tick(0.1)
+		return da
+	var lesen: float = Einfuehrung.lesezeit(E._def("waage").text) + 0.1
+	var male: Array = []
+	for steht in [lesen, 0.2]:
+		alle.call("waage")
+		for k in Spiel.wissen.keys():
+			if str(k).begins_with("ef_waage_"):
+				Spiel.wissen.erase(k)
+		var n := 0
+		for i in 8:
+			if kommt_und_geht.call(steht):
+				n += 1
+		male.append(n)
+		male.append(E.fertig("waage"))
+	Spiel.herz = herz0
+	check("Einführung: ein Hinweis kommt höchstens zweimal, wenn man ihn lesen konnte (%.1f s), sonst höchstens viermal (%s)" % [lesen, male],
+		male == [2, true, 4, true] and lesen > 4.0)
+	E._verbergen(true)
+	# 3c. lange Erklärzeilen brechen um, bleiben im Bild und über der Leiste; der Hinweis rückt darüber (4.8.1)
+	var lang := ""
+	for e in Lexikon.W:
+		if str(e.txt).length() > lang.length():
+			lang = "%s: %s" % [e.name, e.txt]
+	G.hud.toast(lang, 3.0)
+	await wait(0.4)
+	alle.call("laufen")
+	E.start_pos = Vector3.INF
+	E.tick(0.1)
+	E.tick(0.1)
+	await wait(0.1)
+	var tr: Rect2 = G.hud.l_toast.get_global_rect()
+	var pr: Rect2 = E.panel.get_global_rect()
+	check("Meldung: die längste Erklärung (%d Zeichen, %d Zeilen) bleibt im Bild und über der Leiste, der Hinweis darüber" % [lang.length(), G.hud.l_toast.get_line_count()],
+		G.hud.l_toast.get_line_count() > 1 and tr.size.x <= 740.0 and tr.position.x >= 0.0 and tr.end.x <= G.hud.root.size.x
+		and tr.end.y <= G.hud._bild_rect(G.hud.leiste).position.y and pr.end.y <= tr.position.y + 2.0)
+	shot("erklaerzeile")
+	G.hud.toast("", 0.1)
+	E._verbergen(true)
+	# 3d. die Akttafel wartet, bis der Name der Stunde verklungen ist (4.8.1)
+	var dran := [false]
+	G.hud.banner("Probe", "", 0.2)
+	G.hud.nach_banner(func(): dran[0] = G.hud.banner_box.modulate.a < 0.05)
+	await wait(0.4)
+	var gewartet: bool = not dran[0]
+	await wait(1.6)
+	check("Akttafel: erst, wenn der Schriftzug der Stunde fort ist", gewartet and dran[0])
 	# 4. abgeschaltet: es erscheint nichts, auch nicht der erste Hinweis
 	for id in Einfuehrung.REIHE:
 		Spiel.wissen.erase("ef_" + id)
@@ -1066,9 +1122,13 @@ func run() -> void:
 	Spiel.fall = fall0
 	# Leute und ihre Sorgen: der Hirte und seine drei Schafe
 	O.helfer_talked = false
-	O.helfer.asked = false
 	h.global_position = O.helfer.pos + Vector3(2.0, 0, 0)
-	await wait(0.5)
+	await wait(0.8)
+	# 4.8.1: wer um etwas bittet, spricht einen nicht mehr von selbst an; sein Schild nennt die Taste
+	check("wer um etwas bittet, wartet, bis man ihn anspricht (Schild „%s“)" % O.helfer.label2.text,
+		G.hud.overlay == null and not get_tree().paused and O.helfer.label.visible and O.helfer.label2.visible and "Taste E" in O.helfer.label2.text)
+	await key(KEY_E)
+	await wait(0.3)
 	check("ein Mensch am Eingang bittet um Hilfe (%s, %s)" % [O.L.wer, O.L.was], G.hud.overlay != null and get_tree().paused and G.hud.dialog_opts.size() == 1)
 	shot("hirte")
 	await key(KEY_E)
@@ -1186,9 +1246,29 @@ func run() -> void:
 	check("zwei Sekunden später greift am Start niemand an", h.hp == h.max_hp)
 	shot("rueckkehr")
 	# Hüter fällen, Pforte, „Noch bleiben“, dann durchgehen mit Mausklick, Ende, Neustart
+	var lag_schon: Array = G.loot.duplicate()
+	var hueter_pos: Vector3 = G.boss.global_position
 	G.boss.hit(99999.0, h.global_position)
+	# nur, was aus ihm springt (mit ihm fallen auch andere, die ihre eigene Beute lassen)
+	var beute: Array = G.loot.filter(func(b): return not lag_schon.has(b) and b.von.distance_to(hueter_pos) < 0.1)
 	await wait(3.6)
 	check("Pforte steht", G.gate != null)
+	# 4.8.1: die Beute des Hüters liegt vor den Stufen der Pforte, auf freiem Boden, nicht darin oder dahinter
+	var tor: Vector3 = G.gate.global_position
+	var tor_v: Vector3 = G.pforte_vorn(tor)
+	var schlecht: Array = []
+	for b in beute:
+		if not is_instance_valid(b):
+			continue   # schon aufgehoben
+		var bd: Vector3 = b.global_position - tor
+		if bd.dot(tor_v) < 2.6 or bd.length() > 11.0 or G.astar.is_point_solid(G._sub(b.global_position)):
+			schlecht.append("%s %s" % [b.kind, bd])
+	var teile: Array = beute.filter(func(b): return is_instance_valid(b) and b.kind == "item")
+	var eng := 99.0
+	for i in teile.size():
+		for j in i:
+			eng = minf(eng, teile[i].global_position.distance_to(teile[j].global_position))
+	check("Hüterbeute: %d Stücke liegen frei vor der Pforte, die Schilder mit Platz (daneben: %s)" % [beute.size(), schlecht], beute.size() >= 4 and schlecht.is_empty() and eng > 1.2)
 	check("nach dem Hüter wieder die Musik der Stunde", G.sfx.satz == "mus_a1")
 	check("an der Pforte: Hüter-Aufgabe erledigt", G.orte.quest("hueter").done or G.gate != null)
 	h.global_position = G.gate.global_position + Vector3(0.5, 0, 1.0)

@@ -554,6 +554,12 @@ func _status() -> void:
 func ende() -> void:
 	vorbei = true
 	_aufraeumen()
+	# Bannkreis und Lichtscheibe vergehen mit ihm; bis 4.8.0 blieben sie um die Pforte und die Beute liegen
+	for z in [bannkreis, schein]:
+		if z != null and is_instance_valid(z):
+			var tw: Tween = z.create_tween()
+			tw.tween_property(z, "scale", Vector3.ONE * 0.01, 0.6).set_ease(Tween.EASE_IN)
+			tw.tween_callback(z.hide)
 	if art == "wisp" and licht_gedimmt:
 		g.float_text(h().global_position + Vector3(0, 2.6, 0), wort("licht_zurueck"), Color(1.0, 0.85, 0.5), 1.2)
 	_laterne(false)

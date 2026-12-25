@@ -38,6 +38,8 @@ var antwort_btns: Array = [] # dieselben Antworten als Knöpfe (Gamepad: Steuerk
 var herz_alt := 999.0
 var ann_queue: Array = []   # Ankündigungen, die noch anstehen
 var ann_box: Control
+var l_steuerung: Label         # Handy: der Satz zur Steuerung oben rechts
+var knopfreihe: HBoxContainer   # Handy: Menü, Tasche, Fähigkeiten
 var punkt_btn: Button       # Schild „Fähigkeitenpunkt frei“ über der Leiste (sechs Sekunden nach dem Aufstieg, unter der Maus)
 var punkt_siegel: Control   # Klickfläche über dem Goldsiegel am Ende des Erfahrungsbalkens (gezeichnet in erfahrung.gd)
 var punkt_ueber := false
@@ -90,6 +92,7 @@ var secondary: Callable
 var primary_btn: Button
 var banner_tw: Tween
 var toast_tw: Tween
+var meldung_unten := -258.0   # Unterkante der Meldung, vom unteren Bildrand; am Handy tiefer, dort steht sonst die Figur
 var menu_open := false
 var menue: Menue
 var bag_open := false
@@ -176,7 +179,9 @@ func _ready() -> void:
 				tree_btn = b
 		root.add_child(kurz)
 	else:
+		# nur, bis die ersten Kämpfe geschlagen sind (4.8.1, _steuerung_tick); nachzulesen im Menü › Steuerung
 		var hint := _label("Finger halten: laufen · Gegner antippen: angreifen · Fähigkeiten unten antippen", 15, PARCH)
+		l_steuerung = hint
 		hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		hint.position = Vector2(-560, 14)
@@ -185,6 +190,7 @@ func _ready() -> void:
 	if game.touch:
 		# ohne Tastatur: Grafik, Ton und Bildrate als Knöpfe
 		var row := HBoxContainer.new()
+		knopfreihe = row
 		row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		row.position = Vector2(-580, 38)
 		row.custom_minimum_size = Vector2(560, 0)
@@ -259,8 +265,16 @@ func _ready() -> void:
 	root.add_child(toasts)
 	l_toast = _label("", 18, PARCH)
 	l_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	l_toast.position = Vector2(-300, -286)
-	l_toast.custom_minimum_size = Vector2(600, 0)
+	# feste Breite, bricht um und wächst nach oben (4.8.1): die Unterkante bleibt über der Leiste, nichts läuft aus dem Bild
+	var mb := 300.0 if game.touch else 360.0
+	if game.touch:
+		meldung_unten = -200.0
+	l_toast.offset_left = -mb
+	l_toast.offset_right = mb
+	l_toast.offset_top = meldung_unten
+	l_toast.offset_bottom = meldung_unten
+	l_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	l_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l_toast.modulate.a = 0.0
 	l_toast.add_theme_constant_override("outline_size", 6)
@@ -385,7 +399,7 @@ func _ready() -> void:
 		ab.focus_mode = Control.FOCUS_NONE
 		Zier.knopf_stil(ab, "zweit", 15)
 		ab.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		ab.position = Vector2(-150, -96)
+		ab.position = Vector2(-176, -234)   # über der Kraftkugel, nicht darauf (4.8.1)
 		ab.custom_minimum_size = Vector2(132, 78)
 		ab.pressed.connect(func(): game.hero.dodge())
 		root.add_child(ab)
@@ -1090,9 +1104,23 @@ func refresh() -> void:
 		gelernt_wartet = []
 	if boss_box.visible:
 		_hueter_leiste_tick()
+	_steuerung_tick()
 	_champion_tick()
 	if l_fps.visible:
 		l_fps.text = "%d Bilder/s · Grafik %s" % [Engine.get_frames_per_second(), "niedrig" if game.low_gfx else "hoch"]
+
+# Der Satz zur Steuerung am Handy geht nach den ersten Kämpfen für immer (gemerkt je Figur) und macht der Hüterleiste Platz
+const STEUERUNG_KAEMPFE := 4
+func _steuerung_tick() -> void:
+	if l_steuerung == null:
+		return
+	if game.kills >= STEUERUNG_KAEMPFE or Spiel.max_fall > 1:
+		Spiel.merke("steuerung_gesagt")
+	if Spiel.gesehen("steuerung_gesagt"):
+		l_steuerung.queue_free()
+		l_steuerung = null
+	else:
+		l_steuerung.visible = not boss_box.visible
 
 func toggle_fps() -> void:
 	l_fps.visible = not l_fps.visible
@@ -1192,6 +1220,22 @@ func _hueter_leiste() -> void:
 	l_ansage.modulate.a = 0.0
 	root.add_child(l_ansage)
 
+# Handy: der freie Streifen oben zwischen Aufgaben und Knopfreihe (von, bis); am Rechner die ganze Breite
+func handy_luecke() -> Vector2:
+	if knopfreihe == null:
+		return Vector2(0.0, root.size.x)
+	return Vector2(aufgaben.get_global_rect().end.x + 10.0, (knopfreihe.get_child(0) as Control).get_global_rect().position.x - 10.0)
+
+# Handy: die Leiste passt sich zwischen Aufgaben und Knopfreihe ein, damit „Menü“ frei bleibt (4.8.1)
+func _hueter_leiste_platz() -> void:
+	if knopfreihe == null:
+		return
+	var l := handy_luecke()
+	var bw := clampf(l.y - l.x, 300.0, 520.0)
+	boss_box.custom_minimum_size.x = bw
+	boss_box.offset_left = (l.x + l.y - bw) / 2.0 - root.size.x / 2.0
+	boss_box.offset_right = boss_box.offset_left + bw
+
 func boss_show(b: Foe) -> void:
 	l_boss.text = b.K.name
 	var M: Dictionary = Hueter.muster_von(b)
@@ -1211,6 +1255,7 @@ func boss_show(b: Foe) -> void:
 		if auftritt_fuer != b.get_instance_id():
 			auftritt_fuer = b.get_instance_id()
 			_hueter_auftritt(boss_bild.texture, b.K.name, bei, Stunden.hour_of(Spiel.fall))
+	_hueter_leiste_platz()
 	boss_box.visible = true
 	champ_box.visible = false
 	_hueter_leiste_tick()
@@ -1252,31 +1297,31 @@ func _hueter_auftritt(tex: Texture2D, name: String, bei: String, stunde: int) ->
 	v.add_theme_constant_override("separation", 4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
-	# unter der Karte; auf dem Handy kleiner (die Oberfläche ist dort anderthalbmal so groß, unten rechts liegt „Ausweichen“)
-	var bw := 110.0 if game.touch else 230.0
+	# unter der Karte; auf dem Handy kleiner und links neben „Ausweichen“ (die Oberfläche ist dort anderthalbmal so groß)
+	var bw := 96.0 if game.touch else 230.0
 	p.custom_minimum_size = Vector2(bw + 20.0, 0)
-	p.position = Vector2(-28, 218 if game.touch else 250)   # rechte Kante; die Breite wächst nach links
+	p.position = Vector2(-182 if game.touch else -28, 218 if game.touch else 250)   # rechte Kante; die Breite wächst nach links
 	var rahmen := _bild_rahmen(Vector2(bw, bw * 720.0 / 560.0), 2, "")
 	rahmen.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(rahmen.get_child(0) as TextureRect).texture = tex
 	v.add_child(rahmen)
-	if not game.touch:   # auf dem Handy reicht der Name, sonst stieße das Bild an die Kugel unten rechts
+	if not game.touch:   # auf dem Handy nur das Bild: Name und Beiname stehen schon in der Leiste und im Schriftzug
 		var stamp := _label("HÜTER DER %sN STUNDE" % Stunden.ORD[clampi(stunde - 1, 0, 11)].to_upper(), 15, GOLD)
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stamp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		stamp.custom_minimum_size = Vector2(bw, 0)
 		v.add_child(stamp)
-	var nm := _label(name, 18 if game.touch else 22, Zier.GOLD_HELL, "fett")
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	nm.custom_minimum_size = Vector2(bw, 0)
-	v.add_child(nm)
-	if bei != "":
-		var bl := _label(bei, 16, DIM, "text")
-		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		bl.custom_minimum_size = Vector2(bw, 0)
-		v.add_child(bl)
+		var nm := _label(name, 22, Zier.GOLD_HELL, "fett")
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nm.custom_minimum_size = Vector2(bw, 0)
+		v.add_child(nm)
+		if bei != "":
+			var bl := _label(bei, 16, DIM, "text")
+			bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			bl.custom_minimum_size = Vector2(bw, 0)
+			v.add_child(bl)
 	root.add_child(p)
 	auftritt = p
 	var x0 := p.position.x
@@ -1544,6 +1589,13 @@ func banner(text: String, small := "", secs := 3.5) -> void:
 	banner_tw.tween_interval(secs)
 	banner_tw.tween_property(banner_box, "modulate:a", 0.0, 0.9)
 
+# etwas zeigen, sobald der Schriftzug der Stunde wieder verschwunden und kein Fenster offen ist (4.8.1): nie zwei große
+# Schriften zugleich
+func nach_banner(was: Callable) -> void:
+	while overlay != null or (banner_tw and banner_tw.is_valid() and banner_tw.is_running()):
+		await get_tree().process_frame
+	was.call()
+
 # Fundmeldung mit Symbol (höchstens fünf, ältere fallen heraus)
 func toast_item(icon: int, title: String, sub: String, col: Color, secs := 4.0) -> void:
 	var p := PanelContainer.new()
@@ -1589,6 +1641,11 @@ func toast_item(icon: int, title: String, sub: String, col: Color, secs := 4.0) 
 	tw.tween_interval(secs)
 	tw.tween_property(p, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(p.queue_free)
+
+# so hoch steht die Meldung gerade über dem unteren Rand (Einführung: ihr Hinweis rückt darüber)
+func meldung_oben() -> float:
+	var zeile := l_toast.get_theme_font("font").get_height(l_toast.get_theme_font_size("font_size"))
+	return meldung_unten - (l_toast.size.y if l_toast.modulate.a > 0.0 else zeile)
 
 func toast(text: String, secs := 2.2, col := PARCH) -> void:
 	l_toast.text = text
@@ -2134,7 +2191,10 @@ func show_chapter(no: String, name: String, lead: String, brief: String, btn: St
 	if not Spiel.gesehen("so_geht_es"):
 		Spiel.merke("so_geht_es")
 		v.add_child(_para(Worte.SO_GEHT_ES, 16, TEAL, true))
-	_fussnoten(v, [bisher, lead, brief], 3, true)
+	# neue Begriffe stehen hier nur noch mit Namen (4.8.1): erklärt werden sie im Lexikon, wo sie damit aufgeschlagen sind
+	var neu := Lexikon.neu_in([bisher, lead, brief], 3)
+	if not neu.is_empty():
+		v.add_child(_para("Neu im Lexikon (Menü): %s." % ", ".join(neu.map(func(e): return str(e.name))), 15, DIM, true))
 	if chapter_note != "":
 		v.add_child(_para(chapter_note, 16, TEAL, true))
 	if not game.touch:

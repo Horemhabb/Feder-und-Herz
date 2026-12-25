@@ -210,6 +210,21 @@ erkennt, dazu warme Lichtinseln. Alles spielt im alten Ägypten.
 - Geprüft und verworfen: Eckenverschattung (SSAO). Mit derselben Karte (`-- --seed=4242`) verglichen, ergab sie im
   Web-Renderer keinen sichtbaren Unterschied.
 
+### Fassung 4.8.1: Die ersten Minuten
+
+- **Schneller im Spiel:** Die Tafel der Stunde erklärt keine Begriffe mehr, sie nennt nur, was neu im Lexikon steht. Vor
+  der ersten Stunde entfällt die Akttafel; an den anderen Aktanfängen kommt sie erst nach dem Namen der Stunde.
+- **Niemand fällt dir ins Wort:** Wer am Eingang um Hilfe bittet (in der ersten Stunde Djau), wartet, bis du ihn ansprichst: Taste E,
+  antippen oder A. Die Figur, die die Geschichte trägt (Senu), spricht dich weiter von selbst an.
+- **Hinweise:** Jeder kommt höchstens zweimal, wenn du ihn lesen konntest, sonst höchstens viermal. Lange Erklärzeilen
+  brechen um und bleiben über der Leiste.
+- **Handy:** Die Hüterleiste lässt „Menü“ frei, „Ausweichen“ liegt über der Kraftkugel statt darauf, der Satz zur Steuerung
+  geht nach den ersten Kämpfen.
+- **Kampf:** Geschosse der Gegner glühen in der Farbe des Schützen und ziehen einen Schweif. Die Beute des Hüters springt
+  vor die Pforte, der Figur entgegen, statt in ihr zu verschwinden.
+- **Bild:** In den Szenen mit dem Hüter verdeckt kein Kampfzeichen mehr die Gestalt, und er blickt her. Im Auftakt steht deine
+  Figur ruhig da. Der Schaukasten ist vom Titel ins Menü gezogen.
+
 ### Fassung 4.8.0: Was die Waage misst, und wer da spricht
 
 - **Die Waage misst Entscheidungen:** Schalen, Krüge, Bitten und Nebengrüfte wiegen je Stunde zusammen höchstens 4 (die

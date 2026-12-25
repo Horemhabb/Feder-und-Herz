@@ -87,6 +87,73 @@ static func scheibe(farbe: Color, groesse: float) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
+# Geschoss der Gegner (4.8.1): ein weißglühender Kern im Hof der Farbe, dahinter die gemalte Glut als Schweif. Zwei
+# Flächen je Geschoss, Netze und Stoffe geteilt (je Farbe einmal), ohne Licht und Schatten: Ringe des Hüters haben zwanzig.
+static func geschoss(farbe: Color) -> Node3D:
+	var k := "geschoss_" + farbe.to_html()
+	if not cache.has(k):
+		var hell := farbe.lightened(0.35)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(farbe, 0.0))
+		gr.add_point(0.22, Color(1.0, 1.0, 0.96, 1.0))
+		gr.add_point(0.36, Color(hell, 0.95))
+		gr.add_point(0.6, Color(farbe, 0.45))
+		var t := GradientTexture2D.new()
+		t.gradient = gr
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		var kern := glanz_mat(Color.WHITE, false, false).duplicate() as StandardMaterial3D
+		kern.albedo_texture = t
+		var q := QuadMesh.new()
+		q.size = Vector2(1.05, 1.05)
+		q.material = kern
+		cache[k] = q
+		var s := QuadMesh.new()
+		s.size = Vector2(1.3, 1.9)
+		s.center_offset = Vector3(0, -0.62, 0)   # der Kopf der Glut liegt im Kern, sie zieht nach hinten aus
+		var sm := glanz_mat(farbe, false).duplicate() as StandardMaterial3D
+		sm.albedo_texture = _glut_grau()
+		sm.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+		s.material = sm
+		cache[k + "_s"] = s
+	var n := Node3D.new()
+	for teil in ["_s", ""]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = cache[k + teil]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if teil == "_s":
+			mi.name = "Schweif"
+		n.add_child(mi)
+	return n
+
+# den Schweif hinter das Geschoss legen, flach zur Kamera (sie schaut immer aus derselben Richtung)
+static func geschoss_richten(n: Node3D, richtung: Vector3, kamera: Basis) -> void:
+	var s := n.get_node_or_null("Schweif") as Node3D
+	var oben := (richtung - kamera.z * richtung.dot(kamera.z)).normalized()
+	if s and oben.length() > 0.5:
+		s.global_basis = Basis(oben.cross(kamera.z), oben, kamera.z)
+
+# die gemalte Glut ohne ihre eigene Farbe, damit sie jede annimmt; fehlt das Bild, der runde Schein
+static func _glut_grau() -> Texture2D:
+	if not cache.has("glut_grau"):
+		cache["glut_grau"] = punkt()
+		if Zierwelt.fx_da("glut"):
+			var img: Image = (load(Zierwelt.FX % "glut") as Texture2D).get_image()
+			if img and (not img.is_compressed() or img.decompress() == OK):
+				img.convert(Image.FORMAT_RGB8)
+				img.resize(128, 128)
+				for y in 128:
+					for x in 128:
+						var v := minf(1.0, img.get_pixel(x, y).v * 1.3)
+						img.set_pixel(x, y, Color(v, v, v))
+				img.generate_mipmaps()
+				cache["glut_grau"] = ImageTexture.create_from_image(img)
+	return cache["glut_grau"]
+
 # ein flacher Lichtfleck am Boden (Widerschein, Brandfleck)
 static func bodenfleck(farbe: Color, groesse: Vector2, add := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

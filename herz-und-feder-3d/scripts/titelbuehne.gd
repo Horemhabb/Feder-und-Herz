@@ -197,7 +197,7 @@ static func vorhang(h) -> void:
 	zug.mouse_filter = MOUSE_FILTER_IGNORE
 	zug.tooltip_text = "Herz und Feder"
 	v.add_child(zug)
-	var unter: Label = h._para("ZWÖLF STUNDEN DURCH DIE DUAT · FASSUNG " + Spiel.FASSUNG, 13, h.GOLD, true)
+	var unter: Label = h._para("ZWÖLF STUNDEN DURCH DIE DUAT", 13, h.GOLD, true)
 	_umriss(unter)
 	v.add_child(unter)
 	var leiste := Zier.leiste(minf(460.0, vs.x - 64.0), "lotos", 16.0)
@@ -243,11 +243,6 @@ static func vorhang(h) -> void:
 	if not h.intro_new:
 		reihe.add_child(h._button("  Stunde und Schwierigkeit  ", false, func(): zur_wahl.call(false)))
 		reihe.add_child(h._button("  Neue Figur anlegen  ", false, func(): zur_wahl.call(true)))
-	# Werkstatt (Fassung 2.3): Figuren aus der Figurenfabrik; nur die Darstellung ändert sich
-	var sk: Button = h._button("  Schaukasten  ", false, func():
-		h.get_tree().paused = false
-		h.get_tree().change_scene_to_file("res://schau.tscn"))
-	reihe.add_child(sk)
 	h.primary = los
 	h.primary_btn.grab_focus()
 

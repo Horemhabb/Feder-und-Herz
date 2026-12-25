@@ -98,7 +98,12 @@ func _haupt() -> void:
 		v.add_child(_knopf("Erinnerungen", false, func(): game.toggle_menu(); Szene.erinnerungen_zeigen(game), true, 360))
 	if Spiel.max_fall > 1:
 		v.add_child(_knopf("Stunde wechseln", false, func(): geh("stunden"), true, 360))
-	v.add_child(_knopf("Zum Titel", false, func(): game.zum_titel(), true, 360))
+	# Schaukasten (Fassung 2.3): die Figuren aus der Nähe; seit 4.8.1 hier statt auf dem Titel. Zurück geht es über den Titel.
+	var paar := HBoxContainer.new()
+	paar.add_theme_constant_override("separation", 8)
+	paar.add_child(_knopf("Schaukasten", false, func(): game.zum_schaukasten(), true, 176))
+	paar.add_child(_knopf("Zum Titel", false, func(): game.zum_titel(), true, 176))
+	v.add_child(paar)
 	v.add_child(_knopf("Mitwirkende und Lizenzen", false, func(): geh("mitwirkende"), true, 360))
 	v.add_child(_knopf("Neue Figur anlegen", false, func(): geh("figur"), true, 360))
 	add_child(mitte)

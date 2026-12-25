@@ -101,7 +101,7 @@ static func baue(name: String) -> Dictionary:
 						_z("„Ich bin dein Ba. Ich flattere, du gehst. Frag nicht, wer führt.“", "Dein Ba", "vo_sz_auftakt_11")]},
 			]
 		"h01_vor":
-			E = [{"art": "welt", "ziel": "hueter", "nah": 10.0, "dreh": 0.2,
+			E = [{"art": "welt", "ziel": "hueter", "nah": 8.0, "dreh": 0.2,
 				"zeilen": [_z("Ein Licht, größer als die anderen, dreht sich nach dir um. Es hält ein Ruder, das es nicht hat.", "", "vo_sz_h01_vor_01"),
 					_z("„Er führt sie im Kreis. Dich auch, wenn du ihn lässt.“", "Dein Ba", "vo_sz_h01_vor_02")]}]
 		"h01_nach":
