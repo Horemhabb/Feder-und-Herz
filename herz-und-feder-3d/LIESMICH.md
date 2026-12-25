@@ -2,7 +2,7 @@
 
 Die zwölf Stunden der Nacht in der Spiel-Engine Godot (begonnen als Probe der ersten Stunde, „Das Tor des Westens“).
 Diese Fassung ist das Spiel. Der Ordner `nebelmark/` enthält die frühere Webfassung in HTML und wird nicht weiterentwickelt.
-Was als Nächstes dran ist, steht in `FAHRPLAN.md`.
+Wohin es geht, steht in `ROADMAPS.md`, was die Prüfung vom Dezember fand, in `ANGRIFF_2026-12.md`.
 
 ## So startest du die Probe (Windows)
 
@@ -411,7 +411,7 @@ Erste Etappe des großen Wurfs nach dem Fragebogen (siehe `SPEC_4.0.md`).
 ### Fassung 2.8: Tiere aus der Fabrik, schnellere Startseite
 
 - **Fuchs, Skorpion und Ba neu gebaut** (`tools/figurenfabrik/tiere.py`): eigene Skelette, Bewegungen aus Formeln (Laufen, Gehen, Ruhen, Biss/Stich, Treffer, Tod), Texturtafeln gemalt nach G17/G18. Fuchs rund 1000 Dreiecke, Skorpion 1270 mit glühenden Augen, Ba 590 mit schwebendem Federkleid. Der Fuchs der Jägerin läuft, geht oder ruht je nach Tempo und beißt sichtbar zu; Irrlichter erscheinen als Ba-Seelen, Skorpione als neue Skorpione, der Ba-Hüter als große Ba.
-- **Startseite im Browser**: Titelbild und Zierschrift stecken direkt in der Seite (54 KB), sind also da, bevor die großen Dateien geladen sind. Goldener Ladebalken mit Megabyte-Angabe, wechselnde Sprüche, sanftes Ausblenden. Danach zeigt die Engine dasselbe Bild als Startbild (`ui/start.png`, 110 KB), so gibt es keinen schwarzen oder Godot-Zwischenschirm mehr. Neu bauen: `python3 tools/startseite.py`.
+- **Startseite im Browser**: Titelbild und Zierschrift stecken direkt in der Seite (54 KB), sind also da, bevor die großen Dateien geladen sind. Goldener Ladebalken mit Megabyte-Angabe, wechselnde Sprüche, sanftes Ausblenden. Danach zeigt die Engine dasselbe Bild als Startbild (`ui/start.png`, 110 KB), so gibt es keinen schwarzen oder Godot-Zwischenschirm mehr. (Das Werkzeug `tools/startseite.py` ist seit dem Umzug der Fassung nach `spiel.gd` nicht mehr lauffähig; `web/huelle.html` wird von Hand geändert.)
 - Neue Tiertafeln verlustbehaftet gepackt.
 - Ehrlich: Die eigentliche Ladezeit hängt weiter vor allem an `index.wasm` (39,5 MB, gepackt etwa 9 MB) und `index.pck` (rund 20 MB). Beim zweiten Start kommt alles aus dem Zwischenspeicher (PWA).
 
@@ -579,9 +579,7 @@ Bewusst noch nicht umgesetzt (jeweils mit Risiko oder Aufwand):
 
 ## Was noch Platzhalter ist
 
-- **Musik** kommt von Gomo Sounds (Spiel „Herz und Feder“ dort, vier Stücke à 30 s, nahtlos wiederholbar, „leicht utopisch, ein bisschen düster“):
-  Titelthema (Startbildschirm), Wüstennacht (Freiland), Hallen der Duat (Dungeons), Hüterkampf. Dateien `audio/mus_*.ogg`,
-  Lautstärken in `scripts/sfx.gd` (`VOL`), Überblenden mit `Sfx.music()`. Länger als 30 s erlaubt der kostenlose Gomo-Tarif nicht.
+- **Musik** (`audio/mus_*.ogg`) baut seit 4.3 `tools/ton/musik.py` aus Instrumenttönen (ElevenLabs), sie kommt nicht mehr von Gomo Sounds. Herkunft aller Töne: `LIZENZEN.md`.
 - Die Oberflächen der Stunden 2 bis 5 (Lehm, Feld, Grabwand, Glas, Höhle) sind getönte Verwandte der vorhandenen Texturen,
   bis die Bilder aus `bilder/auftrag_3d.txt` (W03, T10, W04, T11, W05, T12) da sind. Sie heißen dann `w03_lehm`,
   `t10_feld`, `w04_grab`, `t11_glas`, `w05_hoehle`, `t12_hoehlenboden` und werden ohne Codeänderung genutzt.

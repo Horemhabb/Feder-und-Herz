@@ -1,5 +1,8 @@
 # Fahrplan: von Akt 1 zum runden Spiel
 
+> **Abgelöst am 25.12.2026 durch `ROADMAPS.md`.** Aus Etappe B sind B1 bis B4 und B8 erledigt. Weiter gültig sind hier nur
+> Abschnitt 7 (Proben mit Tor) und die Liste „was wir nicht tun“ in Abschnitt 8. Der Rest bleibt als Verlauf stehen.
+
 Stand 29.11.2026, Fassung 3. Der Auftraggeber hat Akt 1 (Stunden 1 bis 4) zum ersten Mal ganz durchgespielt.
 Fassung 2 (23.11.) beruhte auf Berichten von Spieldirektor, Technikdirektor und einem unabhängigen Kritiker; ihre Einwände gelten weiter und stehen gekürzt in Abschnitt 8.
 
