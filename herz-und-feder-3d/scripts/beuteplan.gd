@@ -113,17 +113,43 @@ static func hat_legende(id: String) -> bool:
 			return true
 	return false
 
+# Stellen für die Beute des Hüters (4.8.1): Dort, wo er steht, steigt gleich die Pforte auf und verdeckte alles. Darum
+# springt sie vor ihre Stufen, der Figur entgegen, in zwei Bögen: vorn die Teile mit ihren Schildern, dahinter der Rest.
+const HUETER_WEIT := [6.4, 4.6]   # Abstand von der Mitte der Pforte: Teile, übrige Beute
+const HUETER_BREIT := 1.7
+
+static func hueter_ort(game: Node, reihe: int, belegt: Array) -> Vector3:
+	var mitte: Vector3 = Welt.cell_pos(game.karte.lair)
+	var vorn: Vector3 = game.pforte_vorn(mitte)
+	var zu: Vector3 = game.hero.global_position - mitte
+	zu.y = 0.0
+	if zu.length() > 0.5 and zu.angle_to(vorn) < PI / 4:
+		vorn = zu.normalized()   # die Figur steht vor der Pforte: ihr entgegen
+	var quer := vorn.cross(Vector3.UP)
+	var weit: float = HUETER_WEIT[reihe] * (1.2 if game.boss.ist_aktende() else 1.0)
+	# 0, 1, −1, 2, −2 … neben der Mitte; steht dort etwas, weiter außen oder näher suchen
+	for k in 7:
+		var seite := ceilf(k / 2.0) * (1.0 if k % 2 == 1 else -1.0)
+		for z in [0.0, 0.7]:
+			var p: Vector3 = mitte + vorn * (weit + z) + quer * seite * HUETER_BREIT
+			if game.walkable(mitte, p) and not game.astar.is_point_solid(game._sub(p)) and not belegt.any(func(q): return q.distance_to(p) < 1.3):
+				belegt.append(p)
+				return p
+	return game._spot(mitte + vorn * 3.4)
+
 static func hueter(game: Node, at: Vector3) -> void:
-	game.drop("mat", at, randi_range(4, 6), "staub")
+	var belegt: Array = []
+	var rest := func() -> Vector3: return hueter_ort(game, 1, belegt)
+	game.drop("mat", at, randi_range(4, 6), "staub", rest.call())
 	var m: String = game.boss.K.mat
 	if m == "":
-		game.drop("mat", at, 3, "stern")
+		game.drop("mat", at, 3, "stern", rest.call())
 	else:
-		game.drop("mat", at, 2 if m == "stern" else 3, m)
+		game.drop("mat", at, 2 if m == "stern" else 3, m, rest.call())
 		if m != "stern":
-			game.drop("mat", at, 1, "stern")
-	game.drop("shard", at, HUETER_SCHERBEN * game._shard_mul())
-	game._drop_page(at)
+			game.drop("mat", at, 1, "stern", rest.call())
+	game.drop("shard", at, HUETER_SCHERBEN * game._shard_mul(), "", rest.call())
+	game._drop_page(at, rest.call())
 	# ein Teil sicher selten (zur Hälfte legendär), zur Hälfte ein zweites: oft eine Legende der Stunde
 	var n1 := Spiel.fall + 1
 	var its := [teil(n1, 3 if randf() < 0.5 else 2)]
@@ -140,8 +166,7 @@ static func hueter(game: Node, at: Vector3) -> void:
 		else:
 			its.append(teil(n1, 2))
 	for i in its.size():
-		var a := TAU * i / its.size() + 0.4
-		game.drop_item(at, its[i], at + Vector3(sin(a), 0, cos(a)) * 3.4)
+		game.drop_item(at, its[i], hueter_ort(game, 0, belegt), true)
 
 # Inhalt einer Truhe der Stufe T: {"its", "sh"}
 static func truhe(T: int, mul: int) -> Dictionary:

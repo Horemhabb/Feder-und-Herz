@@ -144,7 +144,7 @@ func _ready() -> void:
 	ear.position = Vector3(0, 1.6, 0)
 	add_child(ear)
 	ear.make_current()
-	play(ANIM.idle)
+	play(G.get("ruhe", ANIM.idle) if ap and ap.has_animation(G.get("ruhe", "")) else ANIM.idle)   # im Auftakt steht die Figur ruhig da
 
 # Farbe des Tuchs nach dem Urteil: Die Kopftuch-Figur bringt Lapis und Gold mit; für „schwer“ und „schwebe“
 # tauscht sie ihre Texturtafel gegen eine, in der nur das Tuch anders gestreift ist (models/chars/tuch_*.webp).

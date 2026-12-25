@@ -1486,21 +1486,10 @@ func _pet_tick(delta: float) -> void:
 
 func spawn_bolt(pos: Vector3, dir: Vector3, dmg: float, speed: float, col := Color(0.95, 0.55, 0.9), life := 3.2) -> void:
 	# ohne eigenes Licht: ein Geschossring des Hüters hätte sonst zwanzig Lichter auf einmal
-	var n := Node3D.new()
-	var m := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.24
-	sm.height = 0.48
-	sm.radial_segments = 10
-	sm.rings = 5
-	m.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = col
-	m.material_override = mat
-	n.add_child(m)
+	var n := Wirkung.geschoss(col)   # glühender Kern mit Schweif in der Farbe des Schützen (4.8.1)
 	add_child(n)
 	n.global_position = pos
+	Wirkung.geschoss_richten(n, dir, cam.global_basis)
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	bolts.append({"n": n, "v": dir * speed, "dmg": dmg, "life": life})
 
@@ -1546,11 +1535,11 @@ func _drops(f: Foe) -> void:
 	else:
 		Beuteplan.gegner(self, f)
 
-func _drop_page(at: Vector3) -> void:
+func _drop_page(at: Vector3, to := Vector3.INF) -> void:
 	var lying := loot.filter(func(b): return b.kind == "page").map(func(b): return b.page)
 	for i in Daten.EVID.size():
 		if not Spiel.evid.has(i) and not lying.has(i):
-			var b := drop("page", at)
+			var b := drop("page", at, 1, "", to)
 			b.page = i
 			return
 
@@ -1574,13 +1563,14 @@ func drop(kind: String, at: Vector3, amount := 1, m := "", to := Vector3.INF) ->
 	loot.append(b)
 	return b
 
-func drop_item(at: Vector3, it: Dictionary, to := Vector3.INF) -> void:
+# geprueft: „to“ ist schon als freie Stelle ausgesucht (Beuteplan.hueter_ort) und gilt, auch wenn von „at“ kein gerader Weg hinführt
+func drop_item(at: Vector3, it: Dictionary, to := Vector3.INF, geprueft := false) -> void:
 	var b := Beute.new()
 	b.kind = "item"
 	b.item = it
 	b.von = at
 	add_child(b)
-	b.global_position = _spot(at) if to == Vector3.INF else (to if walkable(at, to) else _spot(at))
+	b.global_position = _spot(at) if to == Vector3.INF else (to if geprueft or walkable(at, to) else _spot(at))
 	loot.append(b)
 	if it.rar >= 2:
 		sfx.play_at("udjat" if it.rar == 3 else "ui", b.global_position, 0.05, -4.0 if it.rar == 2 else 0.0)
@@ -2064,12 +2054,16 @@ func _aktende_lohn() -> void:
 	hud.show_dialog("ENDE DES ERSTEN AKTES", "Der Abstieg", "", rueck, wahl, "", Stunden.akt_bild(1), Geschichte.akt1_bilder(), true)
 
 # Scheintür: durch sie gehen die Toten zwischen den Welten
+# wohin die Pforte ihr Gesicht wendet
+func pforte_vorn(pos: Vector3) -> Vector3:
+	var zu := start_pos - pos
+	return Vector3(0, 0, 1) if zu.z >= zu.x else Vector3(1, 0, 0)
+
 func _build_gate(pos: Vector3) -> void:
 	# Pylon in Stein und Farbe dieser Stunde; am Ende eines Aktes (Stunde 4, 8, 12) größer
 	# Die Kamera schaut immer schräg von +X/+Z herab. Darum wendet die Pforte ihr Gesicht (den gemalten Blick) einer
 	# dieser beiden Achsen zu, und zwar der, die eher zum Eingang der Stunde weist: So sieht man sie nie von hinten.
-	var zu := start_pos - pos
-	var rot := 0.0 if zu.z >= zu.x else PI / 2
+	var rot := 0.0 if pforte_vorn(pos).z > 0.5 else PI / 2
 	var stein: Material = surf(Welt.LOOK.get(karte.kind if karte.indoor else "", Welt.LOOK[""]).wall)
 	var aktende := Stunden.hour_of(Spiel.fall) % 4 == 0
 	var pf := Deko.pforte(self, pos + Vector3(0, -7.5, 0), rot, stein, Stunden.def(Spiel.fall + 1), aktende)
@@ -2798,6 +2792,7 @@ func _physics_process_innen(delta: float) -> void:
 			if Spiel.has_leg("mirror") and randf() < 0.25:
 				# Spiegel der Hathor: das Geschoss fliegt zum Schützen zurück
 				b.v = -b.v * 1.6
+				Wirkung.geschoss_richten(n, b.v, cam.global_basis)
 				b.dmg *= 1.6
 				b.life = 1.6
 				b["hero"] = true

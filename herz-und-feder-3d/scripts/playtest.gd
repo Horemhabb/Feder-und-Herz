@@ -1186,9 +1186,29 @@ func run() -> void:
 	check("zwei Sekunden später greift am Start niemand an", h.hp == h.max_hp)
 	shot("rueckkehr")
 	# Hüter fällen, Pforte, „Noch bleiben“, dann durchgehen mit Mausklick, Ende, Neustart
+	var lag_schon: Array = G.loot.duplicate()
+	var hueter_pos: Vector3 = G.boss.global_position
 	G.boss.hit(99999.0, h.global_position)
+	# nur, was aus ihm springt (mit ihm fallen auch andere, die ihre eigene Beute lassen)
+	var beute: Array = G.loot.filter(func(b): return not lag_schon.has(b) and b.von.distance_to(hueter_pos) < 0.1)
 	await wait(3.6)
 	check("Pforte steht", G.gate != null)
+	# 4.8.1: die Beute des Hüters liegt vor den Stufen der Pforte, auf freiem Boden, nicht darin oder dahinter
+	var tor: Vector3 = G.gate.global_position
+	var tor_v: Vector3 = G.pforte_vorn(tor)
+	var schlecht: Array = []
+	for b in beute:
+		if not is_instance_valid(b):
+			continue   # schon aufgehoben
+		var bd: Vector3 = b.global_position - tor
+		if bd.dot(tor_v) < 2.6 or bd.length() > 11.0 or G.astar.is_point_solid(G._sub(b.global_position)):
+			schlecht.append("%s %s" % [b.kind, bd])
+	var teile: Array = beute.filter(func(b): return is_instance_valid(b) and b.kind == "item")
+	var eng := 99.0
+	for i in teile.size():
+		for j in i:
+			eng = minf(eng, teile[i].global_position.distance_to(teile[j].global_position))
+	check("Hüterbeute: %d Stücke liegen frei vor der Pforte, die Schilder mit Platz (daneben: %s)" % [beute.size(), schlecht], beute.size() >= 4 and schlecht.is_empty() and eng > 1.2)
 	check("nach dem Hüter wieder die Musik der Stunde", G.sfx.satz == "mus_a1")
 	check("an der Pforte: Hüter-Aufgabe erledigt", G.orte.quest("hueter").done or G.gate != null)
 	h.global_position = G.gate.global_position + Vector3(0.5, 0, 1.0)

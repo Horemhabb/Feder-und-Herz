@@ -656,6 +656,13 @@ func _welt(x: Dictionary) -> void:
 	var ziel := _weltziel(str(x.get("ziel", "held")))
 	var nah := float(x.get("nah", 9.0))
 	var dreh := float(x.get("winkel", 0.0))
+	if str(x.get("ziel", "")) == "hueter":
+		# steht die Figur zwischen Kamera und Hüter, rückt die Kamera zur Seite (4.8.1)
+		var held: Vector3 = _weltziel("held") - ziel
+		var neben := wrapf(atan2(held.x, held.z) - PI / 4 - dreh, -PI, PI)
+		if held.length() < nah and absf(neben) < 0.6:
+			dreh += -0.7 if neben >= 0.0 else 0.7
+	_figuren_stellen(PI / 4 + dreh)
 	var richtung := Vector3(1.0, 0.0, 1.0).normalized().rotated(Vector3.UP, dreh)
 	var pos := ziel + richtung * nah + Vector3(0, nah * 0.85, 0)
 	var t_ziel := Transform3D(Basis(), pos).looking_at(ziel + Vector3(0, 1.3, 0), Vector3.UP)
@@ -679,6 +686,30 @@ func _welt(x: Dictionary) -> void:
 		tl.tween_property(game.moon, "light_energy", float(welt_vorher.mond) * f, 1.6)
 		tl.tween_property(game.env, "ambient_light_energy", float(welt_vorher.umgebung) * maxf(0.2, f), 1.6)
 
+# Die Figuren für die Kamera (4.8.1). Solange das Spiel steht, ruhen ihre Bewegungen: Vor der ersten Stunde stand der Held
+# darum mit ausgebreiteten Armen da. In der Szene atmen Held und Hüter weiter. Die Kampfzeichen des Hüters (Bannkreis,
+# Lichtscheibe, Ausrufezeichen) verdeckten seine Gestalt: Sie sind so lange fort, und er blickt her.
+func _figuren_stellen(blick: float) -> void:
+	var b = game.get("boss")
+	var lebend: Array = welt_vorher.get("lebend", [])
+	for a in [game.get("hero"), b]:
+		if a != null and is_instance_valid(a) and a.ap != null and a.ap.process_mode == Node.PROCESS_MODE_INHERIT:
+			a.ap.process_mode = Node.PROCESS_MODE_ALWAYS
+			lebend.append(a.ap)
+	welt_vorher["lebend"] = lebend
+	if b == null or not is_instance_valid(b):
+		return
+	var aus: Array = welt_vorher.get("zeichen", [])
+	if b.kampf:
+		for z in [b.kampf.bannkreis, b.kampf.schein, b.mark3d]:
+			if z != null and is_instance_valid(z) and z.visible:
+				z.visible = false
+				aus.append(z)
+	welt_vorher["zeichen"] = aus
+	if b.model and b.state != Foe.St.DEAD:
+		b.face = blick
+		b.model.rotation.y = b.face
+
 func _beben_welt() -> void:
 	var b := float(e.get("beben", 0.0))
 	var cam: Camera3D = game.get("cam")
@@ -698,6 +729,12 @@ func _welt_zurueck() -> void:
 		cam.fov = welt_vorher.fov
 		cam.h_offset = 0.0
 		cam.v_offset = 0.0
+	for z in welt_vorher.get("zeichen", []):
+		if is_instance_valid(z):
+			z.visible = true
+	for a in welt_vorher.get("lebend", []):
+		if is_instance_valid(a):
+			a.process_mode = Node.PROCESS_MODE_INHERIT
 	if welt_vorher.has("mond"):
 		game.moon.light_energy = welt_vorher.mond
 		game.env.ambient_light_energy = welt_vorher.umgebung
