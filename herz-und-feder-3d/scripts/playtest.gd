@@ -2300,6 +2300,8 @@ func pruef_gelaende(G: Node) -> void:
 		var p := Vector3(rng.randf_range(6, Karte.GW * C - 6), 0, rng.randf_range(6, Karte.GH * C - 6))
 		if G.astar.is_point_solid(G._sub(p)):
 			continue
+		if G.gruft and not G.gruft.eingang.is_empty() and Vector2(p.x - G.gruft.eingang.vorn.x, p.z - G.gruft.eingang.vorn.z).length() < 8.0:
+			continue   # auf der Treppe zur Nebengruft fragt ein Fenster, und das Spiel steht: dann folgte die Figur dem Boden nicht
 		h.global_position = p
 		await get_tree().physics_frame
 		await get_tree().physics_frame
