@@ -6,7 +6,9 @@ Kurz halten und aktuell halten. Wer hier etwas ändert, das nicht mehr stimmt, b
 
 - `herz-und-feder-3d/`: **das Spiel** (Godot 4.7.2, GDScript, Renderer GL Compatibility, Web-Export ohne Threads).
 - `nebelmark/`: die frühere HTML-Fassung. Nur Herkunft, nicht weiterentwickeln.
-- `herz-und-feder-3d/FAHRPLAN.md`: **was als Nächstes dran ist** und was bewusst nicht getan wird. Vor neuer Arbeit lesen.
+- `herz-und-feder-3d/ROADMAPS.md`: **wohin es geht**: vier Wege mit Preis und Tor, Empfehlung, offene Fragen an den Auftraggeber. Vor neuer Arbeit lesen.
+- `herz-und-feder-3d/ANGRIFF_2026-12.md`: was die Prüfung des ganzen Projekts im Dezember fand, was behoben und was offen ist.
+- `herz-und-feder-3d/FAHRPLAN.md`: abgelöst; gültig nur noch die Proben (Abschnitt 7) und was bewusst nicht getan wird (Abschnitt 8).
 - `herz-und-feder-3d/BEFUNDE.md`: die Hinweise des Auftraggebers aus dem Spieltest vom 29.11., nach Themen geordnet, mit Stand.
 - `herz-und-feder-3d/BILDWERK.md`: Bilder aus ComfyUI (Werkzeuge in `tools/bildwerk/`, laufen auf dem Windows-PC des Auftraggebers unter `C:\CF`).
 - `herz-und-feder-3d/NACHTSCHICHTEN.md`: die geplanten ComfyUI-Nächte (`bildwerk.bat nacht <n>`), Befehle in Häppchen, offene Einbaustellen im Spiel.
