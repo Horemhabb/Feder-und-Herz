@@ -145,7 +145,7 @@ func add(kind: String, pos: Vector3, v: int) -> void:
 	var wer := ""
 	match kind:
 		"figur": wer = G.get("titel", "")
-		"helfer": wer = L.get("titel", "")
+		"helfer": wer = L.get("titel", "") + (" · antippen" if game.touch else " · Taste E")   # öffnet sich nicht mehr von selbst (4.8.1)
 		"werkstatt": wer = "Goldschmied · antippen" if game.touch else "Goldschmied · Taste E"
 		"haendler": wer = Haendler.schild(game)
 		"schrein": wer = "Segen für eine Weile"
@@ -338,13 +338,7 @@ func tick(delta: float) -> void:
 		if s.kind == "werkstatt" or s.kind == "thot":
 			continue   # öffnet sich nicht im Vorbeigehen: E drücken oder antippen
 		if s.kind == "helfer":
-			if not helfer_talked and dist < 3.2 and not s.asked:
-				s.asked = true
-				var _uh := Time.get_ticks_usec()
-				talk_helfer()
-				Protokoll.zeit("orte:helfer", _uh)   # Ruckler zuordnen (protokoll.gd)
-				return
-			continue
+			continue   # wer um etwas bittet, wartet, bis man ihn anspricht (4.8.1): E, antippen oder A
 		if s.kind == "figur":
 			if not talked and dist < 3.2 and not s.asked:
 				s.asked = true

@@ -5,6 +5,9 @@ class_name Einfuehrung extends Node
 # Alles, was der Hinweis wissen muss, liest dieser Knoten aus dem Spiel (Wege der Figur, Gegner in der Nähe, Orte,
 # Beute, Tasche, Pforte); in main.gd hängt nur das Anlegen und ein Aufruf bei der Beute (ereignis).
 # Fortschritt: Spiel.wissen „ef_<id>“ (gehört zur Figur; eine neue Figur beginnt von vorn).
+# Kein Hinweis kehrt ständig wieder (4.8.1): Wer ihn zweimal lange genug vor sich hatte, um ihn zu lesen, oder viermal
+# überhaupt, bekommt ihn nicht mehr. Gezählt wird je Figur in Spiel.wissen („ef_<id>_gelesen1“, „ef_<id>_gezeigt1“ …);
+# gesichert sind dort nur die Namen, darum je Mal ein eigener. Alte Stände ohne diese Einträge beginnen bei null.
 # Schalter: Spiel.einst["einfuehrung"] (1 an, 0 aus; Menü › Einstellungen › Hilfe).
 # Bilder: res://ui/szenen/lehr_<bild>.webp (laterne, trank, seelenkrug, schrein, feuer, pforte, champion, truhe; alle
 # vorhanden). Fehlt eine Datei, steht der Hinweis ohne Bild da.
@@ -22,10 +25,14 @@ var pause_t := 2.5         # Wartezeit bis zum nächsten Hinweis (zu Beginn etwa
 var start_pos := Vector3.INF
 var pots_zuletzt := -1
 var zeit := {}             # Kennung -> Sekunden, die der Hinweis schon zu sehen war
+var steht_t := 0.0         # so lange steht der jetzige Hinweis schon
+var gelesen := false       # der jetzige stand lang genug, um gelesen zu werden
 var ausblenden := false    # der Hinweis blendet gerade aus
 var champion: Node         # der Champion, auf den der Hinweis zeigt
 
 const MAX_ZEIT := 45.0     # länger als so lange steht ein Hinweis nie; danach gilt er als gesagt
+const GELESEN_MAX := 2      # so oft in Ruhe gelesen, dann gilt er als gesagt
+const GEZEIGT_MAX := 4      # so oft überhaupt erschienen, auch wenn er gleich wieder weg war
 const REIHE := ["laufen", "angreifen", "baum", "faehigkeit", "trank", "beute", "tasche", "feuer", "gruft", "waage", "krug", "schrein",
 	"thot", "champion", "hueter", "pforte"]
 const PAD_FAEHIGKEIT := ["X", "Y", "LB", "RB", "RT"]
@@ -42,6 +49,23 @@ func umschalten() -> void:
 
 func fertig(id: String) -> bool:
 	return Spiel.gesehen("ef_" + id)
+
+# wie oft gelesen oder gezeigt; mit plus zählt dieses Mal dazu
+func _mal(id: String, was: String, plus := false) -> int:
+	var n := 0
+	while Spiel.gesehen("ef_%s_%s%d" % [id, was, n + 1]):
+		n += 1
+	if plus:
+		n += 1
+		Spiel.wissen["ef_%s_%s%d" % [id, was, n]] = 1   # gesichert wird es mit dem nächsten Speichern
+	return n
+
+func _oft_genug(id: String) -> bool:
+	return _mal(id, "gelesen") >= GELESEN_MAX or _mal(id, "gezeigt") >= GEZEIGT_MAX
+
+# so lange braucht man in Ruhe für einen Text: ein Moment zum Hinsehen, dann gut drei Wörter je Sekunde
+static func lesezeit(text: String) -> float:
+	return 1.0 + text.split(" ", false).size() * 0.3
 
 func _erledigt(id: String) -> void:
 	Spiel.merke("ef_" + id)
@@ -287,13 +311,21 @@ func tick(delta: float) -> void:
 	if aktuell != "":
 		var d := _def(aktuell)
 		if not frei or not bool(d.get("wenn", false)):
-			_verbergen()   # später wieder; die Zeit läuft nur, solange er steht
+			if _oft_genug(aktuell):
+				_erledigt(aktuell)
+				return
+			_verbergen()   # später noch einmal; die Zeit läuft nur, solange er steht
 			pause_t = 0.8
 			return
 		zeit[aktuell] = float(zeit.get(aktuell, 0.0)) + delta
 		if float(zeit[aktuell]) > MAX_ZEIT:
 			_erledigt(aktuell)
 			return
+		steht_t += delta
+		if not gelesen and steht_t >= lesezeit(str(d.text)):
+			gelesen = true
+			_mal(aktuell, "gelesen", true)
+		_ueber_meldung()
 		_fuellen(d)
 		return
 	if not frei:
@@ -306,6 +338,9 @@ func tick(delta: float) -> void:
 			continue
 		var d := _def(id)
 		if bool(d.get("wenn", false)):
+			if _oft_genug(id):
+				_erledigt(id)   # zuletzt endete die Stunde, während er stand
+				continue
 			_zeigen(id, d)
 			return
 
@@ -322,12 +357,25 @@ func _lage() -> void:
 	var handy: bool = game != null and game.touch
 	panel.set_anchors_preset(Control.PRESET_CENTER_TOP if handy else Control.PRESET_CENTER_BOTTOM)
 	panel.grow_vertical = Control.GROW_DIRECTION_END if handy else Control.GROW_DIRECTION_BEGIN
-	panel.offset_top = 66.0 if handy else -296.0
+	panel.offset_top = 66.0 if handy else game.hud.meldung_oben() - 8.0
 	panel.offset_bottom = panel.offset_top
+	if handy:   # in der Lücke zwischen Aufgaben und „Menü“ (4.8.1)
+		var l: Vector2 = game.hud.handy_luecke()
+		panel.offset_left = (l.x + l.y - game.hud.root.size.x) / 2.0
+		panel.offset_right = panel.offset_left
+		if l_text:
+			l_text.custom_minimum_size.x = clampf(l.y - l.x - (124.0 if bild_platz.visible else 28.0), 260.0, 440.0)
+
+# eine lange Meldung wächst nach oben (4.8.1): der Hinweis rückt mit
+func _ueber_meldung() -> void:
+	if not game.touch and absf(panel.offset_bottom - (game.hud.meldung_oben() - 8.0)) > 0.5:
+		_lage()
 
 func _zeigen(id: String, d: Dictionary) -> void:
 	aktuell = id
-	_lage()
+	steht_t = 0.0
+	gelesen = false
+	_mal(id, "gezeigt", true)
 	gezeigt_text = ""
 	l_titel.text = d.titel
 	_fuellen(d)
@@ -341,6 +389,7 @@ func _zeigen(id: String, d: Dictionary) -> void:
 		bild_platz.add_child(r)
 		bild_platz.custom_minimum_size = r.get_combined_minimum_size()
 		bild_platz.visible = true
+	_lage()   # erst jetzt steht fest, ob ein Bild daneben Platz braucht
 	panel.visible = true
 	ausblenden = false
 	if tw:

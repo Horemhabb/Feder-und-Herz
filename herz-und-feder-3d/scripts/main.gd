@@ -372,10 +372,12 @@ func begin() -> void:
 	Spiel.speichern()
 	hud.banner(hdef.name, Stunden.case_no(Spiel.fall))
 	if Stunden.hour_of(Spiel.fall) in [1, 5, 9] and not Spiel.gesehen("akt_%d_n%d" % [Stunden.akt(Spiel.fall), Stunden.night_of(Spiel.fall)]):
-		# Akttafel (4.0): Zu Beginn jedes Aktes steht groß, wohin er führt
+		# Akttafel (4.0): Zu Beginn jedes Aktes steht groß, wohin er führt. Seit 4.8.1 erst, wenn der Name der Stunde
+		# verklungen ist, und nicht vor der allerersten Stunde: Dort haben Auftakt und Tafel eben dasselbe erzählt.
 		Spiel.merke("akt_%d_n%d" % [Stunden.akt(Spiel.fall), Stunden.night_of(Spiel.fall)])
-		var A: Dictionary = Stunden.AKTE[Stunden.akt(Spiel.fall)]
-		hud.announce(null, A.nr, A.name, A.txt + " " + A.eigen, 8.0, Stunden.akt_bild(Stunden.akt(Spiel.fall)))
+		if Spiel.fall > 1:
+			var A: Dictionary = Stunden.AKTE[Stunden.akt(Spiel.fall)]
+			hud.nach_banner(func(): hud.announce(null, A.nr, A.name, A.txt + " " + A.eigen, 8.0, Stunden.akt_bild(Stunden.akt(Spiel.fall))))
 	# noch nichts gelernt (neue Figur): der Fähigkeitenbaum öffnet sich von selbst, sonst stünde man ohne alles da
 	var test := autotest != null or "--playtest" in OS.get_cmdline_user_args() or "--klassentest" in OS.get_cmdline_user_args() or "--bosstest" in OS.get_cmdline_user_args() or Fotos.laeuft() or Leistung.laeuft()
 	if not test and Spiel.tree_points() > 0 and not hero.ORDER.any(func(i): return i != "potion" and Spiel.gelernt(i)):
@@ -2429,7 +2431,8 @@ func interagieren() -> bool:
 		orte.thot_reden()
 	elif orte.near_werkstatt() and not orte.near_helfer() and not orte.near_npc():
 		orte.werkstatt_oeffnen()
-	elif not Haendler.nah(self).is_empty() and not orte.near_npc():
+	elif not Haendler.nah(self).is_empty() and not orte.near_npc() and not (orte.near_helfer()
+			and hero.global_position.distance_to(orte.helfer.pos) < hero.global_position.distance_to(Haendler.nah(self).pos)):
 		Haendler.oeffnen(self)   # Händler der Stunde (4.4)
 	elif orte.near_helfer() and (not orte.near_npc() or hero.global_position.distance_to(orte.helfer.pos) < hero.global_position.distance_to(orte.npc.pos)):
 		orte.talk_helfer()
@@ -2521,7 +2524,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if not bp.is_empty() and mouse_ground().distance_to(bp.n.global_position) < 1.6:
 			leben.auftrag_reden(bp)
 			return
-	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.helfer_talked and orte.near_helfer() \
+	if oben and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and orte.near_helfer() \
 			and mouse_ground().distance_to(orte.helfer.pos) < 1.8 and not hud.mouse_over_ui():
 		orte.talk_helfer()
 		return

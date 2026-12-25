@@ -92,6 +92,7 @@ var secondary: Callable
 var primary_btn: Button
 var banner_tw: Tween
 var toast_tw: Tween
+var meldung_unten := -258.0   # Unterkante der Meldung, vom unteren Bildrand; am Handy tiefer, dort steht sonst die Figur
 var menu_open := false
 var menue: Menue
 var bag_open := false
@@ -264,8 +265,16 @@ func _ready() -> void:
 	root.add_child(toasts)
 	l_toast = _label("", 18, PARCH)
 	l_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	l_toast.position = Vector2(-300, -286)
-	l_toast.custom_minimum_size = Vector2(600, 0)
+	# feste Breite, bricht um und wächst nach oben (4.8.1): die Unterkante bleibt über der Leiste, nichts läuft aus dem Bild
+	var mb := 300.0 if game.touch else 360.0
+	if game.touch:
+		meldung_unten = -200.0
+	l_toast.offset_left = -mb
+	l_toast.offset_right = mb
+	l_toast.offset_top = meldung_unten
+	l_toast.offset_bottom = meldung_unten
+	l_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	l_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l_toast.modulate.a = 0.0
 	l_toast.add_theme_constant_override("outline_size", 6)
@@ -1580,6 +1589,13 @@ func banner(text: String, small := "", secs := 3.5) -> void:
 	banner_tw.tween_interval(secs)
 	banner_tw.tween_property(banner_box, "modulate:a", 0.0, 0.9)
 
+# etwas zeigen, sobald der Schriftzug der Stunde wieder verschwunden und kein Fenster offen ist (4.8.1): nie zwei große
+# Schriften zugleich
+func nach_banner(was: Callable) -> void:
+	while overlay != null or (banner_tw and banner_tw.is_valid() and banner_tw.is_running()):
+		await get_tree().process_frame
+	was.call()
+
 # Fundmeldung mit Symbol (höchstens fünf, ältere fallen heraus)
 func toast_item(icon: int, title: String, sub: String, col: Color, secs := 4.0) -> void:
 	var p := PanelContainer.new()
@@ -1625,6 +1641,11 @@ func toast_item(icon: int, title: String, sub: String, col: Color, secs := 4.0) 
 	tw.tween_interval(secs)
 	tw.tween_property(p, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(p.queue_free)
+
+# so hoch steht die Meldung gerade über dem unteren Rand (Einführung: ihr Hinweis rückt darüber)
+func meldung_oben() -> float:
+	var zeile := l_toast.get_theme_font("font").get_height(l_toast.get_theme_font_size("font_size"))
+	return meldung_unten - (l_toast.size.y if l_toast.modulate.a > 0.0 else zeile)
 
 func toast(text: String, secs := 2.2, col := PARCH) -> void:
 	l_toast.text = text
@@ -2170,7 +2191,10 @@ func show_chapter(no: String, name: String, lead: String, brief: String, btn: St
 	if not Spiel.gesehen("so_geht_es"):
 		Spiel.merke("so_geht_es")
 		v.add_child(_para(Worte.SO_GEHT_ES, 16, TEAL, true))
-	_fussnoten(v, [bisher, lead, brief], 3, true)
+	# neue Begriffe stehen hier nur noch mit Namen (4.8.1): erklärt werden sie im Lexikon, wo sie damit aufgeschlagen sind
+	var neu := Lexikon.neu_in([bisher, lead, brief], 3)
+	if not neu.is_empty():
+		v.add_child(_para("Neu im Lexikon (Menü): %s." % ", ".join(neu.map(func(e): return str(e.name))), 15, DIM, true))
 	if chapter_note != "":
 		v.add_child(_para(chapter_note, 16, TEAL, true))
 	if not game.touch:
