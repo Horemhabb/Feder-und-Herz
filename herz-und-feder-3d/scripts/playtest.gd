@@ -296,6 +296,52 @@ func waage() -> void:
 	g().hero.apply_stats()
 	Spiel.speichern()
 
+# Jeder Hüter spricht für sich (4.8): Wer ab der sechsten Stunde ein Kampfmuster leiht, leiht nicht dessen Sätze
+const HUETER_WORTE := {1: ["Mahaf", "Fährmann", "Überfahrt", "Übersetzen"], 2: ["Mutter", "zwölfte Haut"], 3: ["König", "Grabwache", "Goldschwert"],
+	4: ["Türhüter"], 5: ["Sammler", "Zweiundvierzig", "sein Verzeichnis"], 6: ["Osiris"], 7: ["Apophis", "Windung"], 8: ["ohne Stimme"],
+	9: ["Ruderer"], 10: ["Ertrunkene"], 11: ["Entronnene", "Grube"], 12: ["Nebet"]}
+
+func hueter_worte() -> void:
+	var fremd := []
+	var krumm := []
+	for st in range(1, 13):
+		if st == 4:
+			continue   # der Türhüter kämpft nach seinem eigenen Ablauf (foe.gd)
+		var boss: Dictionary = Stunden.def(st).boss
+		var look: String = {"apophis": "mutter"}.get(boss.look, boss.look)
+		var grund: Dictionary = Hueter.MUSTER[look]
+		var M: Dictionary = Hueter.muster(look, st)
+		var eigen: Dictionary = Hueter.EIGEN.get(st, {})
+		var texte: Array = M.pnamen + M.ptexte + M.angriffe.map(func(a): return a.name) + [M.beiname]
+		if look == "koenig" or look == "wisp":
+			for k in Hueter.WORTE:
+				texte.append(eigen.get("worte", {}).get(k, Hueter.WORTE[k]))
+		for andere in HUETER_WORTE:
+			for w in HUETER_WORTE[andere]:
+				if andere != st and not w in boss.name and texte.any(func(t): return w in t):
+					fremd.append("%d: %s" % [st, w])
+		if M.pnamen.size() != M.phasen.size() + 1 or M.ptexte.size() != M.pnamen.size() or M.ptexte[0] != "":
+			krumm.append("%d: Zahl der Phasen" % st)
+		if st >= 6 and st != 8 and M.ptexte.slice(1).any(func(t): return t in grund.ptexte):
+			krumm.append("%d: geliehener Phasentext" % st)
+		for id in eigen.get("angriffe", {}):
+			if not grund.angriffe.any(func(a): return a.id == id):
+				krumm.append("%d: Angriff %s gibt es nicht" % [st, id])
+		for k in eigen.get("worte", {}):
+			if eigen.worte[k].count("%d") != Hueter.WORTE.get(k, "").count("%d"):
+				krumm.append("%d: Satz %s" % [st, k])
+	check("Hüter: keiner spricht die Sätze eines anderen (%s)" % ", ".join(fremd), fremd.is_empty())
+	check("Hüter: geliehene Muster haben eigene, vollständige Worte (%s)" % ", ".join(krumm), krumm.is_empty())
+	# im Kampf: Mahafs Muster in der neunten Stunde
+	var f0 := Spiel.fall
+	var b: Foe = g().boss
+	Spiel.fall = 9
+	var k9 := Hueter.fuer(b)
+	Spiel.fall = f0
+	if k9:
+		k9.phase = 2
+		check("Hüter der neunten Stunde: Phase zwei heißt „%s“" % k9.phasen_name(), k9.phasen_name() == Hueter.EIGEN[9].pnamen[1] and k9.wort("licht_zurueck") == Hueter.EIGEN[9].worte.licht_zurueck and k9.wort("schild") == Hueter.WORTE.schild)
+
 # Zwischensequenzen (4.3): Daten vollständig, Tests zeigen keine, eine erzwungene läuft, pausiert, lässt sich weiterschalten
 # und überspringen (Taste und Gamepad), gilt danach als gesehen und steht unter den Erinnerungen
 func zwischensequenzen() -> void:
@@ -1480,6 +1526,7 @@ func run() -> void:
 	await pruef_web()
 	await geschichte()
 	waage()
+	hueter_worte()
 	await zwischensequenzen()
 	await pruef_grafik()   # zuletzt: öffnet Fenster (die würfeln ihren Gruß) und soll den Zufall der übrigen Prüfungen nicht verschieben
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])

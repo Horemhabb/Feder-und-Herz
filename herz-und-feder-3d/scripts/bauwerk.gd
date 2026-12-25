@@ -497,7 +497,7 @@ static func kruege_fragen(gr: Gruft) -> void:
 	var k: Dictionary = gr.kruege
 	g.get_tree().paused = true
 	g.sfx.play("ui")
-	g.hud.show_dialog("SEELENKRÜGE", "Herzen von Sandtor", "hinter dem Krugträger",
+	g.hud.show_dialog("SEELENKRÜGE", "Herzen von Sandtor", "hinter " + Gruft.KLEINHUETER[gr.kh_art()].mit,
 		["Hier unten, wo niemand sucht, hat jemand Krüge abgestellt. Auf den Siegeln stehen Namen aus Sandtor: %s." % ", ".join(k.namen),
 		"In jedem schlägt es, leise. Einer der Namen ist dir bekannt, du weißt nur nicht mehr, woher."], [
 		["Alle Siegel lösen und die Herzen freilassen", func():

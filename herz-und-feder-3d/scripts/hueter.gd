@@ -70,6 +70,76 @@ const MUSTER := {
 			{"id": "verzeichnis", "name": "Die Erloschenen", "ansage": 1.0, "erholung": 0.5, "cd": 18.0, "ph": [2]},
 		]},
 }
+
+# Sätze der Kampfmuster, die nicht an einer Phase hängen: Zeile unter der Leiste, Ansagen, schwebende Worte
+const WORTE := {
+	"kartuschen": "Unverwundbar · entzünde seinen Namen an den Kartuschen (%d/%d)",
+	"name_haelt": "Sein Name hält",
+	"name_hoert": "Er hört seinen Namen · verwundbar",
+	"name_zahl": "sein Name: %d von %d",
+	"name_ruf": "Er hört seinen Namen",
+	"name_ruf_txt": "Sein Name brennt an den Wänden. Er sinkt auf die Knie, und jetzt trifft ihn, was ihn trifft.",
+	"name_aus": "Er schlägt seinen Namen aus",
+	"schild": "namenlos: unverwundbar",
+	"licht_zurueck": "sein Licht geht in deine Laterne",
+}
+
+# Hüter mit geliehenem Muster (Stunden 6 bis 12, 4.8): dieselbe Mechanik, aber eigene Worte. Schlüssel: Stunde der Nacht.
+# „angriffe“ benennt Angriffe des Musters um (Kennung → Name), „worte“ ersetzt Sätze aus WORTE.
+const EIGEN := {
+	6: {   # Der falsche Osiris (Muster des Königs): Er liegt unter fremdem Namen. An den Wänden brennt der des wahren Osiris.
+		"pnamen": ["Auf fremdem Lager", "Die Totenwache", "Der wahre Name"],
+		"ptexte": ["", "Er ruft eine Totenwache an sein Lager, als wäre er der Gott. An der Wand glimmt eine weitere Kartusche.",
+			"Osiris steht wieder an den Wänden. Für einen Zweiten ist darunter kein Platz."],
+		"angriffe": {"goldschwert": "Schwerthieb", "grabwache": "Totenwache"},
+		"worte": {
+			"kartuschen": "Unverwundbar · entzünde den wahren Namen (%d/%d)",
+			"name_haelt": "Der wahre Name hält",
+			"name_hoert": "Der wahre Name brennt · verwundbar",
+			"name_zahl": "der wahre Name: %d von %d",
+			"name_ruf": "Der wahre Name brennt",
+			"name_ruf_txt": "An den Wänden steht Osiris, und so heißt der Fremde nicht. Er sinkt auf die Knie, und jetzt trifft ihn, was ihn trifft.",
+			"name_aus": "Er schlägt den wahren Namen aus",
+			"schild": "fremder Name: unverwundbar",
+		}},
+	7: {   # Eine Windung des Apophis (Muster der Mutter der Häute): eine Schlange, die sich häutet
+		"pnamen": ["Nur eine Windung", "Sie häutet sich", "Noch eine Haut", "Die letzte Haut"],
+		"ptexte": ["", "Die Schlange häutet sich. Was sie abstreift, bleibt im Sand liegen und füllt sich. Zerschlag die Hülle, bevor sie aufsteht.",
+			"Wieder reißt eine Haut. Die Windung wird schmaler, und sie wird schneller.",
+			"Mehr Häute hat diese Windung nicht. Unter der Sandbank rührt sich der Rest."],
+		"angriffe": {"brut": "Brut aus dem Sand"}},
+	9: {   # Der zwölfte Ruderer (Muster des Fährmanns): ein verirrter Ba, der nach allem schlägt, was ihn ruft
+		"pnamen": ["Das verirrte Licht", "Er folgt dem Licht", "Der alte Takt"],
+		"ptexte": ["", "Deine Laterne ruft ihn. Er schlägt nach ihr, und ihr Licht wird schwach. Zwei Trugbilder irren mit. Nur das echte Licht schaut zurück: golden.",
+			"Seine Hände erinnern sich an ein Ruder. Er schlägt den alten Takt, und du stehst, wo sonst das Wasser ist."],
+		"angriffe": {"ueberfahrt": "Gegen den Strom", "irrlichter": "Verirrte Lichter", "kreis": "Er findet nicht heim"},
+		"worte": {"licht_zurueck": "deine Laterne brennt wieder hell"}},
+	10: {   # Der Ertrunkene König (Muster des Königs): Er hält sich am Grund fest, bis ihn einer beim Namen ruft
+		"pnamen": ["Am Grund", "Die Versunkenen", "Kein Halt mehr"],
+		"ptexte": ["", "Er ruft herauf, was mit ihm versank. An der Wand glimmt eine weitere Kartusche.",
+			"Sein Name brennt, und der Schlamm gibt seine Hände frei."],
+		"angriffe": {"goldschwert": "Hieb aus der Tiefe", "grabwache": "Die Versunkenen"},
+		"worte": {
+			"kartuschen": "Unverwundbar am Grund · entzünde die Kartuschen (%d/%d)",
+			"name_haelt": "Er findet keinen Halt mehr",
+			"name_hoert": "Er hat den Grund losgelassen · verwundbar",
+			"name_ruf": "Er lässt den Grund los",
+			"name_ruf_txt": "Jemand ruft ihn beim Namen, bis hinab in den Schlamm. Seine Hände öffnen sich, und jetzt trifft ihn, was ihn trifft.",
+			"name_aus": "Er greift wieder nach dem Grund",
+			"schild": "am Grund: unverwundbar",
+		}},
+	11: {   # Die Entronnene (Muster der Mutter der Häute): aus der Feuergrube gekrochen, das Feuer hat sie mitgebracht
+		"pnamen": ["Aus der Grube", "Verbrannte Haut", "Zweimal verbrannt", "Nur noch Glut"],
+		"ptexte": ["", "Verbrannte Haut fällt von ihr ab und glüht im Sand weiter. Zerschlag die Hülle, bevor sie aufsteht.",
+			"Noch eine Schicht fällt. Sie wird kleiner, und das Feuer in ihr wird schneller.",
+			"Es ist nichts mehr an ihr, das brennen könnte. Sie brennt trotzdem."],
+		"angriffe": {"brut": "Brut aus der Asche"}},
+	12: {   # Der Schatten des Sammlers (sein eigenes Muster, aber: Das Buch hat er in der elften Stunde verloren)
+		"pnamen": ["Was vom Richter blieb", "Hände ohne Buch", "Der letzte Krug"],
+		"ptexte": ["", "Das Buch ist fort, aber seine Hände blättern weiter. Mehr Krüge steigen aus dem Boden, und sie leeren sich schneller in ihn.",
+			"Er hält einen Krug an die Brust, wie man ein Kind hält. Auf dem Siegel steht Nebet."],
+		"angriffe": {"verzeichnis": "Die Erloschenen"}},
+}
 # nur für die Leiste: der Türhüter kämpft nach seinem eigenen Ablauf in foe.gd
 const TUERHUETER := {"beiname": "der nach dem Namen fragt", "phasen": [0.66, 0.33],
 	"pnamen": ["Am Tor", "Er ruft die Erloschenen", "Das Tor zerbricht"]}
@@ -90,13 +160,32 @@ static func fuer(foe) -> Hueter:
 	k.f = foe
 	k.g = foe.game
 	k.art = look
-	k.M = MUSTER[look]
+	k.M = muster(look, Stunden.hour_of(Spiel.fall))
+	k.worte = EIGEN.get(Stunden.hour_of(Spiel.fall), {}).get("worte", {})
 	return k
+
+# Das Kampfmuster mit den Worten der Stunde: ab der sechsten leihen sich Hüter ein Muster, aber nicht dessen Sätze (4.8)
+static func muster(look: String, stunde: int) -> Dictionary:
+	if not EIGEN.has(stunde):
+		return MUSTER[look]
+	var e: Dictionary = EIGEN[stunde]
+	var m: Dictionary = MUSTER[look].duplicate(true)
+	m.beiname = Stunden.def(stunde).boss.beiname
+	m.pnamen = e.pnamen
+	m.ptexte = e.ptexte
+	for a in m.angriffe:
+		a.name = e.angriffe.get(a.id, a.name)
+	return m
+
+# ein Satz des Kampfes, der nicht an einer Phase hängt
+func wort(id: String) -> String:
+	return worte.get(id, WORTE[id])
 
 var f            # der Hüter (Foe)
 var g            # das Spiel (main.gd)
 var art := ""
 var M: Dictionary
+var worte := {}          # eigene Sätze der Stunde (EIGEN), sonst gilt WORTE
 var phase := 1
 var zustand := "wahl"
 var cur: Dictionary = {}
@@ -418,7 +507,7 @@ func schaden(amount: float) -> float:
 	return amount
 
 func schild_text() -> String:
-	return "namenlos: unverwundbar"
+	return wort("schild")
 
 # nach jedem Treffer: Schwelle der nächsten Phase erreicht?
 func nach_treffer() -> void:
@@ -445,11 +534,11 @@ func _status() -> void:
 			var an := objekte.filter(func(o): return o.rolle == "kartusche" and o.state == Foe.St.DEAD).size()
 			var alle := objekte.filter(func(o): return o.rolle == "kartusche").size()
 			if schild:
-				status = "Unverwundbar · entzünde seinen Namen an den Kartuschen (%d/%d)" % [an, alle]
+				status = wort("kartuschen") % [an, alle]
 			elif phase >= 3:
-				status = "Sein Name hält"
+				status = wort("name_haelt")
 			else:
-				status = "Er hört seinen Namen · verwundbar"
+				status = wort("name_hoert")
 		"sammler":
 			var n := objekte.filter(func(o): return o.rolle == "krug" and o.state != Foe.St.DEAD).size()
 			status = ("Zerschlag die Krüge, sonst heilen sie ihn (%d)" % n) if n > 0 else ""
@@ -466,7 +555,7 @@ func ende() -> void:
 	vorbei = true
 	_aufraeumen()
 	if art == "wisp" and licht_gedimmt:
-		g.float_text(h().global_position + Vector3(0, 2.6, 0), "sein Licht geht in deine Laterne", Color(1.0, 0.85, 0.5), 1.2)
+		g.float_text(h().global_position + Vector3(0, 2.6, 0), wort("licht_zurueck"), Color(1.0, 0.85, 0.5), 1.2)
 	_laterne(false)
 	status = ""
 
@@ -1060,7 +1149,7 @@ func _kartusche_an(o) -> void:
 	g.sfx.play_at("feuer_an" if g.sfx._stream("feuer_an") else "ui", o.global_position, 0.05, -3.0)
 	var alle := objekte.filter(func(x): return x.rolle == "kartusche")
 	var an := alle.filter(func(x): return x.state == Foe.St.DEAD).size()
-	g.float_text(o.global_position + Vector3(0, 2.8, 0), "sein Name: %d von %d" % [an, alle.size()], Color(1.0, 0.85, 0.45), 1.2)
+	g.float_text(o.global_position + Vector3(0, 2.8, 0), wort("name_zahl") % [an, alle.size()], Color(1.0, 0.85, 0.45), 1.2)
 	if an >= alle.size() and schild:
 		_name_gerufen()
 
@@ -1118,7 +1207,7 @@ func _koenig_tick(delta: float, hero: Hero, d: float) -> void:
 		schild_vis.rotation.y += delta * 0.8
 	if fenster_t > 0.0:
 		fenster_t -= delta
-		status = "Er hört seinen Namen · verwundbar (%d s)" % int(ceil(fenster_t))
+		status = "%s (%d s)" % [wort("name_hoert"), int(ceil(fenster_t))]
 		if fenster_t <= 0.0 and phase < 3:
 			_name_ausschlagen()
 	if schlag_t > 0.0:
@@ -1130,15 +1219,15 @@ func _name_gerufen() -> void:
 	offen_t = 3.0
 	fenster_t = 14.0 if phase < 2 else 12.0
 	f.play(f.bew("boss/Schildbruch", Foe.ANIM.hit), 0.6, 0.1, true)
-	g.hud.boss_ansage("Er hört seinen Namen")
-	g.hud.banner("Sein Name brennt an den Wänden. Er sinkt auf die Knie, und jetzt trifft ihn, was ihn trifft.", "ER HÖRT SEINEN NAMEN", 4.0)
+	g.hud.boss_ansage(wort("name_ruf"))
+	g.hud.banner(wort("name_ruf_txt"), wort("name_ruf").to_upper(), 4.0)
 	g.ring_fx(f.global_position, 5.0, Color(1.0, 0.8, 0.35))
 	g.shake = maxf(g.shake, 0.5)
 	g.sfx.play("boss_phase" if g.sfx._stream("boss_phase") else "boss_appear")
 
 func _name_ausschlagen() -> void:
 	# angesagt: Er hebt das Schwert, eine Sekunde später erlöschen die Kartuschen
-	g.hud.boss_ansage("Er schlägt seinen Namen aus")
+	g.hud.boss_ansage(wort("name_aus"))
 	f.play(Foe.ANIM.slam if f.ap and f.ap.has_animation(Foe.ANIM.slam) else Foe.ANIM.cast, 0.8, 0.1, true)
 	g.ring_fx(f.global_position, 3.5, Color(0.4, 0.3, 0.2))
 	spaeter(1.0, func():
