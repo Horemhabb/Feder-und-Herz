@@ -210,6 +210,17 @@ erkennt, dazu warme Lichtinseln. Alles spielt im alten Ägypten.
 - Geprüft und verworfen: Eckenverschattung (SSAO). Mit derselben Karte (`-- --seed=4242`) verglichen, ergab sie im
   Web-Renderer keinen sichtbaren Unterschied.
 
+### Fassung 4.8.0: Was die Waage misst, und wer da spricht
+
+- **Die Waage misst Entscheidungen:** Schalen, Krüge, Bitten und Nebengrüfte wiegen je Stunde zusammen höchstens 4 (die
+  leichteste Entscheidung wiegt 8). Neuladen füllt das nicht noch einmal, und eine vollendete Stunde wiegt beim Wiederholen
+  nur noch durch ihre Entscheidung. Alte Spielstände laden weiter, die Erklärung an der Herzwaage sagt, was gilt.
+- **Hüter sprechen für sich:** Ab der sechsten Stunde leihen Hüter ein Kampfmuster, aber nicht mehr dessen Sätze. Phasen,
+  Ansagen und die Zeile unter der Leiste stehen je Stunde in `hueter.gd › EIGEN`. Die Mechanik ist unverändert.
+- **Drei Widersprüche:** Niemand spricht mehr vom Herbst (es ist eine einzige Nacht). Die Tafel der fünften Stunde sagt, dass
+  Nebets Krug aus der Tasche fort ist. Nach der fünften Stunde hält Thot nur die Laterne gegen die Feder: eine Vorprüfung,
+  das Herz bleibt bis zum Tor des Ostens darin.
+
 ### Fassung 4.7.1: Klassenwahl mit Fähigkeitszeichen
 
 - Auf dem Titel zeigt jede Klasse ihre fünf Fähigkeiten als Zeichen statt einer Zeile mit Namen.

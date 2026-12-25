@@ -296,6 +296,22 @@ func waage() -> void:
 	g().hero.apply_stats()
 	Spiel.speichern()
 
+# Widersprüche der Geschichte (4.8): eine Nacht ohne Jahreszeit, Nebets Krug verschwindet nicht stumm, und in der
+# fünften Stunde liegt das Herz noch in der Laterne (es war „die ganze Nacht dort“, Finale)
+func widersprueche() -> void:
+	var alles := str(Worte.T) + str(Worte.BISHER) + str(Geschichte.H) + str(Geschichte.LEUTE) + str(Stunden.ACT) + str(Stunden.OPEN)
+	check("Geschichte: niemand spricht vom Herbst, es ist eine einzige Nacht", not "Herbst" in alles)
+	check("Geschichte: Nebets Krug ist erst in der Tasche, dann sagt eine Tafel, dass er fort ist",
+		"liegt in deiner Tasche" in Stunden.def(4).brief and "Jetzt ist er fort" in Stunden.def(5).brief and "nicht unter den Scherben" in Stunden.def(5).epi)
+	var h0 := Spiel.herz
+	var vorpruefung := true
+	for h in [40.0, 0.0, -40.0]:
+		Spiel.herz = h
+		var u := Geschichte.urteil(5)
+		vorpruefung = vorpruefung and "Laterne" in u and "Tuch" in u and "nicht auf" in u and not "Dein Herz liegt" in u and not "deinem Herzen" in u
+	Spiel.herz = h0
+	check("Geschichte: nach der fünften Stunde nur eine Vorprüfung, das Herz bleibt in der Laterne", vorpruefung and not "gewogen" in Worte.bisher(6))
+
 # Jeder Hüter spricht für sich (4.8): Wer ab der sechsten Stunde ein Kampfmuster leiht, leiht nicht dessen Sätze
 const HUETER_WORTE := {1: ["Mahaf", "Fährmann", "Überfahrt", "Übersetzen"], 2: ["Mutter", "zwölfte Haut"], 3: ["König", "Grabwache", "Goldschwert"],
 	4: ["Türhüter"], 5: ["Sammler", "Zweiundvierzig", "sein Verzeichnis"], 6: ["Osiris"], 7: ["Apophis", "Windung"], 8: ["ohne Stimme"],
@@ -1527,6 +1543,7 @@ func run() -> void:
 	await geschichte()
 	waage()
 	hueter_worte()
+	widersprueche()
 	await zwischensequenzen()
 	await pruef_grafik()   # zuletzt: öffnet Fenster (die würfeln ihren Gruß) und soll den Zufall der übrigen Prüfungen nicht verschieben
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])

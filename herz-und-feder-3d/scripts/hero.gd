@@ -86,7 +86,7 @@ func _ready() -> void:
 	neu3d = true
 	var modell: String = C.neu
 	if true:
-		# Nach der fünften Stunde hat Thot das Herz gewogen und dem Laternenträger das Tuch der Gewogenen umgelegt
+		# Nach der fünften Stunde hat Thot die Laterne geprüft und dem Laternenträger das Tuch der Gewogenen umgelegt
 		modell = C.neu_tuch if C.has("neu_tuch") and Geschichte.hat_tuch() else C.neu
 	setup("res://models/chars/%s.glb" % modell, 1.12 if neu3d else 1.0, 0.55)
 	# nachgelieferte Bewegungen (bewegungen.gd, Agent D) einhängen; GANG.anim ersetzt damit die alten, sofern es sie gibt
