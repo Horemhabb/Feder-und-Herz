@@ -41,7 +41,8 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev.keycode == KEY_F9:
 		get_viewport().set_input_as_handled()
-		if not offen:
+		var gr = game.get("gruft") if game else null
+		if not offen and not (gr != null and gr.wechsel):   # nicht in der Blende zur Gruft: sie ließe das Spiel weiterlaufen
 			starten()
 	elif ev.keycode == KEY_ESCAPE and offen:
 		get_viewport().set_input_as_handled()

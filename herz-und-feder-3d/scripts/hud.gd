@@ -777,7 +777,7 @@ func _skill_box(id: String) -> Control:
 
 # den Fähigkeitenbaum öffnen, der Knoten dieser Fähigkeit ist gewählt (lernbarer Platz der Leiste)
 func baum_mit(id: String) -> bool:
-	if overlay != null or get_tree().paused or not game.started or game.hero.dead:
+	if not game.fenster_frei() or not game.started or game.hero.dead:
 		return false
 	game.sfx.play("ui")
 	get_tree().paused = true
@@ -1607,11 +1607,12 @@ func whisper(text: String) -> void:
 
 # ---------------------------------------------------------------- Fenster
 # Gespräch oder Entscheidung: Absätze, darunter die Antworten (Tasten 1 bis 9; Esc nimmt die letzte: gehen, liegen lassen)
+# pflicht: Jede Antwort ist eine Wahl, keine heißt „später“ (Lohn des Aktes). Dann tun Esc und B nichts.
 # bild: Kürzel eines Porträts (ui/portraits/P01.webp …). Liegt es vor, steht es links neben dem Text, wie bei den
 # alten Rollenspielen; fehlt es, bleibt das Fenster wie bisher.
 # hinter: Bild hinter dem ganzen Fenster (Ende des ersten Aktes: die Tafel des nächsten Aktes, ui/akte/a2)
 # kopf: Bilder der Entscheidungen (Pfade) oben im Fenster, eines groß, mehrere klein in einer Reihe; fehlt alles, bleibt es beim Text
-func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: Array, bild := "", hinter := "", kopf := []) -> void:
+func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: Array, bild := "", hinter := "", kopf := [], pflicht := false) -> void:
 	var path := "res://ui/portraits/%s.webp" % bild
 	var has_pic := bild != "" and ResourceLoader.exists(path)
 	# wie in den großen Rollenspielen: links das Porträt in einem Goldrahmen mit dem Auge des Horus, rechts Rubrik,
@@ -1667,7 +1668,7 @@ func show_dialog(stamp: String, title: String, sub: String, paras: Array, opts: 
 			antwort_btns.append(ab)
 			liste.add_child(ab)
 		cbs.append(cb)
-	if opts.size() > 1:
+	if opts.size() > 1 and not pflicht:
 		secondary = cbs[-1]
 	dialog_opts = cbs
 	_pass_all(v)
@@ -2457,6 +2458,8 @@ func _pad(ev: InputEventJoypadButton) -> bool:
 		var i := {JOY_BUTTON_A: 0, JOY_BUTTON_X: 1, JOY_BUTTON_Y: 2}.get(b, -1) as int
 		if b == JOY_BUTTON_A and fo != null and antwort_btns.has(fo):
 			i = antwort_btns.find(fo)   # A nimmt die Antwort, auf der der Fokus liegt
+		if b == JOY_BUTTON_B and secondary.is_valid():
+			i = dialog_opts.size() - 1   # B wie Esc: die letzte Antwort, gehen oder liegen lassen (4.7.2)
 		if i >= 0 and i < dialog_opts.size():
 			game.sfx.play("ui")
 			press_option(i)

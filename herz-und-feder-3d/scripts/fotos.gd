@@ -378,7 +378,7 @@ func oberflaeche(G: Node) -> void:
 	await wait(0.6)
 	if H.menu_open:
 		shot("ui_menue")
-		for s in ["einstellungen", "lexikon", "steuerung"]:
+		for s in ["einstellungen", "lexikon", "steuerung", "mitwirkende"]:
 			H.menue.geh(s)
 			await wait(0.4)
 			shot("ui_menue_" + s)

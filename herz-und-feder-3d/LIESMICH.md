@@ -210,6 +210,24 @@ erkennt, dazu warme Lichtinseln. Alles spielt im alten Ägypten.
 - Geprüft und verworfen: Eckenverschattung (SSAO). Mit derselben Karte (`-- --seed=4242`) verglichen, ergab sie im
   Web-Renderer keinen sichtbaren Unterschied.
 
+### Fassung 4.7.2: Verlässlich und mit Dank
+
+- **Spielstand mit Netz:** Neben dem Stand liegt immer der Stand davor. Ist der neue nicht zu lesen (Absturz beim
+  Schreiben), springt der alte ein; der kaputte wird beiseitegelegt, nie überschrieben.
+- **Laufend gespeichert, wirklich:** Erfahrung, Scherben und Herzwaage werden alle 20 Sekunden gesichert, dazu beim
+  Öffnen des Menüs, beim Schließen und wenn das Fenster in den Hintergrund geht. Eine gefallene Hardcore-Figur bleibt gefallen.
+- **Hält an, wenn du wegsiehst:** Klickst du in ein anderes Fenster oder wechselst den Tab, geht das Menü auf und das
+  Spiel steht. Am Handy geschieht das beim Verlassen der App oder des Tabs.
+- **Nebengruft:** Beginnst du die Stunde neu, ist auch die Gruft wieder ganz da: Die Krüge fragen erst, wenn der
+  Krugträger gefallen ist, und sein Schacht öffnet sich jedes Mal. Unten hört niemand von oben mehr zu, beim Hinabsteigen
+  geht kein Fenster auf, und besuchte Grüfte belegen nach der Stunde keinen Speicher mehr.
+- **Fenster:** Beim Lohn des Aktes nehmen Esc und B nichts mehr weg. In Gesprächen heißt B am Gamepad „später“, wie Esc.
+  Die Pforte wartet, bis die Szene nach dem Hüter vorbei ist.
+- **Beute und Kampf:** Der Sonnenrichter fällt wieder, wenn du ihn liegen gelassen hast. Das besondere Stück des Händlers
+  bleibt nach dem Laden dasselbe. Nach einer Niederlage beginnt der König ohne Namen den Kampf wirklich von vorn.
+- **Menü › „Mitwirkende und Lizenzen“:** Dank und Pflichthinweise (Gomo Sounds, Godot, Schriften). Ganze Übersicht samt
+  offener Fragen: `LIZENZEN.md`.
+
 ### Fassung 4.7.1: Klassenwahl mit Fähigkeitszeichen
 
 - Auf dem Titel zeigt jede Klasse ihre fünf Fähigkeiten als Zeichen statt einer Zeile mit Namen.

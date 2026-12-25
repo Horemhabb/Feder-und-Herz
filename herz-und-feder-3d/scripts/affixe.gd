@@ -515,6 +515,11 @@ static func _fleck_aus(e: Dictionary) -> void:
 	tw.tween_property(n, "scale", Vector3(0.05, 1, 0.05), 0.4)
 	tw.tween_callback(n.queue_free)
 
+# Etwas später tun, solange „an“ lebt (4.7.2): Ein Zeitgeber des Baums überlebte den Wechsel der Stunde und griff dann
+# auf Gelöschtes zu, wenn ein Champion kurz vorher fiel.
+static func _spaeter(an: Node, sek: float, was: Callable) -> void:
+	an.create_tween().tween_callback(was).set_delay(sek)
+
 # Rufer: violetter Kreis, Hand hoch, dann stehen zwei Diener aus dem eigenen Rudel auf
 static func _rufen(f, s: Dictionary) -> void:
 	var g = f.game
@@ -527,7 +532,7 @@ static func _rufen(f, s: Dictionary) -> void:
 	g.sfx.play_at("aff_ruf", f.global_position, 0.1, -4.0)
 	g.float_text(f.global_position + Vector3(0, 3.0, 0), "ruft Diener", LISTE.ruf.farbe)
 	var wo: Vector3 = f.global_position
-	f.get_tree().create_timer(1.0, false).timeout.connect(func():
+	_spaeter(f, 1.0, func():
 		if not is_instance_valid(f) or f.state == Foe.St.DEAD:
 			return
 		var vorher: int = g.foes.size()
@@ -553,7 +558,7 @@ static func _springen(f, h) -> void:
 	f.set_meta("what", "nichts")
 	f.play(Foe.ANIM.cast, 1.4, 0.1, true)
 	g.sfx.play_at("aff_sprung", f.global_position, 0.1)
-	f.get_tree().create_timer(0.7, false).timeout.connect(func():
+	_spaeter(f, 0.7, func():
 		if not is_instance_valid(f) or f.state == Foe.St.DEAD or f.stun > 0.0:
 			return
 		g.spark(f.global_position + Vector3(0, 1.0, 0), LISTE.sprung.farbe)
@@ -579,7 +584,7 @@ static func _klagen(f) -> void:
 	g.sfx.play_at("aff_klage", f.global_position, 0.06, -2.0)
 	g.float_text(f.global_position + Vector3(0, 3.0, 0), "Totenklage", LISTE.klage.farbe)
 	g.ring_fx(f.global_position, 3.0, LISTE.klage.farbe)
-	f.get_tree().create_timer(0.8, false).timeout.connect(func():
+	_spaeter(f, 0.8, func():
 		if not is_instance_valid(f) or f.state == Foe.St.DEAD:
 			return
 		g.ring_fx(f.global_position, 10.0, LISTE.klage.farbe)
@@ -601,7 +606,7 @@ static func _fesseln(f, h) -> void:
 	f.play(f.bew("boss/Wurf", Foe.ANIM.cast), 1.2, 0.1, true)
 	g.stripe_fx(von, dir, lang, 1.4, 0.8)
 	g.sfx.play_at("aff_fessel", von, 0.1)
-	f.get_tree().create_timer(0.8, false).timeout.connect(func():
+	_spaeter(f, 0.8, func():
 		if not is_instance_valid(f) or f.state == Foe.St.DEAD or h.dead:
 			return
 		var rel: Vector3 = f.flat(h.global_position - von)
@@ -614,7 +619,7 @@ static func _fesseln(f, h) -> void:
 			h.hurt(f.dmg * 0.4, von + dir * laengs * 2.0, f)
 			g.float_text(h.global_position + Vector3(0, 2.4, 0), "gefesselt", LISTE.fessel.farbe)
 			f.atk_t = 0.0
-			f.get_tree().create_timer(0.35, false).timeout.connect(func():
+			_spaeter(f, 0.35, func():
 				if is_instance_valid(f) and f.state != Foe.St.DEAD and (f.K.ai == "melee" or f.K.ai == "slam"):
 					f._windup(Foe.ANIM.atk, 1.1, 0.5, "melee"))
 		else:
@@ -772,7 +777,7 @@ static func tod(f) -> void:
 					var art: String = f.kind
 					var wo: Vector3 = f.global_position
 					g.sfx.play_at("aff_spalt", wo, 0.08)
-					f.get_tree().create_timer(0.5, false).timeout.connect(func():
+					_spaeter(g, 0.5, func():
 						for i in 2:
 							var a := TAU * i / 2.0 + randf()
 							var p2: Vector3 = wo + Vector3(sin(a), 0, cos(a)) * 1.4
@@ -847,6 +852,6 @@ static func zerfall(f) -> void:
 	g.ring_fx(f.global_position, 2.0, Color(1.0, 0.85, 0.4))
 	g.shake = maxf(g.shake, 0.3)
 	g.sfx.play_at("boss_stern" if g.sfx._stream("boss_stern") else "hit", f.global_position, 0.1, -6.0)
-	f.get_tree().create_timer(2.0).timeout.connect(func():
-		p.queue_free()
-		sand.queue_free())
+	var uhr: SceneTreeTimer = f.get_tree().create_timer(2.0)
+	uhr.timeout.connect(p.queue_free)   # ohne Lambda: verschwindet die Stunde vorher, ist auch die Verbindung fort
+	uhr.timeout.connect(sand.queue_free)

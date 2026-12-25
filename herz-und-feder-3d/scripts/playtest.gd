@@ -1160,6 +1160,12 @@ func run() -> void:
 	await key(KEY_ESCAPE)
 	await wait(0.2)
 	check("Esc auf einer Unterseite führt zurück ins Menü", G3.hud.menu_open and G3.hud.menue.seite == "")
+	# 4.7.2: Pflichthinweise, ohne die das Spiel nicht öffentlich stehen dürfte
+	G3.hud.menue.geh("mitwirkende")
+	await wait(0.2)
+	var hinweise := " ".join(PackedStringArray(G3.hud.menue.find_children("*", "Label", true, false).map(func(l): return l.text)))
+	check("Mitwirkende: Gomo Sounds, ElevenLabs, Schriften und der Lizenztext von Godot stehen da",
+		["gomosounds.com", "ElevenLabs", "Almendra", "Permission is hereby granted", "FreeType"].all(func(t): return hinweise.contains(t)))
 	G3.hud.menue.geh("einstellungen")
 	await wait(0.2)
 	shot("einstellungen")
@@ -1410,6 +1416,7 @@ func run() -> void:
 	await pruef_leistung(G3)
 	await pruef_verlaesslich(G3)
 	await pruef_gruft(G3)
+	await pruef_technik()
 	await pruef_start()
 	await pruef_web()
 	await geschichte()
@@ -2082,6 +2089,8 @@ func pruef_gelaende(G: Node) -> void:
 		var p := Vector3(rng.randf_range(6, Karte.GW * C - 6), 0, rng.randf_range(6, Karte.GH * C - 6))
 		if G.astar.is_point_solid(G._sub(p)):
 			continue
+		if G.gruft and not G.gruft.eingang.is_empty() and Vector2(p.x - G.gruft.eingang.vorn.x, p.z - G.gruft.eingang.vorn.z).length() < 8.0:
+			continue   # auf der Treppe zur Nebengruft fragt ein Fenster, und das Spiel steht: dann folgte die Figur dem Boden nicht
 		h.global_position = p
 		await get_tree().physics_frame
 		await get_tree().physics_frame
@@ -2458,6 +2467,260 @@ func pruef_gruft(G: Node) -> void:
 		await key(KEY_E)
 		await wait(0.4)
 
+# 4.7.2: was die Gegenprüfung gefunden hat. Eine frisch gebaute Stunde 1, deren Krugträger pruef_gruft schon besiegt hat
+func pruef_technik() -> void:
+	var G: Node = await _stunde_neu(g())
+	if G == null or G.get("gruft") == null or not G.started:
+		check("Technik: Stunde 1 läuft", false)
+		return
+	var h: Hero = G.hero
+	h.inv = 9999.0
+	await _technik_fenster(G)
+	await _technik_sichern(G)
+	await _technik_beute(G)
+	await _technik_gruft(G)
+	await _technik_hardcore()
+
+func _stand() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(Spiel.DATEI)) if FileAccess.file_exists(Spiel.DATEI) else null
+	return d if d is Dictionary else {}
+
+func _alles_zu(G: Node) -> void:
+	await wait(0.1)   # ein eben geöffnetes Fenster richtet sich noch ein
+	G.hud._close()
+	get_tree().paused = false
+	await wait(0.2)
+
+# Esc und B in Fenstern, die Pforte wartet auf die Sequenz, der König beginnt den neuen Versuch ohne altes Fenster
+func _technik_fenster(G: Node) -> void:
+	var wahl := [-1]
+	var antworten := [["Hinab", func(): wahl[0] = 0], ["Später", func(): wahl[0] = 1]]
+	G.hud.show_dialog("", "Probe", "", ["Text"], antworten)
+	await wait(0.2)
+	await pad_knopf(JOY_BUTTON_B)
+	check("Technik: B am Gamepad nimmt die letzte Antwort, wie Esc", wahl[0] == 1 and G.hud.overlay == null)
+	await _alles_zu(G)
+	var teile: int = Spiel.eq.size() + Spiel.bag.size()
+	G._aktende_lohn()
+	await wait(0.4)
+	check("Technik: der Lohn des Aktes bietet drei Stücke", G.hud.overlay != null and G.hud.dialog_opts.size() == 3)
+	await key(KEY_ESCAPE)
+	await pad_knopf(JOY_BUTTON_B)
+	check("Technik: Esc und B nehmen beim Lohn des Aktes kein Stück", G.hud.overlay != null and Spiel.eq.size() + Spiel.bag.size() == teile and not Spiel.gesehen(G._akt_lohn_key()))
+	G.akt_lohn_genommen = false
+	await _alles_zu(G)
+	G.pad = false
+	var B: Foe = G.boss
+	if B.kampf:
+		B.kampf.fenster_t = 9.0
+		B.kampf.zuruecksetzen()
+	check("Technik: nach einer Niederlage ist das Fenster des Königs zu", B.kampf != null and B.kampf.fenster_t == 0.0)
+	# Pforte: solange die Sequenz nach dem Hüter aussteht, fragt sie nicht
+	var ort: Vector3 = G.hero.global_position
+	G._build_gate(ort)
+	G.nach_offen = true
+	G.gate_t = 4.0
+	for i in 10:
+		G.hero.global_position = ort
+		await wait(0.05)
+	var still: bool = G.hud.overlay == null
+	G._nach_szene(Szenen.nach(1))   # im Testlauf wird nichts gezeigt: sie gilt gleich als vorbei
+	for i in 20:
+		if G.hud.overlay != null:
+			break
+		G.hero.global_position = ort
+		await wait(0.05)
+	check("Technik: die Pforte wartet, bis die Sequenz nach dem Hüter vorbei ist", still and not G.nach_offen and G.hud.overlay != null)
+	G.gate.queue_free()
+	G.gate = null
+	await _alles_zu(G)
+
+# Zwischendurch sichern und anhalten: in Prüfläufen ruht beides, hier wird es eingeschaltet
+func _technik_sichern(G: Node) -> void:
+	check("Technik: in Prüfläufen sichert und hält nichts von selbst an", not G.waechter)
+	Spiel.speichern()
+	G.waechter = true
+	Spiel.shards += 7
+	Spiel.xp += 1.0
+	G.sicher_t = 0.0
+	await wait(0.2)
+	check("Technik: Scherben und Erfahrung werden im Takt gesichert", int(_stand().get("shards", -1)) == Spiel.shards and absf(float(_stand().get("xp", -1.0)) - Spiel.xp) < 0.01 and G.sicher_t > 10.0)
+	Spiel.shards += 7
+	G.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	check("Technik: beim Schließen wird gesichert", int(_stand().get("shards", -1)) == Spiel.shards)
+	Spiel.shards += 7
+	G.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	check("Technik: verliert das Fenster den Fokus, wird gesichert", int(_stand().get("shards", -1)) == Spiel.shards)
+	await wait(0.7)
+	check("Technik: ohne Fokus geht das Menü auf, mit Fokus nicht (Fokus: %s)" % DisplayServer.window_is_focused(), G.hud.menu_open != DisplayServer.window_is_focused())
+	await _alles_zu(G)
+	Spiel.tab_verborgen.emit()
+	check("Technik: ein verborgener Tab hält das Spiel an, das Menü ist offen", G.hud.menu_open and get_tree().paused)
+	await _alles_zu(G)
+	G.toggle_bag()
+	Spiel.tab_verborgen.emit()
+	check("Technik: über einem offenen Fenster geht kein Menü auf", G.hud.bag_open and not G.hud.menu_open)
+	await _alles_zu(G)
+	G.waechter = false
+	Spiel.tab_verborgen.emit()
+	check("Technik: im Prüflauf bleibt das Spiel dabei an", not G.hud.menu_open and not get_tree().paused)
+
+# Sonnenrichter erst beim Aufheben gemerkt; das besondere Stück des Händlers ist nie legendär
+func _technik_beute(G: Node) -> void:
+	var hd: Dictionary = G.hdef
+	var stunde := 1
+	for i in range(1, 13):
+		if str(Stunden.def(i).boss.get("look", "")) == "koenig":
+			stunde = i
+	G.hdef = Stunden.def(stunde)
+	Spiel.wissen.erase("legende_sun")
+	var weit: Vector3 = G.hero.global_position + Vector3(30, 0, 0)
+	var sonne := func() -> Array: return G.loot.filter(func(b): return b.kind == "item" and str(b.item.get("leg", "")) == "sun")
+	Beuteplan.hueter(G, weit)
+	Beuteplan.hueter(G, weit)
+	var liegen: Array = sonne.call()
+	check("Technik: liegen gelassen fällt der Sonnenrichter beim nächsten Mal wieder (%d)" % liegen.size(), liegen.size() == 2 and not Spiel.gesehen("legende_sun"))
+	if not liegen.is_empty():
+		var tasche: Array = Spiel.bag
+		var it: Dictionary = liegen[0].item
+		Spiel.bag = []
+		var wo := Spiel.take_item(it)
+		if wo == "angelegt":
+			Spiel.eq.erase(it.slot)
+			Spiel.calc()
+		Spiel.bag = tasche
+		Beuteplan.hueter(G, weit)
+		check("Technik: aufgehoben und verkauft fällt er nicht noch einmal", Spiel.gesehen("legende_sun") and not Beuteplan.hat_legende("sun") and sonne.call().size() == 2)
+	G.hdef = hd
+	for b in G.loot.filter(func(x): return x.global_position.distance_to(weit) < 8.0):
+		G.loot.erase(b)
+		b.queue_free()
+	var saat := Spiel.saat
+	var handel := Spiel.handel
+	Spiel.handel = {}   # auch schon Gekauftes wieder anbieten
+	var leg := 0
+	var anders := 0
+	var zahl := 0
+	for i in 150:
+		Spiel.saat = i * 2 + 1
+		for fall in [1, 4, 9]:
+			for o in Haendler.angebot(fall):
+				if o.id == "besonders":
+					zahl += 1
+					leg += 1 if o.it.has("leg") or int(o.it.rar) == 3 else 0
+					anders += 0 if Daten.clean_item(JSON.parse_string(JSON.stringify(o.it))).get("name", "") == o.it.name else 1
+	Spiel.saat = saat
+	Spiel.handel = handel
+	check("Technik: das besondere Stück des Händlers ist nie legendär und nach dem Laden dasselbe (%d Angebote)" % zahl, zahl == 450 and leg == 0 and anders == 0)
+
+# Nebengruft: ein früherer Sieg nimmt nichts vorweg, während der Blende geht kein Fenster auf, die Oberwelt hört unten
+# nicht zu, und mit der Stunde vergeht auch die beiseitegelegte Welt
+func _technik_gruft(G: Node) -> void:
+	var gr: Gruft = G.gruft
+	var h: Hero = G.hero
+	check("Technik: Gruft in einer früheren Stunde geschafft, in dieser noch offen", gr.frueher and not gr.fertig and not G.orte.quest("gruft").done)
+	h.global_position = gr.eingang.vorn
+	await wait(0.2)
+	await _alles_zu(G)
+	gr.hinab(true)
+	await wait(0.05)
+	var gedrueckt := 0
+	var auf := 0
+	for t in [KEY_I, KEY_K, KEY_TAB, KEY_ESCAPE, KEY_F9]:
+		if gr.wechsel:   # die Blende dauert 0,7 s
+			await key(t, 0.03)
+			gedrueckt += 1
+			auf += 1 if G.hud.overlay != null or G.get_node("Meldung").offen else 0
+	check("Technik: während der Blende zur Gruft öffnet keine Taste ein Fenster (%d Tasten)" % gedrueckt, gedrueckt == 5 and auf == 0)
+	for i in 100:
+		if gr.innen and not gr.wechsel:
+			break
+		await wait(0.1)
+	check("Technik: unten läuft das Spiel, kein Fenster ist offen", gr.innen and not get_tree().paused and G.hud.overlay == null)
+	for f in G.foes:
+		f.process_mode = Node.PROCESS_MODE_DISABLED
+	# ein Klick auf die Stelle, an der oben die Figur der Stunde steht
+	G.orte.talked = true
+	h.process_mode = Node.PROCESS_MODE_DISABLED
+	h.global_position = G.orte.npc.pos + Vector3(1.0, 0, 0)
+	h.reset_physics_interpolation()
+	G._place_cam(0.0, true)
+	await wait(1.0)   # die Kamera muss stehen: sonst liegt unter dem Zeiger beim Klick schon ein anderer Ort
+	var nah: bool = G.orte.near_npc()
+	var ziel: Vector2 = G.cam.unproject_position(G.orte.npc.pos)
+	await mouse(ziel, MOUSE_BUTTON_LEFT, true)
+	await wait(0.1)
+	var getroffen: bool = G.mouse_ground().distance_to(G.orte.npc.pos) < 1.8
+	await mouse(ziel, MOUSE_BUTTON_LEFT, false)
+	await wait(0.1)
+	check("Technik: ein Klick unten spricht nicht mit den Leuten der Oberwelt (%s %s)" % [nah, getroffen], nah and getroffen and G.hud.overlay == null)
+	h.process_mode = Node.PROCESS_MODE_INHERIT
+	# Krüge: erst nach dem Krugträger, der auch diesmal erst fallen muss
+	h.global_position = gr.kruege.pos + Vector3(0, 0, 2.0)
+	await wait(0.4)
+	check("Technik: die Krüge fragen erst, wenn der Krugträger in dieser Stunde gefallen ist", G.hud.overlay == null and not gr.kruege.done)
+	await _alles_zu(G)
+	h.global_position = Welt.cell_pos(gr.karte.plan.start)
+	gr.kleinhueter.process_mode = Node.PROCESS_MODE_INHERIT
+	gr.kleinhueter.hit(1e9, gr.kleinhueter.global_position - gr.kleinhueter.forward() * 3.0)
+	for i in 30:
+		if gr.fertig:
+			break
+		await wait(0.1)
+	check("Technik: auch beim zweiten Mal öffnet sein Fall den Schacht", gr.fertig and gr.schacht.offen)
+	# Stunde von unten verlassen, und ein Champion ist eben erst gefallen
+	var ids := []
+	for n in gr.draussen.knoten:
+		if is_instance_valid(n):   # was beim Hinabsteigen gerade verging (Funken, Ringe), ist schon fort
+			ids.append(n.get_instance_id())
+	var spaet := [0]
+	Affixe._spaeter(G, 0.3, func(): spaet[0] += 1)
+	Affixe.zerfall(gr.champion)
+	var neu := await _stunde_neu(G)
+	await wait(2.2)   # so lange lief der Zeitgeber des Zerfalls: Ein Fehler stünde als SCRIPT ERROR im Protokoll
+	var uebrig := ids.filter(func(i): return is_instance_id_valid(i)).size()
+	check("Technik: mit der Stunde vergeht die beiseitegelegte Welt (%d Knoten, übrig %d)" % [ids.size(), uebrig], neu != null and ids.size() > 50 and uebrig == 0)
+	check("Technik: was ein Champion später tun wollte, vergeht mit der Stunde", spaet[0] == 0)
+
+func _stunde_neu(alt: Node) -> Node:
+	alt.go_hour(1)
+	for i in 160:
+		await wait(0.25)
+		var n := g()
+		if n != alt and n != null and n.get("aufbau_fertig"):
+			await _alles_zu(n)
+			n.begin()
+			await wait(0.3)
+			return n
+	return null
+
+# Hardcore: Nach dem Tod schreibt nichts den Stand neu, bis es eine neue Figur gibt
+func _technik_hardcore() -> void:
+	var G: Node = g()
+	Spiel.speichern()
+	var sicher := FileAccess.get_file_as_string(Spiel.DATEI)
+	Spiel.hc = true
+	Spiel.speichern()
+	G.waechter = true
+	Spiel.wissen.erase("vo_death")
+	G.hero.inv = 0.0
+	for i in 5:
+		if not G.hero.dead:
+			G.hero.hurt(1e9, G.hero.global_position + Vector3(1, 0, 0))
+	await wait(2.2)
+	Spiel.merke("probe_nach_dem_tod")
+	G.stand_sichern()
+	G.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	Spiel.speichern()
+	check("Technik: eine gefallene Hardcore-Figur wird nie neu gespeichert, auch nicht als Sicherung", G.hero.dead and G.hud.overlay != null and Spiel.gesehen("vo_death")
+		and [Spiel.DATEI, Spiel.SICHERUNG, Spiel.DATEI + ".neu"].all(func(p): return not FileAccess.file_exists(p)))
+	Spiel.neue_figur("ermittler", 0, false)
+	check("Technik: die nächste Figur wird wieder gespeichert", FileAccess.file_exists(Spiel.DATEI) and not Spiel.gefallen)
+	_datei_schreiben(Spiel.DATEI, sicher)
+	Spiel.laden()
+	Spiel.calc()
+	await _stunde_neu(G)
+
 # Bildrate (4.6.2, bildrate.gd): höchstens ein Licht mit Schatten, kurzer Mondschatten, Wirkungen ohne Schatten,
 # Teilchen fern vom Bild ruhen, die Karte malt nur bei Neuem, die Waage zeichnet nur, wenn sie sich bewegt,
 # im Browser eine Grenze der 3D-Bildpunkte je Stufe. (Zeichenaufrufe zählt nur der Messlauf mit Bild: --leistung.)
@@ -2506,6 +2769,7 @@ func pruef_verlaesslich(G: Node) -> void:
 	for i in Stunden.ACT.size():
 		if str(Stunden.ACT[i].boss.get("look", "")) == "koenig":
 			koenig = i
+	_spielstand_netz()
 	check("Verlässlich: es gibt die Stunde des Königs ohne Namen", koenig >= 0)
 	check("Verlässlich: die Figur hat den Sonnenrichter noch nicht", not Beuteplan.hat_legende("sun"))
 	var probe := Spiel.new_item(4, 3, {"slot": "waffe", "leg": "sun"})
@@ -3006,3 +3270,37 @@ func _im_bild(c: Control) -> bool:
 	var vs := get_viewport().get_visible_rect().size
 	var r := c.get_global_rect()
 	return r.position.x >= -0.5 and r.position.y >= -0.5 and r.end.x <= vs.x + 0.5 and r.end.y <= vs.y + 0.5
+
+# Spielstand (4.7.2): ein kaputter Stand wird nicht überschrieben, die Sicherung springt ein, Löschen löscht beides
+func _spielstand_netz() -> void:
+	var vorher := {}
+	for pfad in [Spiel.DATEI, Spiel.SICHERUNG, Spiel.UNLESBAR]:
+		if FileAccess.file_exists(pfad):
+			vorher[pfad] = FileAccess.get_file_as_string(pfad)
+	var scherben := Spiel.shards
+	Spiel.speichern()
+	Spiel.speichern()
+	check("Spielstand: neben dem Stand liegt der Stand davor", FileAccess.file_exists(Spiel.SICHERUNG) and not FileAccess.file_exists(Spiel.DATEI + ".neu"))
+	_datei_schreiben(Spiel.DATEI, "{\"v\":1,\"cls\":\"")   # mitten im Schreiben abgebrochen
+	Spiel.shards = -1
+	Spiel.laden()
+	check("Spielstand: ist er unlesbar, springt die Sicherung ein", Spiel.hat_stand and Spiel.shards == scherben)
+	check("Spielstand: der unlesbare ist beiseitegelegt, nicht überschrieben", FileAccess.file_exists(Spiel.UNLESBAR) and FileAccess.get_file_as_string(Spiel.UNLESBAR).length() < 40)
+	Spiel.speichern()
+	Spiel.speichern()
+	Spiel.loeschen()
+	Spiel.laden()
+	check("Spielstand: gelöscht bleibt gelöscht, auch die Sicherung (Hardcore)", not Spiel.hat_stand and not FileAccess.file_exists(Spiel.SICHERUNG))
+	for pfad in [Spiel.DATEI, Spiel.SICHERUNG, Spiel.UNLESBAR]:
+		if vorher.has(pfad):
+			_datei_schreiben(pfad, vorher[pfad])
+		elif FileAccess.file_exists(pfad):
+			DirAccess.remove_absolute(pfad)
+	Spiel.shards = scherben
+	Spiel.laden()
+	Spiel.speichern()
+
+func _datei_schreiben(pfad: String, inhalt: String) -> void:
+	var f := FileAccess.open(pfad, FileAccess.WRITE)
+	f.store_string(inhalt)
+	f.close()
