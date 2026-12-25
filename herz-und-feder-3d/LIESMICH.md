@@ -210,6 +210,12 @@ erkennt, dazu warme Lichtinseln. Alles spielt im alten Ägypten.
 - Geprüft und verworfen: Eckenverschattung (SSAO). Mit derselben Karte (`-- --seed=4242`) verglichen, ergab sie im
   Web-Renderer keinen sichtbaren Unterschied.
 
+### Fassung 4.8.2: Keine Durststrecken
+
+- **Ausrüstung kommt verlässlich:** Das erste Teil fällt spätestens beim dritten Gegner, danach spätestens nach 8, mit vier
+  angelegten Teilen nach 18 Gegnern ohne Fund. Es ist mindestens magisch und für deinen schwächsten Platz. Vorher ergaben alle
+  90 gewöhnlichen Gegner der ersten Stunde zusammen im Mittel ein halbes Teil (`beuteplan.gd › DURST_…`).
+
 ### Fassung 4.8.1: Die ersten Minuten
 
 - **Schneller im Spiel:** Die Tafel der Stunde erklärt keine Begriffe mehr, sie nennt nur, was neu im Lexikon steht. Vor

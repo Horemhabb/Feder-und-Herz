@@ -1577,6 +1577,7 @@ func drop_item(at: Vector3, it: Dictionary, to := Vector3.INF, geprueft := false
 	var b := Beute.new()
 	b.kind = "item"
 	b.item = it
+	Spiel.durst = 0   # etwas ist gefallen: Die Durststrecke beginnt neu (beuteplan.gd)
 	b.von = at
 	add_child(b)
 	b.global_position = _spot(at) if to == Vector3.INF else (to if geprueft or walkable(at, to) else _spot(at))

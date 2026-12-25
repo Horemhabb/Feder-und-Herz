@@ -12,7 +12,7 @@ const VERSION := 1   # Aufbau des Spielstands (nicht die Fassung)
 # Fassung des Spiels, sichtbar auf dem Titel und im Menü. Bei jeder Änderung, die man im Spiel merkt, erhöhen.
 # Dahinter steht der Bau: GitHub schreibt beim Veröffentlichen Nummer, Zeit und Stand in scripts/bau.gd,
 # am eigenen Rechner steht dort „eigener Stand“. So lässt sich die Webfassung vom PC unterscheiden.
-const FASSUNG := "4.8.1"
+const FASSUNG := "4.8.2"
 
 func fassung_txt() -> String:
 	var bau = load("res://scripts/bau.gd")
@@ -40,6 +40,7 @@ var tree := {"r": {}, "a": {}, "p": {}, "key": false}   # Fähigkeitenbaum: Rän
 var pots := Daten.POTS   # Rotbier: wird nicht gespeichert, wie in der 2D-Fassung
 var herz := 0.0          # Herzwaage: über null leicht (Maat), unter null schwer (Isfet); −100 bis 100
 var neben := {}          # Nebengewichte je gespielter Stunde (4.8): Stunde (fall) → Summe, höchstens ±NEBEN_DECKEL
+var durst := 0           # besiegte Gegner seit dem letzten neuen Teil (4.8.2, beuteplan.gd)
 var ba_heim := 0         # so viele Ba ohne Namen hat die Figur heimgeführt (2.9); jeder sagt einen Satz mehr
 var einst := {"laut": 1.0, "musik": 1.0, "gera": 1.0, "stimme": 1.0, "leiste": 0.9, "einfuehrung": 1.0, "stumm": 0.0}   # Einstellungen (3.0): gelten für alle Figuren, eigene Datei
 const EINST_DATEI := "user://einstellungen.json"
@@ -117,6 +118,7 @@ func neue_figur(c: String, d: int, hardcore: bool) -> void:
 	wahl = {}
 	urteil5 = ""
 	ba_heim = 0
+	durst = 0
 	tree_frei = 0
 	baum_neu = false
 	wissen = {}
@@ -474,7 +476,7 @@ func xp_gain(v: float) -> bool:
 func _stand_text() -> String:
 	var d := {"v": VERSION, "fall": fall, "lvl": lvl, "xp": xp, "eq": eq, "bag": bag, "muted": muted, "itemId": item_id,
 		"shards": shards, "evid": evid, "cls": cls, "diff": diff, "hc": hc, "mats": mats, "maxFall": max_fall, "tree": tree,
-		"herz": herz, "neben": neben, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys(),
+		"herz": herz, "neben": neben, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "durst": durst, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys(),
 		"funde": funde, "taschen": taschen, "saat": saat, "handel": handel, "rueck": rueck}
 	return JSON.stringify(d)
 
@@ -562,6 +564,7 @@ func laden() -> void:
 	wahl = d.get("wahl", {}) if d.get("wahl") is Dictionary else {}
 	urteil5 = str(d.get("urteil5", ""))
 	ba_heim = clampi(int(d.get("baHeim", 0)), 0, 99)
+	durst = clampi(int(d.get("durst", 0)), 0, 99)
 	eq = {}
 	if d.get("eq") is Dictionary:
 		for slot in d.eq:
