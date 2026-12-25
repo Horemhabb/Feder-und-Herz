@@ -15,7 +15,7 @@ und was offen ist.
 | Pflichthinweise (Gomo Sounds, Godot) fehlten | 4.7.2, `LIZENZEN.md` |
 | Schalen und Krüge überstimmten jede Entscheidung auf der Herzwaage | 4.8.0 |
 | Hüter ab Stunde 6 sprachen die Sätze fremder Hüter; drei Widersprüche in der Geschichte | 4.8.0 |
-| Erste Minuten, wiederkehrende Hinweise, rosa Geschosse, Hüterbeute in der Pforte, abgeschnittene Erklärzeilen | 4.8.1, **in Arbeit** |
+| Erste Minuten, wiederkehrende Hinweise, rosa Geschosse, Hüterbeute in der Pforte, abgeschnittene Erklärzeilen | 4.8.1 |
 | `sync.bat` konnte fremde Arbeit überschreiben; die Browserprobe hielt eine kaputte Fassung nicht auf | Pull Request 81 |
 | Wackelige Prüfung: Die Figur wurde zufällig auf die Grufttreppe gesetzt, das Spiel stand | 4.7.2 |
 
