@@ -69,6 +69,7 @@ func render() -> void:
 		"einstellungen": _einstellungen()
 		"stunden": _stunden()
 		"figur": _figur()
+		"mitwirkende": _mitwirkende()
 		_: _haupt()
 	hud._pass_all(self)
 	if hud.pad_aktiv and is_inside_tree():
@@ -98,6 +99,7 @@ func _haupt() -> void:
 	if Spiel.max_fall > 1:
 		v.add_child(_knopf("Stunde wechseln", false, func(): geh("stunden"), true, 360))
 	v.add_child(_knopf("Zum Titel", false, func(): game.zum_titel(), true, 360))
+	v.add_child(_knopf("Mitwirkende und Lizenzen", false, func(): geh("mitwirkende"), true, 360))
 	v.add_child(_knopf("Neue Figur anlegen", false, func(): geh("figur"), true, 360))
 	add_child(mitte)
 	add_child(Zier.leiste(0.0, "raute", 12.0))
@@ -162,6 +164,33 @@ func _steuerung() -> void:
 		_zeile("Esc", "Dieses Menü. Das Spiel steht, solange es offen ist.")
 		_zeile("M  G  V  F", "Ton, Grafik, Vollbild, Bildrate anzeigen.")
 		_zeile("F9", "Fehler melden: Foto und Angaben zur Stelle speichern (F10: Protokoll).")
+
+# Dank und Pflichthinweise (4.7.2). Die Nennung von Gomo Sounds und der Lizenztext von Godot sind Bedingung dafür, dass
+# das Spiel öffentlich stehen darf: hier nichts streichen. Alles im Einzelnen: LIZENZEN.md.
+const MITWIRKENDE := [
+	["Töne", "Ein Teil der Geräusche: Gomo Sounds (gomosounds.com). Musik, Stimmen und die übrigen Geräusche: erzeugt mit ElevenLabs (elevenlabs.io)."],
+	["Bewegungen", "Kay Lousberg (KayKit) und Quaternius, beide frei gegeben (CC0). Danke."],
+	["Schriften", "Alegreya und Alegreya Sans SC: The Alegreya Project Authors. Almendra: Ana Sanfelippo. SIL Open Font License 1.1 (openfontlicense.org)."],
+	["Bilder", "Gemalt mit Bild-KI (Z-Image Turbo, Higgsfield, ElevenLabs), ausgewählt und eingebaut von Hand."],
+	["Motor", "Gebaut mit der Godot Engine (godotengine.org)."],
+]
+
+func _mitwirkende() -> void:
+	_kopf("Mitwirkende und Lizenzen")
+	for m in MITWIRKENDE:
+		_zeile(m[0], m[1])
+	_abschnitt("Lizenz der Godot Engine")
+	add_child(hud._para(Engine.get_license_text(), 13, Hud.DIM))
+	# Godot enthält Bausteine anderer (FreeType, mbedTLS, zlib …), deren Lizenzen ebenfalls eine Nennung verlangen
+	var teile := PackedStringArray()
+	for c in Engine.get_copyright_info():
+		var liz := {}
+		for t in c.parts:
+			liz[str(t.license)] = 1
+		if c.name != "Godot Engine":
+			teile.append("%s (%s)" % [c.name, ", ".join(PackedStringArray(liz.keys()))])
+	_abschnitt("Bausteine in Godot")
+	add_child(hud._para(" · ".join(teile), 13, Hud.DIM))
 
 func _schalter(name: String, wert: String, cb: Callable) -> void:
 	var h := HBoxContainer.new()

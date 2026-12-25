@@ -4,6 +4,8 @@ extends Node
 # und der Spielstand. Wie in der 2D-Fassung wird nur die Figur gespeichert: Eine Stunde beginnt nach dem Laden von vorn.
 
 const DATEI := "user://spielstand.json"
+const SICHERUNG := "user://spielstand_alt.json"          # der Stand davor: springt ein, wenn DATEI unlesbar ist
+const UNLESBAR := "user://spielstand_unlesbar.json"      # beiseitegelegt statt überschrieben, falls beides nicht zu lesen ist
 var schau_gesehen := false   # „-- --schau“ öffnet den Schaukasten nur beim Start, nicht bei der Rückkehr ins Spiel
 var neu3d := true    # seit 2.5 stammen alle Figuren aus der Figurenfabrik
 const VERSION := 1   # Aufbau des Spielstands (nicht die Fassung)
@@ -54,12 +56,19 @@ var saat := 0            # Würfel des Händlersortiments: fest je Spielstand un
 var handel := {}         # was beim Händler dieser Stunde schon gekauft ist: Stunde → [Kennung, …] (4.4)
 var rueck := {}          # zuletzt verkauft, zum Zurückkaufen: {"it", "preis"} (4.4)
 var hat_stand := false   # liegt ein Spielstand vor?
+var gefallen := false    # Hardcore: Die Figur ist tot, ihr Stand gelöscht. Bis zur nächsten Figur schreibt nichts ihn neu (4.7.2)
+var _geschrieben := ""   # was zuletzt in der Datei landete (sichern schreibt nur, wenn sich etwas geändert hat)
+signal tab_verborgen     # Browser: Tab gewechselt, Handy: App verlassen oder Bildschirm aus (main.gd sichert und hält an)
+var _tab_ruf             # der Rückruf aus dem Browser; ohne diesen Verweis verfiele er
 var force_new := false   # Startbildschirm gleich im Modus „Neue Figur“
 var skip_intro := false  # beim Neuladen der Szene gleich zur Tafel der Stunde (statt Startbildschirm)
 var S := {}              # abgeleitete Werte, siehe calc()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.has_feature("web"):
+		_tab_ruf = JavaScriptBridge.create_callback(_tab_gewechselt)
+		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _tab_ruf)
 	if "--neu" in OS.get_cmdline_user_args():
 		loeschen()
 	else:
@@ -81,6 +90,10 @@ func web_frage(wort: String) -> bool:
 	if not OS.has_feature("web"):
 		return false
 	return str(JavaScriptBridge.eval("window.location.search")).contains(wort)
+
+func _tab_gewechselt(_args: Array) -> void:
+	if str(JavaScriptBridge.eval("document.visibilityState", true)) == "hidden":
+		tab_verborgen.emit()
 
 func neue_figur(c: String, d: int, hardcore: bool) -> void:
 	cls = c if CLS.has(c) else "ermittler"
@@ -113,6 +126,7 @@ func neue_figur(c: String, d: int, hardcore: bool) -> void:
 	saat = hash(Time.get_ticks_usec()) | 1   # nicht randi(): der Würfel der Welt bleibt, wie er war (Prüfläufe mit --seed)
 	handel = {}
 	rueck = {}
+	gefallen = false
 	calc()
 	speichern()
 
@@ -364,6 +378,8 @@ func respec() -> bool:
 
 # Ein aufgehobener Gegenstand: in einen leeren Platz anlegen, sonst in die Tasche. Rückgabe: "angelegt", "tasche" oder "voll".
 func take_item(it: Dictionary) -> String:
+	if it.get("leg", "") == "sun" and (not eq.has(it.slot) or bag.size() < platz()):
+		merke("legende_sun")   # erst wer den Sonnenrichter aufhebt, hat ihn bekommen (beuteplan.gd › hueter)
 	if not eq.has(it.slot):
 		eq[it.slot] = it
 		calc()
@@ -455,29 +471,78 @@ func xp_gain(v: float) -> bool:
 	return up
 
 # ---------------------------------------------------------------- Spielstand
-func speichern() -> void:
+func _stand_text() -> String:
 	var d := {"v": VERSION, "fall": fall, "lvl": lvl, "xp": xp, "eq": eq, "bag": bag, "muted": muted, "itemId": item_id,
 		"shards": shards, "evid": evid, "cls": cls, "diff": diff, "hc": hc, "mats": mats, "maxFall": max_fall, "tree": tree,
 		"herz": herz, "neben": neben, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys(),
 		"funde": funde, "taschen": taschen, "saat": saat, "handel": handel, "rueck": rueck}
-	var f := FileAccess.open(DATEI, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-		f.close()
+	return JSON.stringify(d)
+
+# Zwischendurch sichern (4.7.2): Erfahrung, Scherben und Herzwaage ändern sich, ohne dass gleich gespeichert würde.
+# Wann, entscheidet main.gd (stand_sichern); geschrieben wird nur, wenn sich seit dem letzten Mal etwas geändert hat.
+func sichern() -> void:
+	if not gefallen and _stand_text() != _geschrieben:
+		speichern()
+
+func speichern() -> void:
+	if gefallen:
+		return
+	var inhalt := _stand_text()
+	# Erst daneben schreiben, dann tauschen: Bricht das Schreiben ab (Absturz, voller Speicher), bleibt der alte Stand heil.
+	var neu := DATEI + ".neu"
+	var f := FileAccess.open(neu, FileAccess.WRITE)
+	if f == null:
+		return
+	var ganz := f.store_string(inhalt)
+	f.close()
+	if not ganz:
+		DirAccess.remove_absolute(neu)
+		return
+	if FileAccess.file_exists(DATEI):
+		DirAccess.rename_absolute(DATEI, SICHERUNG)
+	if DirAccess.rename_absolute(neu, DATEI) == OK:
 		hat_stand = true
+		_geschrieben = inhalt
 
 func loeschen() -> void:
-	if FileAccess.file_exists(DATEI):
-		DirAccess.remove_absolute(DATEI)
+	# auch die Sicherung: sonst stünde eine gefallene Hardcore-Figur beim nächsten Start wieder auf
+	for pfad in [DATEI, SICHERUNG, DATEI + ".neu"]:
+		if FileAccess.file_exists(pfad):
+			DirAccess.remove_absolute(pfad)
 	hat_stand = false
+	_geschrieben = ""
+	if OS.has_feature("web"):
+		JavaScriptBridge.force_fs_sync()   # der Browser behält Dateien erst nach einem Abgleich, und Löschen allein löst keinen aus
+
+# Hardcore: Die Figur fällt. Ihr Stand ist sofort fort, und nichts, was danach noch speichern will (Stimme, Zeitgeber,
+# Fokusverlust), darf ihn neu schreiben.
+func figur_gefallen() -> void:
+	gefallen = true
+	loeschen()
+
+# Einen Spielstand lesen; leer, wenn er fehlt oder nicht zu gebrauchen ist
+func _stand_lesen(pfad: String) -> Dictionary:
+	if not FileAccess.file_exists(pfad):
+		return {}
+	var leser := JSON.new()   # statt JSON.parse_string: das schriebe bei einer kaputten Datei einen Fehler ins Protokoll
+	if leser.parse(FileAccess.get_file_as_string(pfad)) != OK or not (leser.data is Dictionary):
+		return {}
+	var d: Dictionary = leser.data
+	if int(d.get("v", 0)) != VERSION or not CLS.has(d.get("cls", "")):
+		return {}
+	return d
 
 func laden() -> void:
 	hat_stand = false
-	if not FileAccess.file_exists(DATEI):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(DATEI))
-	if not (d is Dictionary) or int(d.get("v", 0)) != VERSION or not CLS.has(d.get("cls", "")):
-		return
+	var d := _stand_lesen(DATEI)
+	if d.is_empty():
+		# Den unlesbaren Stand nie überschreiben: Er kommt beiseite, und die Sicherung springt ein.
+		if FileAccess.file_exists(DATEI):
+			DirAccess.rename_absolute(DATEI, UNLESBAR)
+		d = _stand_lesen(SICHERUNG)
+		if d.is_empty():
+			return
+		print("SPIELSTAND: war nicht zu lesen, die Sicherung ist eingesprungen")
 	cls = d.cls
 	diff = clampi(int(d.get("diff", 0)), 0, 2)
 	hc = bool(d.get("hc", false))
@@ -574,4 +639,5 @@ func laden() -> void:
 	if d.get("rueck") is Dictionary and not Daten.clean_item(d.rueck.get("it")).is_empty():
 		rueck = {"it": Daten.clean_item(d.rueck.it), "preis": maxi(0, int(d.rueck.get("preis", 0)))}
 	pots = Daten.POTS
+	gefallen = false
 	hat_stand = true

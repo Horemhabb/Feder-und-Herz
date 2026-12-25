@@ -565,6 +565,7 @@ func zuruecksetzen() -> void:
 	zustand = "wahl"
 	t = 1.5
 	offen_t = 0.0
+	fenster_t = 0.0   # König: das Fenster seines Namens gehört zum alten Versuch
 	gestartet = false
 	_aufraeumen()
 	_laterne(false)

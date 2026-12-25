@@ -129,6 +129,8 @@ static func angebot(fall: int, drinnen := true) -> Array:
 	seed(hash([Spiel.saat, fall, h.id]))
 	var B: Dictionary = BESONDERS[(Stunden.hour_of(fall) - 1) % BESONDERS.size()]
 	var bes := Daten.make_item(0, fall + 1, 2, 1.0, {"slot": B.slot})
+	while bes.rar == 3:
+		bes = Daten.make_item(0, fall + 1, 2, 1.0, {"slot": B.slot})   # nie legendär: das nähme dem Stück beim Laden seinen Namen
 	bes.name = B.name
 	bes.aff = {}
 	for k in B.aff:
@@ -138,7 +140,7 @@ static func angebot(fall: int, drinnen := true) -> Array:
 	var teile := [bes]
 	for r in [1, 1, 2, 1]:
 		var it := Daten.make_item(0, fall, r, 1.0)
-		if it.rar == 3:
+		while it.rar == 3:
 			it = Daten.make_item(0, fall, 2, 0.01)   # Legendäres gibt es nicht zu kaufen
 		teile.append(it)
 	seed(weiter)
