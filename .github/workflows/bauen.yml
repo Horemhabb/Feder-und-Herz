@@ -4,8 +4,9 @@ name: Bauen und veröffentlichen
 # (Adresse steht im Lauf unter „deploy“). Mac und Windows ruhen vorerst: Ihre Voreinstellungen liegen in
 # export_presets.cfg, über die Plattformen wird am Ende entschieden.
 # Der Job „fotos“ (nur bei Pull Requests) nimmt Bildschirmfotos aller zwölf Stunden auf; er hält den Bau nie auf.
-# Der Job „browser“ (nur bei Pull Requests) öffnet die fertige Webfassung in Chromium, in Rechner- und in Handygröße
-# (tools/browserprobe); auch er hält den Bau nie auf. Ein iPhone ersetzt er nicht.
+# Der Job „browser“ öffnet die fertige Webfassung in Chromium, in Rechner- und in Handygröße (tools/browserprobe).
+# Startet sie in Rechnergröße zweimal hintereinander nicht, wird nichts veröffentlicht, und die alte Fassung bleibt
+# stehen. Die Handygröße wird nur gemeldet. Ein iPhone ersetzt beides nicht.
 
 on:
   push:
@@ -198,15 +199,13 @@ jobs:
           path: ${{ env.PROJEKT }}/test_out/fotos
           if-no-files-found: warn
 
-  # Browserprobe für den Pull Request: die eben gebaute Webfassung in einem echten Browser (Chromium, WebGL ohne
-  # Grafikkarte), einmal mit Maus in 1280 × 720, einmal mit Berührung in 844 × 390. Fotos und Konsole als Artefakt
-  # „browserprobe“. Färbt den Lauf nicht rot, wenn er scheitert.
+  # Browserprobe: die eben gebaute Webfassung in einem echten Browser (Chromium, WebGL ohne Grafikkarte), einmal mit
+  # Maus in 1280 × 720, einmal mit Berührung in 844 × 390. Fotos und Konsole als Artefakt „browserprobe“.
+  # Der Spieltest läuft ohne Browser und merkt nicht, wenn nur die Webfassung kaputt ist; darum wartet „deploy“ hierauf.
   browser:
-    if: github.event_name == 'pull_request'
     needs: bauen
     runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -240,10 +239,15 @@ jobs:
       - name: Probe in Rechnergröße
         run: |
           set -o pipefail
-          NODE_PATH=$PWD/probe/node_modules node $PROJEKT/tools/browserprobe/probe.js webfassung browser rechner | tee browser_rechner.txt
+          # zweiter Versuch: ein langsamer Bau-Server soll keine gute Fassung aufhalten
+          for i in 1 2; do
+            NODE_PATH=$PWD/probe/node_modules node $PROJEKT/tools/browserprobe/probe.js webfassung browser rechner | tee browser_rechner.txt && exit 0
+          done
+          exit 1
 
-      - name: Probe in Handygröße
+      - name: Probe in Handygröße (nur gemeldet, hält nichts auf)
         if: always()
+        continue-on-error: true
         run: |
           set -o pipefail
           NODE_PATH=$PWD/probe/node_modules node $PROJEKT/tools/browserprobe/probe.js webfassung browser handy | tee browser_handy.txt
@@ -271,7 +275,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request'
-    needs: bauen
+    needs: [bauen, browser]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

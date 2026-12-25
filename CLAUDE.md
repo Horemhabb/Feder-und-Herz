@@ -32,6 +32,13 @@ cd herz-und-feder-3d
 
 Erwartet: `SPIELTEST: … ok, 0 Fehler`, Rückgabewert 0, kein `SCRIPT ERROR` (etwa 70 Sekunden). `--fixed-fps 60` gibt jedem Bild genau 1/60 s Spielzeit und einen Physikschritt: so hängt das Ergebnis nicht an der Last des Rechners (ohne lief die Uhr der Prüfungen auf langsamen Servern der Physik davon). Prüfungen im Spieltest messen Wartezeiten darum in Spielzeit (`wait`), nicht mit `Time.get_ticks_msec`, außer wo das Spiel selbst die Wanduhr nimmt. Derselbe Test läuft in `.github/workflows/bauen.yml` bei jedem Pull Request und vor jeder Veröffentlichung. Laufen mehrere Godot-Läufe zugleich (mehrere Agenten), teilen sie sich den Spielstandordner und die vier Kerne und stören einander: dann jeden Lauf über `tools/godot_lauf.sh` starten (eigener Spielstandordner je Arbeitsordner, höchstens zwei Läufe zugleich; `--bild` für Fotos unter xvfb). Der Bosstest ist unter Last wacklig (einzelne Prüfungen scheitern, wenn mehrere Godot-Läufe zugleich rechnen): in Ruhe wiederholen, Teile mit `--nur=mahaf,koenig,…`. Die fertige Webfassung prüft `tools/browserprobe/probe.js` in Chromium (Rechner- und Handygröße, Anleitung in `tools/browserprobe/LIESMICH.md`, auf GitHub als Schritt „browser“). Weitere Läufe: `--klassentest`, `--bosstest`, `--autotest` (brauchen einen Bildschirm: `xvfb-run -a … --rendering-driver opengl3`).
 
+## Notfall: eine kaputte Fassung ist online
+
+Auf GitHub den zuletzt zusammengeführten Pull Request öffnen, unten **Revert** drücken, den neuen Pull Request
+zusammenführen. Nach etwa zehn Minuten steht die alte Fassung wieder da (Fassung auf dem Titel prüfen). Spielstände
+bleiben. Vor jeder Veröffentlichung müssen Spieltest und Browserprobe in Rechnergröße bestehen, sonst bleibt die alte
+Fassung von selbst stehen.
+
 ## Regeln
 
 - Meldetaste: **F9** (oder Menü › „Fehler melden“) speichert Foto und Angaben zur Stelle (`scripts/meldung.gd`; PC: `user://meldungen/`, Web: Download). Das Protokoll liegt dafür auf F10.
