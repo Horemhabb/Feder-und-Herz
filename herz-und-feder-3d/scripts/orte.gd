@@ -759,8 +759,9 @@ func talk_helfer() -> void:
 func near_npc() -> bool:
 	return not npc.is_empty() and (npc.pos - game.hero.global_position).length() < 4.0
 
+# Nebengewicht (Schalen, Krüge, Bitten …): zählt je gespielter Stunde nur bis zum Deckel (Spiel.wiegen_neben, 4.8)
 func _weigh(v: float) -> void:
-	if Spiel.wiegen(v):
+	if Spiel.wiegen_neben(v):
 		game.hero.apply_stats()
 		game.hud.banner(Geschichte.herz_wirkung(Spiel.herz), "DEIN HERZ IST JETZT " + Geschichte.herz_name(Spiel.herz).to_upper(), 5.0)
 	dirty = true

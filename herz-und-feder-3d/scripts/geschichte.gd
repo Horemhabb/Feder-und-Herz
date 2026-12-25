@@ -370,7 +370,17 @@ static func herz_wirkung(h: float) -> String:
 		return "Schaden +20 %, Scherben +50 %, aber Leben −10 %"
 	if h <= SCHWER:
 		return "Schaden +10 %, Scherben +25 %"
-	return "Noch neigt sich die Waage nicht. Entscheidungen, Feuerschalen und Seelenkrüge legen Gewicht darauf."
+	return "Noch neigt sich die Waage nicht. Das meiste Gewicht legen deine Entscheidungen darauf."
+
+# Was die Waage in dieser Stunde noch bewegt (Erklärung an der Herzwaage, 4.8): nur versprechen, was noch wiegt
+static func neben_satz() -> String:
+	if Spiel.fall < Spiel.max_fall:
+		return "Diese Stunde liegt schon hinter dir. Ihre Schalen und Krüge rühren die Waage nicht mehr."
+	if Spiel.neben_rest(1.0) == 0.0:
+		return "Schalen und Krüge machen es in dieser Stunde nicht mehr leichter."
+	if Spiel.neben_rest(-1.0) == 0.0:
+		return "Die Krüge machen es in dieser Stunde nicht mehr schwerer."
+	return "Am meisten wiegt, wie du dich entscheidest. Seelenkrüge und Feuerschalen wiegen nur ein wenig."
 
 # Das Tuch der Gewogenen (Nemes): bekommt die Figur nach dem Urteil der fünften Stunde.
 # Aus dem Spielstand abgeleitet (die sechste Stunde ist erreicht), damit alte Spielstände ohne neues Feld auskommen.

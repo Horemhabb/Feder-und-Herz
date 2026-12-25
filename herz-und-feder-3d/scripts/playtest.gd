@@ -231,6 +231,71 @@ func geschichte() -> void:
 	Spiel.max_fall = mf
 	Spiel.herz = hz
 
+# Die Waage misst Entscheidungen (4.8): Nebengewichte haben je Stunde einen Deckel, der unter jeder Wahl liegt, zählen
+# über Neuladen und Wiederholen nur einmal und drehen das Ende der Nacht nicht um
+func waage() -> void:
+	var merk := [Spiel.fall, Spiel.max_fall, Spiel.herz, Spiel.neben.duplicate()]
+	var O: Orte = g().orte
+	Spiel.neben = {}
+	Spiel.fall = 2
+	Spiel.max_fall = 2
+	Spiel.herz = 0.0
+	for v in [1.5, 1.5, 1.5, 4.0, 4.0, 4.0, 3.0, 6.0]:
+		O._weigh(v)
+	var voll := Spiel.herz
+	var satz_voll := Geschichte.neben_satz()
+	Spiel.speichern()
+	Spiel.neben = {}
+	Spiel.laden()
+	for v in [1.5, 4.0, 6.0]:
+		O._weigh(v)
+	check("Waage: Nebengewichte zählen je Stunde nur bis zum Deckel (%.1f), auch nach dem Neuladen (%.1f)" % [voll, Spiel.herz],
+		voll == Spiel.NEBEN_DECKEL and Spiel.herz == voll and "nicht mehr leichter" in satz_voll)
+	O._weigh(-5.0)
+	var geraubt := Spiel.herz
+	for i in 4:
+		O._weigh(-5.0)
+	check("Waage: ein geplünderter Krug wiegt auch nach allen Schalen, mehrere nur bis zum Deckel (%.1f, %.1f)" % [geraubt, Spiel.herz],
+		geraubt < voll and Spiel.herz == -Spiel.NEBEN_DECKEL and "nicht mehr schwerer" in Geschichte.neben_satz())
+	Spiel.max_fall = 3
+	var vor := Spiel.herz
+	O._weigh(4.0)
+	Spiel.neben = {}
+	O._weigh(4.0)
+	check("Waage: eine vollendete Stunde wiegt beim Wiederholen nicht", Spiel.herz == vor and "hinter dir" in Geschichte.neben_satz())
+	# alle Wahlen schlecht und nebenbei alles gut, und umgekehrt: mit den Gewichten aus der Geschichte
+	var enden := []
+	var leichteste := 99.0
+	for gut in [false, true]:
+		Spiel.neben = {}
+		Spiel.herz = 0.0
+		for st in range(1, 13):
+			Spiel.fall = st
+			Spiel.max_fall = st
+			for i in 20:
+				O._weigh(-5.0 if gut else 4.0)
+			Spiel.wiegen(Geschichte.H[st - 1].wahl[0 if gut else 1][2])
+			leichteste = minf(leichteste, absf(Geschichte.H[st - 1].wahl[0 if gut else 1][2]))
+		enden.append(Geschichte.ende_art())
+	check("Waage: alles Gute nebenbei hebt zwölf schlechte Wahlen nicht auf, alles Schlechte nicht zwölf gute (%s)" % [enden],
+		enden[0] != "leicht" and enden[1] != "schwer" and Spiel.NEBEN_DECKEL < leichteste)
+	Spiel.neben = {}
+	Spiel.herz = 0.0
+	for st in [1, 2, 3]:
+		Spiel.fall = st
+		Spiel.max_fall = st
+		for i in 20:
+			O._weigh(4.0)
+		Spiel.wiegen(Geschichte.H[st - 1].wahl[0][2])
+	check("Waage: nach drei guten Stunden ist noch Platz bis zum Anschlag (%.0f von 100)" % Spiel.herz, Spiel.herz < 60.0)
+	Spiel.fall = merk[0]
+	Spiel.max_fall = merk[1]
+	Spiel.herz = merk[2]
+	Spiel.neben = merk[3]
+	Spiel.calc()
+	g().hero.apply_stats()
+	Spiel.speichern()
+
 # Zwischensequenzen (4.3): Daten vollständig, Tests zeigen keine, eine erzwungene läuft, pausiert, lässt sich weiterschalten
 # und überspringen (Taste und Gamepad), gilt danach als gesehen und steht unter den Erinnerungen
 func zwischensequenzen() -> void:
@@ -858,6 +923,7 @@ func run() -> void:
 		var l: Array = O.sites.filter(func(s): return s.kind == kind)
 		return l[n] if n < l.size() else {}
 	Spiel.herz = 0.0
+	Spiel.neben = {}
 	O.auto = true
 	O.helfer_talked = true   # der Mensch am Eingang spricht erst in seinem eigenen Abschnitt
 	var fs: Dictionary = site.call("feuer")
@@ -1413,6 +1479,7 @@ func run() -> void:
 	await pruef_start()
 	await pruef_web()
 	await geschichte()
+	waage()
 	await zwischensequenzen()
 	await pruef_grafik()   # zuletzt: öffnet Fenster (die würfeln ihren Gruß) und soll den Zufall der übrigen Prüfungen nicht verschieben
 	print("SPIELTEST: %d ok, %d Fehler" % [ok, bad])

@@ -37,6 +37,7 @@ var item_id := 1
 var tree := {"r": {}, "a": {}, "p": {}, "key": false}   # Fähigkeitenbaum: Ränge, Wucht/Eile, Passive, Schlüsselstein
 var pots := Daten.POTS   # Rotbier: wird nicht gespeichert, wie in der 2D-Fassung
 var herz := 0.0          # Herzwaage: über null leicht (Maat), unter null schwer (Isfet); −100 bis 100
+var neben := {}          # Nebengewichte je gespielter Stunde (4.8): Stunde (fall) → Summe, höchstens ±NEBEN_DECKEL
 var ba_heim := 0         # so viele Ba ohne Namen hat die Figur heimgeführt (2.9); jeder sagt einen Satz mehr
 var einst := {"laut": 1.0, "musik": 1.0, "gera": 1.0, "stimme": 1.0, "leiste": 0.9, "einfuehrung": 1.0, "stumm": 0.0}   # Einstellungen (3.0): gelten für alle Figuren, eigene Datei
 const EINST_DATEI := "user://einstellungen.json"
@@ -99,6 +100,7 @@ func neue_figur(c: String, d: int, hardcore: bool) -> void:
 	pots = Daten.POTS
 	neu = 0
 	herz = 0.0
+	neben = {}
 	wahl = {}
 	urteil5 = ""
 	ba_heim = 0
@@ -175,6 +177,26 @@ func wiegen(v: float) -> bool:
 	herz = clampf(herz + v, -100.0, 100.0)
 	calc()
 	return Geschichte.herz_name(herz) != vor
+
+# Nebengewichte (4.8): Schalen, Krüge, Bitten und der Ba ohne Namen. Die Waage misst Entscheidungen; was nebenbei
+# geschieht, wiegt in einer Stunde zusammen höchstens so viel (die leichteste Entscheidung wiegt 8, also das Doppelte).
+# Gemerkt wird die Summe je gespielter Stunde, auch im Spielstand: Neu laden füllt sie nicht noch einmal. Eine Stunde,
+# die schon hinter der Figur liegt, wiegt beim Wiederholen gar nicht mehr.
+const NEBEN_DECKEL := 4.0
+
+# so viel von v käme jetzt noch auf die Waage
+func neben_rest(v: float) -> float:
+	if fall < max_fall:
+		return 0.0
+	var s: float = neben.get(str(fall), 0.0)
+	return clampf(s + v, -NEBEN_DECKEL, NEBEN_DECKEL) - s
+
+func wiegen_neben(v: float) -> bool:
+	var d := neben_rest(v)
+	if d == 0.0:
+		return false
+	neben[str(fall)] = float(neben.get(str(fall), 0.0)) + d
+	return wiegen(d)
 
 # ---------------------------------------------------------------- Fähigkeitenbaum (01-data.js › treeSpent, treePoints, respecCost)
 func pas(id: String) -> int:
@@ -436,7 +458,7 @@ func xp_gain(v: float) -> bool:
 func speichern() -> void:
 	var d := {"v": VERSION, "fall": fall, "lvl": lvl, "xp": xp, "eq": eq, "bag": bag, "muted": muted, "itemId": item_id,
 		"shards": shards, "evid": evid, "cls": cls, "diff": diff, "hc": hc, "mats": mats, "maxFall": max_fall, "tree": tree,
-		"herz": herz, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys(),
+		"herz": herz, "neben": neben, "wahl": wahl, "urteil5": urteil5, "baHeim": ba_heim, "treeFrei": tree_frei, "regel": 4, "wissen": wissen.keys(),
 		"funde": funde, "taschen": taschen, "saat": saat, "handel": handel, "rueck": rueck}
 	var f := FileAccess.open(DATEI, FileAccess.WRITE)
 	if f:
@@ -467,6 +489,11 @@ func laden() -> void:
 	item_id = maxi(1, int(d.get("itemId", 1)))
 	shards = maxi(0, int(d.get("shards", 0)))
 	herz = clampf(float(d.get("herz", 0.0)), -100.0, 100.0)
+	neben = {}   # Spielstände von vor 4.8 kennen das nicht: die laufende Stunde beginnt bei null
+	if d.get("neben") is Dictionary:
+		for k in d.neben:
+			if d.neben[k] is float or d.neben[k] is int:
+				neben[str(k)] = clampf(float(d.neben[k]), -NEBEN_DECKEL, NEBEN_DECKEL)
 	wahl = d.get("wahl", {}) if d.get("wahl") is Dictionary else {}
 	urteil5 = str(d.get("urteil5", ""))
 	ba_heim = clampi(int(d.get("baHeim", 0)), 0, 99)
